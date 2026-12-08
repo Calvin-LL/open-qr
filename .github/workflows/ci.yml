@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test every feature set
+        run: |
+          cargo test --locked --release -p oqr -p oqr-uniffi
+          cargo check --locked -p oqr --no-default-features --features generate
+          cargo check --locked -p oqr --no-default-features --features scan
+
+  js:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Build and test the npm package
+        working-directory: packages/js
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: Check the scanner against its benchmark regressions
+        working-directory: benchmarks/scanner
+        run: |
+          npm ci
+          npm test
