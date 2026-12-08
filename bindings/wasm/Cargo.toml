@@ -1,0 +1,5 @@
+[package]
+name = "oqr-wasm"
+version.workspace = true
+edition.workspace = true
+publish = false

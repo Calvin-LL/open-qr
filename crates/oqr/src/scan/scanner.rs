@@ -1,0 +1,673 @@
+use crate::scan::models::{Corners, Models};
+use cvlite::{Interpolation, resize};
+use std::sync::{Arc, Mutex};
+use wxing::{
+    binarizer::{Binarizer, BinarizerKind},
+    common::unicomblock::UnicomBlock,
+    luminance_source::ImgSource,
+    qrcode::qrcode_reader::{GridCandidate, QRCodeReader},
+    result::{DecodeResult, Fnc1, StructuredAppend},
+};
+
+/// One QR code found in an image.
+pub struct Code {
+    /// Everything the decoder reports about the symbol.
+    pub decoded: DecodeResult,
+    /// The corners of the symbol in source pixels: top left, top right,
+    /// bottom right, bottom left, as the code itself is oriented.
+    pub corners: Corners,
+}
+
+impl Code {
+    /// The message. Bytes in another charset than UTF-8 (named by an ECI or
+    /// guessed for Shift JIS and GB18030) are converted with the `charsets`
+    /// feature and read as lossy UTF-8 without it.
+    pub fn text(&self) -> String {
+        self.decoded
+            .text_chunks
+            .iter()
+            .map(|chunk| decode_bytes(&chunk.bytes, chunk.charset))
+            .collect()
+    }
+
+    /// The message as the bytes the symbol holds, before any charset
+    /// conversion.
+    pub fn bytes(&self) -> &[u8] {
+        &self.decoded.text
+    }
+
+    /// The symbol version, 1 to 40.
+    pub fn version(&self) -> u8 {
+        self.decoded.qrcode_version as u8
+    }
+
+    /// The mask pattern, 0 to 7.
+    pub fn mask(&self) -> u8 {
+        self.decoded.mask
+    }
+
+    /// The error correction level: `L`, `M`, `Q` or `H`.
+    pub fn error_correction_level(&self) -> &str {
+        &self.decoded.ec_level
+    }
+
+    /// Set when the code is one part of a message split over several codes.
+    pub fn structured_append(&self) -> Option<StructuredAppend> {
+        self.decoded.structured_append
+    }
+
+    /// Set when the code marks its message as GS1 or AIM formatted data.
+    pub fn fnc1(&self) -> Option<Fnc1> {
+        self.decoded.fnc1
+    }
+}
+
+/// Converts `bytes` from the charset with the given WHATWG label to a
+/// string.
+pub fn decode_bytes(bytes: &[u8], charset: &str) -> String {
+    #[cfg(feature = "charsets")]
+    if let Some(encoding) = encoding_rs::Encoding::for_label(charset.as_bytes()) {
+        return encoding.decode(bytes).0.into_owned();
+    }
+    let _ = charset;
+    let content = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
+    String::from_utf8_lossy(content).into_owned()
+}
+
+struct DecodeState {
+    reader: QRCodeReader,
+    block: UnicomBlock,
+}
+
+impl DecodeState {
+    fn new() -> Self {
+        Self {
+            reader: QRCodeReader::new(),
+            block: UnicomBlock::new(0, 0),
+        }
+    }
+
+    fn decode_image_with(
+        &mut self,
+        pixels: Arc<Vec<u8>>,
+        width: usize,
+        height: usize,
+        projective: bool,
+    ) -> (
+        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Vec<GridCandidate>,
+    ) {
+        if width <= 20 || height <= 20 {
+            return (None, Vec::new());
+        }
+        self.block.reset_for(height, width);
+        self.reader.clear_candidates();
+        for kind in BinarizerKind::ROTATE_ORDER {
+            let source = ImgSource::new(Arc::clone(&pixels), width, height);
+            let mut binarizer = Binarizer::new(source, kind);
+            let results = if projective {
+                self.reader
+                    .decode_projective(&mut binarizer, &mut self.block, true)
+            } else {
+                self.reader.decode(&mut binarizer, &mut self.block, true)
+            };
+            if !results.is_empty() {
+                self.reader.clear_candidates();
+                let binary_method = kind as i32;
+                let out = results
+                    .into_iter()
+                    .filter(|r| r.result_points.len() >= 4)
+                    .map(|mut r| {
+                        r.binary_method = binary_method;
+                        let pts = [
+                            r.result_points[1],
+                            r.result_points[2],
+                            r.result_points[3],
+                            r.result_points[0],
+                        ];
+                        (r, pts)
+                    })
+                    .collect();
+                return (Some(out), Vec::new());
+            }
+        }
+        (None, self.reader.take_candidates())
+    }
+
+    fn decode_image(
+        &mut self,
+        pixels: Arc<Vec<u8>>,
+        width: usize,
+        height: usize,
+    ) -> (
+        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Vec<GridCandidate>,
+    ) {
+        self.decode_image_with(pixels, width, height, false)
+    }
+
+    fn decode_image_projective(
+        &mut self,
+        pixels: Arc<Vec<u8>>,
+        width: usize,
+        height: usize,
+    ) -> (
+        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Vec<GridCandidate>,
+    ) {
+        self.decode_image_with(pixels, width, height, true)
+    }
+
+    fn decode_grayscale(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>> {
+        if candidates.is_empty() {
+            return None;
+        }
+        let mut r = self
+            .reader
+            .decode_grayscale_candidates(pixels, width, height, candidates)?;
+        if r.result_points.len() < 4 {
+            return None;
+        }
+        r.binary_method = -1;
+        let pts = [
+            r.result_points[1],
+            r.result_points[2],
+            r.result_points[3],
+            r.result_points[0],
+        ];
+        Some(vec![(r, pts)])
+    }
+
+    fn decode_nonplanar(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>> {
+        if candidates.is_empty() {
+            return None;
+        }
+        let mut r = self
+            .reader
+            .decode_nonplanar_candidates(pixels, width, height, candidates)?;
+        if r.result_points.len() < 4 {
+            return None;
+        }
+        r.binary_method = -1;
+        let pts = [
+            r.result_points[1],
+            r.result_points[2],
+            r.result_points[3],
+            r.result_points[0],
+        ];
+        Some(vec![(r, pts)])
+    }
+}
+
+pub struct Scanner {
+    models: Models,
+    gray_buf: Mutex<Vec<u8>>,
+    decode: Mutex<DecodeState>,
+}
+
+impl Scanner {
+    pub fn load() -> Result<Self, String> {
+        Ok(Self {
+            models: Models::load()?,
+            gray_buf: Mutex::new(Vec::new()),
+            decode: Mutex::new(DecodeState::new()),
+        })
+    }
+
+    pub fn scan_gray(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
+        let candidates = self.models.detect(gray, width, height)?;
+        if candidates.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut decode = self
+            .decode
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut codes = Vec::new();
+        for candidate in candidates {
+            let (crop_data, cw, ch, crop_x, crop_y) =
+                crop_candidate(gray, width, height, &candidate);
+            let crop_pixels = Arc::new(crop_data);
+            let mut decoded_candidate = false;
+            let mut scaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
+                Vec::new();
+            for &scale in scale_list(cw, ch) {
+                let (pixels, w, h) = if scale == 1.0 {
+                    (Arc::clone(&crop_pixels), cw, ch)
+                } else if scale == 2.0 && cw * ch < 160 * 160 {
+                    let (pixels, w, h) = self.models.upscale(&crop_pixels, cw, ch)?;
+                    (Arc::new(pixels), w, h)
+                } else {
+                    let w = (cw as f32 * scale).round_ties_even() as usize;
+                    let h = (ch as f32 * scale).round_ties_even() as usize;
+                    if w <= 20 || h <= 20 {
+                        continue;
+                    }
+                    let interpolation = if scale < 1.0 {
+                        Interpolation::Area
+                    } else {
+                        Interpolation::Cubic
+                    };
+                    (
+                        Arc::new(resize(&crop_pixels, cw, ch, w, h, interpolation)),
+                        w,
+                        h,
+                    )
+                };
+                let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+                if let Some(results) = results {
+                    push_results(&mut codes, results, scale, crop_x, crop_y);
+                    decoded_candidate = true;
+                    break;
+                }
+                if scale >= 1.0 {
+                    scaled_crops.push((scale, pixels, w, h, grid_cands));
+                }
+            }
+            if !decoded_candidate {
+                // Fast subpixel grayscale + module-space local-contrast retry on
+                // homographies that already locked onto the fixed patterns.
+                for (scale, pixels, w, h, grid_cands) in &scaled_crops {
+                    if let Some(results) = decode.decode_grayscale(pixels, *w, *h, grid_cands) {
+                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        decoded_candidate = true;
+                        break;
+                    }
+                }
+            }
+            if !decoded_candidate {
+                for (scale, pixels, w, h, grid_cands) in &scaled_crops {
+                    let (results, proj_cands) =
+                        decode.decode_image_projective(Arc::clone(pixels), *w, *h);
+                    if let Some(results) = results {
+                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        decoded_candidate = true;
+                        break;
+                    }
+                    if let Some(results) = decode.decode_grayscale(pixels, *w, *h, &proj_cands) {
+                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        decoded_candidate = true;
+                        break;
+                    }
+                    // Non-planar spline warp on best candidates from this scale (1.0x only
+                    // to keep miss latency low; continuous bilinear sampling handles scale).
+                    if *scale == 1.0 {
+                        let mut merged: Vec<GridCandidate> =
+                            Vec::with_capacity(grid_cands.len() + proj_cands.len());
+                        merged.extend_from_slice(grid_cands);
+                        merged.extend_from_slice(&proj_cands);
+                        merged.sort_by(|a, b| b.score.total_cmp(&a.score));
+                        if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, &merged) {
+                            push_results(&mut codes, results, *scale, crop_x, crop_y);
+                            decoded_candidate = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !decoded_candidate {
+                // If the detector box clipped a finder pattern (common on very
+                // low-contrast or rotated symbols), retry once with a wider,
+                // squared-off crop.
+                if let Some((exp_data, ew, eh, ex, ey)) =
+                    crop_candidate_expanded(gray, width, height, &candidate, cw, ch)
+                {
+                    let exp_pixels = Arc::new(exp_data);
+                    let (results, exp_cands) = decode.decode_image(Arc::clone(&exp_pixels), ew, eh);
+                    if let Some(results) = results {
+                        push_results(&mut codes, results, 1.0, ex, ey);
+                        decoded_candidate = true;
+                    } else if let Some(results) =
+                        decode.decode_grayscale(&exp_pixels, ew, eh, &exp_cands)
+                    {
+                        push_results(&mut codes, results, 1.0, ex, ey);
+                        decoded_candidate = true;
+                    }
+                }
+            }
+            if !decoded_candidate {
+                // If the crop was clamped against the image border (zero quiet
+                // zone around outer finder patterns), retry with a quiet-zone
+                // margin padded around the crop.
+                let touches_border = crop_x == 0
+                    || crop_y == 0
+                    || crop_x as usize + cw >= width
+                    || crop_y as usize + ch >= height;
+                if touches_border {
+                    let pad = (cw.min(ch) / 12).clamp(16, 48);
+                    let (pad_data, pw, ph) = pad_quiet_zone(&crop_pixels, cw, ch, pad);
+                    let pad_pixels = Arc::new(pad_data);
+                    let px = crop_x - pad as i32;
+                    let py = crop_y - pad as i32;
+                    let (results, pad_cands) = decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
+                    if let Some(results) = results {
+                        push_results(&mut codes, results, 1.0, px, py);
+                    } else if let Some(results) =
+                        decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands)
+                    {
+                        push_results(&mut codes, results, 1.0, px, py);
+                    }
+                }
+            }
+        }
+        Ok(codes)
+    }
+
+    pub fn scan_gray_strided(
+        &self,
+        frame: &[u8],
+        width: usize,
+        height: usize,
+        row_stride: usize,
+    ) -> Result<Vec<Code>, String> {
+        if width == row_stride {
+            return self.scan_gray(frame, width, height);
+        }
+        let mut guard = self
+            .gray_buf
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let len = width * height;
+        if guard.len() < len {
+            guard.resize(len, 0);
+        }
+        let packed = &mut guard[..len];
+        for (dst, src) in packed.chunks_exact_mut(width).zip(frame.chunks(row_stride)) {
+            dst.copy_from_slice(&src[..width]);
+        }
+        self.scan_gray(packed, width, height)
+    }
+
+    pub fn scan_rgba(&self, rgba: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
+        if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
+            return Err("RGBA buffer length does not match the image dimensions".into());
+        }
+        let pixels = width * height;
+        let mut guard = self
+            .gray_buf
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if guard.len() < pixels {
+            guard.resize(pixels, 0);
+        }
+        let gray = &mut guard[..pixels];
+        rgba_to_gray_into(rgba, gray);
+        self.scan_gray(gray, width, height)
+    }
+}
+
+/// Converts RGBA bytes to grayscale matching OpenCV's BGR2GRAY fixed-point formula bit-for-bit.
+fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
+    let pixels = out.len();
+    debug_assert_eq!(rgba.len(), pixels * 4);
+
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let i = rgba_to_gray_simd128(rgba, out);
+    #[cfg(target_arch = "aarch64")]
+    let i = unsafe { rgba_to_gray_neon(rgba, out) };
+    #[cfg(not(any(
+        all(target_arch = "wasm32", target_feature = "simd128"),
+        target_arch = "aarch64"
+    )))]
+    let i = 0usize;
+
+    for (dst, p) in out[i..].iter_mut().zip(rgba[i * 4..].chunks_exact(4)) {
+        *dst = ((3735 * u32::from(p[0]) + 19235 * u32::from(p[1]) + 9798 * u32::from(p[2]) + 16384)
+            >> 15) as u8;
+    }
+}
+
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+fn rgba_to_gray_simd128(rgba: &[u8], out: &mut [u8]) -> usize {
+    use core::arch::wasm32::*;
+    let weights = i16x8(3735, 19235, 9798, 0, 3735, 19235, 9798, 0);
+    let bias = i32x4_splat(16384);
+    let src_ptr = rgba.as_ptr();
+    let dst_ptr = out.as_mut_ptr();
+    let n = out.len();
+    let mut i = 0usize;
+
+    while i + 8 <= n {
+        unsafe {
+            let v0 = v128_load(src_ptr.add(i * 4) as *const v128);
+            let d0_lo = i32x4_dot_i16x8(u16x8_extend_low_u8x16(v0), weights);
+            let d0_hi = i32x4_dot_i16x8(u16x8_extend_high_u8x16(v0), weights);
+            let rg0 = i32x4_shuffle::<0, 2, 4, 6>(d0_lo, d0_hi);
+            let b0 = i32x4_shuffle::<1, 3, 5, 7>(d0_lo, d0_hi);
+            let y0 = u32x4_shr(i32x4_add(i32x4_add(rg0, b0), bias), 15);
+
+            let v1 = v128_load(src_ptr.add(i * 4 + 16) as *const v128);
+            let d1_lo = i32x4_dot_i16x8(u16x8_extend_low_u8x16(v1), weights);
+            let d1_hi = i32x4_dot_i16x8(u16x8_extend_high_u8x16(v1), weights);
+            let rg1 = i32x4_shuffle::<0, 2, 4, 6>(d1_lo, d1_hi);
+            let b1 = i32x4_shuffle::<1, 3, 5, 7>(d1_lo, d1_hi);
+            let y1 = u32x4_shr(i32x4_add(i32x4_add(rg1, b1), bias), 15);
+
+            let narrowed = i16x8_narrow_i32x4(y0, y1);
+            let packed = u8x16_narrow_i16x8(narrowed, narrowed);
+            v128_store64_lane::<0>(packed, dst_ptr.add(i) as *mut u64);
+        }
+        i += 8;
+    }
+    i
+}
+
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "neon")]
+unsafe fn rgba_to_gray_neon(rgba: &[u8], out: &mut [u8]) -> usize {
+    use core::arch::aarch64::*;
+    let wr = vdup_n_u16(3735);
+    let wg = vdup_n_u16(19235);
+    let wb = vdup_n_u16(9798);
+    let bias = vdupq_n_u32(16384);
+    let src_ptr = rgba.as_ptr();
+    let dst_ptr = out.as_mut_ptr();
+    let n = out.len();
+    let mut i = 0usize;
+
+    while i + 8 <= n {
+        unsafe {
+            let px = vld4_u8(src_ptr.add(i * 4));
+            let r = vmovl_u8(px.0);
+            let g = vmovl_u8(px.1);
+            let b = vmovl_u8(px.2);
+
+            let mut lo = vmlal_u16(bias, vget_low_u16(r), wr);
+            lo = vmlal_u16(lo, vget_low_u16(g), wg);
+            lo = vmlal_u16(lo, vget_low_u16(b), wb);
+            let lo16 = vshrn_n_u32::<15>(lo);
+
+            let mut hi = vmlal_u16(bias, vget_high_u16(r), wr);
+            hi = vmlal_u16(hi, vget_high_u16(g), wg);
+            hi = vmlal_u16(hi, vget_high_u16(b), wb);
+            let hi16 = vshrn_n_u32::<15>(hi);
+
+            vst1_u8(dst_ptr.add(i), vmovn_u16(vcombine_u16(lo16, hi16)));
+        }
+        i += 8;
+    }
+    i
+}
+
+fn push_results(
+    codes: &mut Vec<Code>,
+    results: Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>,
+    scale: f32,
+    crop_x: i32,
+    crop_y: i32,
+) {
+    let ox = crop_x as f32;
+    let oy = crop_y as f32;
+    for (decoded, points) in results {
+        let corners: Corners = points.map(|p| (p.x / scale + ox, p.y / scale + oy));
+        let center = corners
+            .iter()
+            .fold((0., 0.), |(x, y), p| (x + p.0 * 0.25, y + p.1 * 0.25));
+        if !codes
+            .iter()
+            .any(|code: &Code| code.decoded.text == decoded.text && contains(&code.corners, center))
+        {
+            codes.push(Code { decoded, corners });
+        }
+    }
+}
+
+fn scale_list(width: usize, height: usize) -> &'static [f32] {
+    if width < 320 || height < 320 {
+        &[1.0, 2.0, 0.5]
+    } else if width < 640 && height < 640 {
+        &[1.0, 0.5]
+    } else {
+        &[0.5, 1.0]
+    }
+}
+
+fn pad_quiet_zone(
+    input: &[u8],
+    width: usize,
+    height: usize,
+    pad: usize,
+) -> (Vec<u8>, usize, usize) {
+    let sum: u64 = input.iter().map(|&v| u64::from(v)).sum();
+    let fill = if sum / (input.len().max(1) as u64) < 80 {
+        0u8
+    } else {
+        255u8
+    };
+    let pw = width + 2 * pad;
+    let ph = height + 2 * pad;
+    let mut out = vec![fill; pw * ph];
+    for y in 0..height {
+        let src = &input[y * width..(y + 1) * width];
+        let dst = &mut out[(y + pad) * pw + pad..(y + pad) * pw + pad + width];
+        dst.copy_from_slice(src);
+    }
+    (out, pw, ph)
+}
+
+fn crop_candidate_expanded(
+    input: &[u8],
+    img_width: usize,
+    img_height: usize,
+    candidate: &Corners,
+    orig_w: usize,
+    orig_h: usize,
+) -> Option<(Vec<u8>, usize, usize, i32, i32)> {
+    let x0 = candidate[0].0 as i32;
+    let y0 = candidate[0].1 as i32;
+    let x2 = candidate[2].0 as i32;
+    let y2 = candidate[2].1 as i32;
+    let width = (x2 - x0 + 1).max(1);
+    let height = (y2 - y0 + 1).max(1);
+    let cx = (x0 + x2) / 2;
+    let cy = (y0 + y2) / 2;
+    let span = width.max(height).min(width.min(height) * 2);
+    let half_w = (width.max(span) / 2) + ((0.25 * span as f32).max(24.0) as i32);
+    let half_h = (height.max(span) / 2) + ((0.25 * span as f32).max(24.0) as i32);
+
+    let crop_x = (cx - half_w).max(0);
+    let crop_y = (cy - half_h).max(0);
+    let end_x = (cx + half_w).min(img_width as i32 - 1);
+    let end_y = (cy + half_h).min(img_height as i32 - 1);
+
+    let w = (end_x - crop_x + 1).max(1) as usize;
+    let h = (end_y - crop_y + 1).max(1) as usize;
+    // Skip if the expanded crop does not meaningfully enlarge either dimension.
+    if w * 100 < orig_w * 115 && h * 100 < orig_h * 115 {
+        return None;
+    }
+    let mut data = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let row = (crop_y as usize + y) * img_width + crop_x as usize;
+        data.extend_from_slice(&input[row..row + w]);
+    }
+    Some((data, w, h, crop_x, crop_y))
+}
+
+fn crop_candidate(
+    input: &[u8],
+    img_width: usize,
+    img_height: usize,
+    candidate: &Corners,
+) -> (Vec<u8>, usize, usize, i32, i32) {
+    let x0 = candidate[0].0 as i32;
+    let y0 = candidate[0].1 as i32;
+    let x2 = candidate[2].0 as i32;
+    let y2 = candidate[2].1 as i32;
+    let width = x2 - x0 + 1;
+    let height = y2 - y0 + 1;
+    let padx = (0.1 * width as f32).max(15.0) as i32;
+    let pady = (0.1 * height as f32).max(15.0) as i32;
+
+    let crop_x = (x0 - padx).max(0);
+    let crop_y = (y0 - pady).max(0);
+    let end_x = (x2 + padx).min(img_width as i32 - 1);
+    let end_y = (y2 + pady).min(img_height as i32 - 1);
+
+    let w = (end_x - crop_x + 1).max(1) as usize;
+    let h = (end_y - crop_y + 1).max(1) as usize;
+    let mut data = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let row = (crop_y as usize + y) * img_width + crop_x as usize;
+        data.extend_from_slice(&input[row..row + w]);
+    }
+    (data, w, h, crop_x, crop_y)
+}
+
+// The center is inside a convex quad when every edge has the same winding.
+// Boundary points count, and mirrored codes may reverse the winding.
+fn contains(corners: &Corners, (x, y): (f32, f32)) -> bool {
+    let mut positive = false;
+    let mut negative = false;
+    for i in 0..4 {
+        let (ax, ay) = corners[i];
+        let (bx, by) = corners[(i + 1) % 4];
+        let cross = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        positive |= cross > 0.;
+        negative |= cross < 0.;
+    }
+    !(positive && negative)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rgba_to_gray_matches_scalar() {
+        let mut state = 0x1234_5678_9ABC_DEF0u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+        let n = 1031;
+        let rgba: Vec<u8> = (0..n * 4).map(|_| (next() & 0xff) as u8).collect();
+        let mut got = vec![0u8; n];
+        rgba_to_gray_into(&rgba, &mut got);
+        let want: Vec<u8> = rgba
+            .chunks_exact(4)
+            .map(|p| {
+                ((3735 * u32::from(p[0])
+                    + 19235 * u32::from(p[1])
+                    + 9798 * u32::from(p[2])
+                    + 16384)
+                    >> 15) as u8
+            })
+            .collect();
+        assert_eq!(got, want);
+    }
+}

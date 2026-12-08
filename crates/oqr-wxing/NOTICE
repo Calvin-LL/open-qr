@@ -1,0 +1,3 @@
+Derived from wxing 0.1.0 (https://github.com/wilinz/wxing), an Apache-2.0
+Rust port of the WeChat QR decoder. This copy carries this scanner's finder
+geometry, sampled module matrix and segment metadata changes.

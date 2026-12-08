@@ -1,0 +1,28 @@
+[package]
+name = "oqr-wxing"
+description = "The QR decoder of oqr: a patched copy of wxing, the Rust port of the ZXing fork used by WeChat"
+keywords = ["qrcode", "zxing", "barcode", "decoder", "scanner"]
+categories = ["computer-vision", "encoding"]
+version = "0.1.0"
+readme = "README.md"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Calvin-LL/oqr"
+rust-version = "1.75"
+# Test fixtures are dev-only: the black-box corpus is what a checkout runs
+# `cargo test` against, and gen_fixtures.py is what regenerates it. Neither is
+# built by a caller of this crate. Matches cvlite.
+exclude = ["tests/**", "tools/**"]
+
+[dependencies]
+cvlite = "0.1.0"
+
+[features]
+default = []
+# Include the sampled module grid and raw segments used by detailed browser results.
+metadata = []
+# Timing and counter instrumentation on hot paths, used by the wxscan profile example
+profiling = []
+
+[lib]
+name = "wxing"

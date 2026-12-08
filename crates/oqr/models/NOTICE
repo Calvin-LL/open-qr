@@ -1,0 +1,14 @@
+The files in models/ are derived works of the wechat_qrcode models published by
+WeChatCV at https://github.com/WeChatCV/opencv_3rdparty (commit
+a8b69ccc738421293254aec5ddb38bd523503252), which are distributed under the
+Apache License 2.0. They were converted from Caffe to TFLite and to ONNX
+without retraining or changing the weights. The conversion scripts are in the
+tools directory of the wxscan-weights revision listed below.
+
+Original notice:
+
+  Copyright (c) WeChatCV
+  Licensed under the Apache License, Version 2.0.
+
+The ONNX files in this directory are from:
+https://github.com/wilinz/wxscan-weights/tree/f60bbdbaa8dc8662050948328ae4faa957a5e0cd

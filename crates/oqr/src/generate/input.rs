@@ -1,0 +1,282 @@
+//! What callers hand the generator: the message, how to encode it, and how
+//! to draw it.
+
+use crate::generate::{
+    canvas::color::Color,
+    error_correction::ErrorCorrectionLevel,
+    mask::MaskPattern,
+    qr_code::{
+        ImageConfig, ModuleRectNeighborStyle, ShapeStylingInput, ShapeStylingInputWithRotation,
+    },
+    version::Version,
+};
+use serde::{Deserialize, Serialize};
+#[cfg(feature = "wasm")]
+use tsify::Tsify;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase")]
+pub struct GenerateQrCodeInput {
+    /// The message to encode.
+    pub data: InputData,
+    /// Marks the message as GS1 or AIM formatted data.
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub fnc1: Option<Fnc1>,
+    /// Makes this symbol one part of a message spread over several symbols.
+    /// `generate_qr_code_sequence` splits a message and fills this in.
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub structured_append: Option<StructuredAppend>,
+
+    #[serde(default)]
+    pub encoding: EncodingOptions,
+    #[serde(default)]
+    pub style: Style,
+    #[serde(default)]
+    pub svg: SvgOptions,
+    /// Room for the image set with `set_image` in the middle of the code.
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub image: Option<ImageConfig>,
+}
+
+impl GenerateQrCodeInput {
+    /// Encodes `data` with the default encoding, style and SVG options.
+    pub fn new(data: InputData) -> Self {
+        Self {
+            data,
+            fnc1: None,
+            structured_append: None,
+            encoding: EncodingOptions::default(),
+            style: Style::default(),
+            svg: SvgOptions::default(),
+            image: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum InputData {
+    /// Text, split into Numeric, Alphanumeric, Kanji and UTF-8 Byte segments
+    /// as `EncodingOptions::segmentation` says.
+    Text(String),
+    /// Arbitrary bytes in one Byte segment.
+    Bytes(#[cfg_attr(feature = "wasm", tsify(type = "Uint8Array | number[]"))] Vec<u8>),
+    /// Hand-picked segments, encoded in the order given.
+    Segments(Vec<InputSegment>),
+}
+
+impl InputData {
+    pub fn text(text: impl Into<String>) -> Self {
+        Self::Text(text.into())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum InputSegment {
+    /// Text split into segments the same way as `InputData::Text`.
+    Text(String),
+    /// Digits 0 to 9.
+    Numeric(String),
+    /// Digits, upper case letters, space and `$%*+-./:`.
+    Alphanumeric(String),
+    /// Bytes as they are. Readers take them as UTF-8 when they are valid
+    /// UTF-8, unless an `Eci` segment before them says otherwise.
+    Byte(#[cfg_attr(feature = "wasm", tsify(type = "Uint8Array | number[]"))] Vec<u8>),
+    /// Characters of JIS X 0208, which is most Japanese text.
+    Kanji(String),
+    /// Characters of GB2312, which is most simplified Chinese text, in Hanzi
+    /// mode. The mode is a Chinese national extension (GB/T 18284), not part
+    /// of the QR standard (ISO/IEC 18004), and most readers outside China
+    /// cannot read a code that uses it. Text is never put in it
+    /// automatically.
+    NonstandardHanzi(String),
+    /// An Extended Channel Interpretation assignment number, 0 to 999999.
+    /// It names the character set of the Byte segments after it, for example
+    /// 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
+    Eci(u32),
+}
+
+/// FNC1 says the message follows an industry data format. Readers then
+/// report a GS (0x1D) byte wherever the format has a field separator, so put
+/// that byte in the data where one belongs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum Fnc1 {
+    /// FNC1 in first position: GS1 application identifiers.
+    Gs1,
+    /// FNC1 in second position: a format registered with AIM. The
+    /// application indicator is the two-digit number itself, or a letter's
+    /// ASCII value plus 100.
+    Aim(u8),
+}
+
+/// Where a symbol sits in a Structured Append sequence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase")]
+pub struct StructuredAppend {
+    /// Position of this symbol in the sequence, starting at 0.
+    pub index: u8,
+    /// How many symbols the sequence has, at most 16.
+    pub total: u8,
+    /// Every byte of the whole message XORed together. All symbols of a
+    /// sequence carry the same value, which is how a reader tells that two
+    /// symbols belong to the same message.
+    pub parity: u8,
+}
+
+impl StructuredAppend {
+    pub const MAX_SYMBOLS: u8 = 16;
+
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if self.total == 0 || self.total > Self::MAX_SYMBOLS {
+            return Err(format!(
+                "A structured append sequence has 1 to {} symbols, not {}",
+                Self::MAX_SYMBOLS,
+                self.total
+            ));
+        }
+        if self.index >= self.total {
+            return Err(format!(
+                "Structured append index {} is outside a sequence of {} symbols",
+                self.index, self.total
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum Segmentation {
+    /// Mix modes so the text takes as few bits as possible.
+    #[default]
+    Optimal,
+    /// One segment, in the densest mode that holds every character.
+    Uniform,
+}
+
+/// What happens to the case of the scheme and host of an `http` or `https`
+/// URL given as `InputData::Text`. Both parts are case insensitive, and in
+/// upper case they fit the Alphanumeric mode, which takes 5.5 bits a
+/// character where Byte mode takes 8.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum UrlCase {
+    /// Write them in upper case, but only when that pays off: the code
+    /// drops to a smaller version, or stays the same size and gains an error
+    /// correction level. Otherwise the text is encoded as given. The path,
+    /// query and fragment are never changed.
+    #[default]
+    Smallest,
+    /// Always encode the text exactly as given.
+    Preserve,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase", default)]
+pub struct EncodingOptions {
+    /// The smallest version to use. Larger ones are used when the data
+    /// needs the room.
+    pub min_version: Version,
+    pub error_correction_level: ErrorCorrectionLevel,
+    /// Raise the error correction level as far as the chosen version has
+    /// room for.
+    pub auto_upgrade_error_correction_level: bool,
+    /// Left out, the mask with the lowest penalty score is used.
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub mask_pattern: Option<MaskPattern>,
+    /// How `Text` is split into segments.
+    pub segmentation: Segmentation,
+    /// Whether the scheme and host of a web address may change case.
+    pub url_case: UrlCase,
+}
+
+impl Default for EncodingOptions {
+    fn default() -> Self {
+        Self {
+            min_version: Version::V1,
+            error_correction_level: ErrorCorrectionLevel::M,
+            auto_upgrade_error_correction_level: true,
+            mask_pattern: None,
+            segmentation: Segmentation::Optimal,
+            url_case: UrlCase::Smallest,
+        }
+    }
+}
+
+/// How each part of the code is drawn. The default is a plain code: black
+/// square modules on a white background with a full quiet zone.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase", default)]
+pub struct Style {
+    pub finder_outer: ShapeStylingInputWithRotation,
+    pub finder_inner: ShapeStylingInputWithRotation,
+    pub alignment_outer: ShapeStylingInputWithRotation,
+    pub alignment_inner: ShapeStylingInputWithRotation,
+    pub alignment_center_outer: ShapeStylingInput,
+    pub alignment_center_inner: ShapeStylingInput,
+    pub modules: ShapeStylingInput,
+    pub modules_neighbor_style: ModuleRectNeighborStyle,
+    pub background: ShapeStylingInput,
+    /// Space between the code and the edge of the background, in modules.
+    pub background_padding: f32,
+    /// whether to remove the bottom right modules according
+    /// to the border radius of the finders
+    pub round_bottom_right: bool,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        let square = ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
+        let square_with_rotation =
+            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, false);
+        Self {
+            finder_outer: square_with_rotation.clone(),
+            finder_inner: square_with_rotation.clone(),
+            alignment_outer: square_with_rotation.clone(),
+            alignment_inner: square_with_rotation,
+            alignment_center_outer: square.clone(),
+            alignment_center_inner: square.clone(),
+            modules: square,
+            modules_neighbor_style: ModuleRectNeighborStyle::Individual,
+            background: ShapeStylingInput::new(Color::WHITE, 0.0, 0.0, 0.0, 0.0),
+            background_padding: 4.0,
+            round_bottom_right: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "camelCase", default)]
+pub struct SvgOptions {
+    /// whether to generate svg overlay with each component
+    pub with_overlay: bool,
+    pub minify: bool,
+    /// whether to assume default colors for the svg, i.e black fill and none stroke
+    /// otherwise set the fill and stroke colors according to the styling
+    pub assume_default_colors: bool,
+}

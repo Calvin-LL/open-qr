@@ -1,0 +1,18 @@
+//! QR code scanning: a neural detector finds the codes in a frame, a
+//! super-resolution network sharpens the small ones, and the decoder reads
+//! them through perspective, curvature, blur and low contrast.
+
+mod models;
+mod nn;
+mod onnx;
+mod resize;
+#[cfg(feature = "metadata")]
+mod roles;
+mod scanner;
+
+pub use models::{Corners, Models};
+#[cfg(feature = "metadata")]
+pub use roles::module_roles;
+pub use scanner::{Code, Scanner, decode_bytes};
+/// The decoder's own result types, which [`Code::decoded`] is made of.
+pub use wxing::result as decoder;
