@@ -1,0 +1,43 @@
+[build-system]
+requires = ["maturin>=1.16,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "oqr"
+description = "QR code generator and scanner: the smallest code for your data, styled SVG and PNG output, and a camera-grade reader"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+authors = [{ name = "Calvin Liang", email = "me@calvin.sh" }]
+keywords = ["qrcode", "qr", "barcode", "scanner", "generator"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Typing :: Typed",
+]
+# The version comes from the Rust workspace.
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/Calvin-LL/oqr"
+Repository = "https://github.com/Calvin-LL/oqr"
+Issues = "https://github.com/Calvin-LL/oqr/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.maturin]
+bindings = "uniffi"
+manifest-path = "../../bindings/uniffi/Cargo.toml"
+# Builds the crate's own uniffi-bindgen, which writes the Python module.
+features = ["cli"]
+python-source = "python"
+module-name = "oqr._native"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+
+import struct
+import zlib
+
+import pytest
+
+import oqr
+
+
+def decode_rgba_png(png: bytes) -> tuple[bytes, int, int]:
+    """Decodes an 8 bit RGBA PNG without interlacing into packed pixels."""
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    offset = 8
+    compressed = b""
+    width = height = 0
+    while offset < len(png):
+        (length,) = struct.unpack(">I", png[offset : offset + 4])
+        kind = png[offset + 4 : offset + 8]
+        body = png[offset + 8 : offset + 8 + length]
+        offset += 12 + length
+        if kind == b"IHDR":
+            width, height, depth, color_type, _, _, interlace = struct.unpack(
+                ">IIBBBBB", body
+            )
+            assert (depth, color_type, interlace) == (8, 6, 0)
+        elif kind == b"IDAT":
+            compressed += body
+
+    raw = zlib.decompress(compressed)
+    stride = width * 4
+    pixels = bytearray()
+    previous = bytearray(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        filter_type = raw[start]
+        row = bytearray(raw[start + 1 : start + 1 + stride])
+        for i in range(stride):
+            left = row[i - 4] if i >= 4 else 0
+            up = previous[i]
+            up_left = previous[i - 4] if i >= 4 else 0
+            if filter_type == 1:
+                row[i] = (row[i] + left) & 0xFF
+            elif filter_type == 2:
+                row[i] = (row[i] + up) & 0xFF
+            elif filter_type == 3:
+                row[i] = (row[i] + (left + up) // 2) & 0xFF
+            elif filter_type == 4:
+                estimate = left + up - up_left
+                distances = (abs(estimate - left), abs(estimate - up), abs(estimate - up_left))
+                nearest = (left, up, up_left)[distances.index(min(distances))]
+                row[i] = (row[i] + nearest) & 0xFF
+        pixels += row
+        previous = row
+    return bytes(pixels), width, height
+
+
+@pytest.fixture(scope="module")
+def scanner() -> oqr.Scanner:
+    return oqr.Scanner()
+
+
+def test_defaults() -> None:
+    qr_code = oqr.QrCode("hi")
+    assert qr_code.svg().startswith("<svg")
+    assert qr_code.version() == 1
+    assert qr_code.module_count() == 21
+    assert 0 <= qr_code.mask() < 8
+
+
+def test_text_round_trips_through_rgba(scanner: oqr.Scanner) -> None:
+    qr_code = oqr.QrCode("hello from python")
+    pixels, width, height = decode_rgba_png(qr_code.png(400))
+    assert (width, height) == (400, 400)
+
+    codes = scanner.scan_rgba(pixels, width, height)
+    assert len(codes) == 1
+    code = codes[0]
+    assert code.text == "hello from python"
+    assert code.bytes == b"hello from python"
+    assert len(code.corners) == 4
+    assert code.version == qr_code.version()
+    assert code.mask == qr_code.mask()
+    assert code.error_correction == qr_code.error_correction()
+    assert code.structured_append is None
+
+
+def test_options(scanner: oqr.Scanner) -> None:
+    qr_code = oqr.QrCode(
+        "https://example.com/menu",
+        oqr.QrOptions(
+            error_correction=oqr.ErrorCorrection.HIGH,
+            boost_error_correction=False,
+            min_version=5,
+            mask=3,
+            url_case=oqr.UrlCase.PRESERVE,
+            look=oqr.Look.ROUNDED,
+            quiet_zone=4,
+        ),
+    )
+    assert qr_code.version() == 5
+    assert qr_code.error_correction() == oqr.ErrorCorrection.HIGH
+    assert qr_code.mask() == 3
+
+    pixels, width, height = decode_rgba_png(qr_code.png(600))
+    assert scanner.scan_rgba(pixels, width, height)[0].text == "https://example.com/menu"
+
+
+def test_bytes_round_trip_through_strided_gray(scanner: oqr.Scanner) -> None:
+    message = bytes([0x00, 0xFF, 0x80, 0x7F])
+    pixels, width, height = decode_rgba_png(oqr.QrCode.from_bytes(message).png(300))
+    row_stride = width + 20
+    gray = bytearray()
+    for y in range(height):
+        gray += pixels[y * width * 4 : (y + 1) * width * 4 : 4]
+        gray += bytes(row_stride - width)
+
+    codes = scanner.scan_gray(bytes(gray), width, height, row_stride)
+    assert codes[0].bytes == message
+
+
+def test_json_input() -> None:
+    qr_code = oqr.QrCode.from_json(
+        '{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}'
+    )
+    assert qr_code.error_correction() == oqr.ErrorCorrection.HIGH
+
+
+def test_errors(scanner: oqr.Scanner) -> None:
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        oqr.QrCode("hi", oqr.QrOptions(min_version=41))
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        oqr.QrCode.from_json("{}")
+    with pytest.raises(oqr.OqrError.Generate):
+        oqr.QrCode.from_bytes(bytes(3000))
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        scanner.scan_gray(bytes(99), 10, 10, 10)
+    with pytest.raises(oqr.OqrError):
+        scanner.scan_rgba(bytes(399), 10, 10)
