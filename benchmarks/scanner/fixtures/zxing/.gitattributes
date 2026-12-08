@@ -1,0 +1,2 @@
+# QR payloads can contain literal carriage returns and trailing spaces.
+qrcode-*/*.txt -text -whitespace

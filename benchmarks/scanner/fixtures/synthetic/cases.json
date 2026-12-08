@@ -1,0 +1,1682 @@
+[
+  {
+    "id": "clean_baseline_v1_0",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v1_1",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v3_0",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v3_1",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v5_0",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v5_1",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v7_0",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "clean_baseline_v7_1",
+    "group": "clean",
+    "level": "baseline",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v1_0",
+    "group": "pitch",
+    "level": "30",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v1_1",
+    "group": "pitch",
+    "level": "30",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v3_0",
+    "group": "pitch",
+    "level": "30",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v3_1",
+    "group": "pitch",
+    "level": "30",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v5_0",
+    "group": "pitch",
+    "level": "30",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v5_1",
+    "group": "pitch",
+    "level": "30",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v7_0",
+    "group": "pitch",
+    "level": "30",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_30_v7_1",
+    "group": "pitch",
+    "level": "30",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v1_0",
+    "group": "pitch",
+    "level": "50",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v1_1",
+    "group": "pitch",
+    "level": "50",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v3_0",
+    "group": "pitch",
+    "level": "50",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v3_1",
+    "group": "pitch",
+    "level": "50",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v5_0",
+    "group": "pitch",
+    "level": "50",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v5_1",
+    "group": "pitch",
+    "level": "50",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v7_0",
+    "group": "pitch",
+    "level": "50",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_50_v7_1",
+    "group": "pitch",
+    "level": "50",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v1_0",
+    "group": "pitch",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v1_1",
+    "group": "pitch",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v3_0",
+    "group": "pitch",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v3_1",
+    "group": "pitch",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v5_0",
+    "group": "pitch",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v5_1",
+    "group": "pitch",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v7_0",
+    "group": "pitch",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_60_v7_1",
+    "group": "pitch",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v1_0",
+    "group": "pitch",
+    "level": "70",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v1_1",
+    "group": "pitch",
+    "level": "70",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v3_0",
+    "group": "pitch",
+    "level": "70",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v3_1",
+    "group": "pitch",
+    "level": "70",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v5_0",
+    "group": "pitch",
+    "level": "70",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v5_1",
+    "group": "pitch",
+    "level": "70",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v7_0",
+    "group": "pitch",
+    "level": "70",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_70_v7_1",
+    "group": "pitch",
+    "level": "70",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v1_0",
+    "group": "pitch",
+    "level": "75",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v1_1",
+    "group": "pitch",
+    "level": "75",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v3_0",
+    "group": "pitch",
+    "level": "75",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v3_1",
+    "group": "pitch",
+    "level": "75",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v5_0",
+    "group": "pitch",
+    "level": "75",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v5_1",
+    "group": "pitch",
+    "level": "75",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v7_0",
+    "group": "pitch",
+    "level": "75",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "pitch_75_v7_1",
+    "group": "pitch",
+    "level": "75",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v1_0",
+    "group": "yaw",
+    "level": "30",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v1_1",
+    "group": "yaw",
+    "level": "30",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v3_0",
+    "group": "yaw",
+    "level": "30",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v3_1",
+    "group": "yaw",
+    "level": "30",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v5_0",
+    "group": "yaw",
+    "level": "30",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v5_1",
+    "group": "yaw",
+    "level": "30",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v7_0",
+    "group": "yaw",
+    "level": "30",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_30_v7_1",
+    "group": "yaw",
+    "level": "30",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v1_0",
+    "group": "yaw",
+    "level": "50",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v1_1",
+    "group": "yaw",
+    "level": "50",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v3_0",
+    "group": "yaw",
+    "level": "50",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v3_1",
+    "group": "yaw",
+    "level": "50",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v5_0",
+    "group": "yaw",
+    "level": "50",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v5_1",
+    "group": "yaw",
+    "level": "50",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v7_0",
+    "group": "yaw",
+    "level": "50",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_50_v7_1",
+    "group": "yaw",
+    "level": "50",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v1_0",
+    "group": "yaw",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v1_1",
+    "group": "yaw",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v3_0",
+    "group": "yaw",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v3_1",
+    "group": "yaw",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v5_0",
+    "group": "yaw",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v5_1",
+    "group": "yaw",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v7_0",
+    "group": "yaw",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_60_v7_1",
+    "group": "yaw",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v1_0",
+    "group": "yaw",
+    "level": "70",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v1_1",
+    "group": "yaw",
+    "level": "70",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v3_0",
+    "group": "yaw",
+    "level": "70",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v3_1",
+    "group": "yaw",
+    "level": "70",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v5_0",
+    "group": "yaw",
+    "level": "70",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v5_1",
+    "group": "yaw",
+    "level": "70",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v7_0",
+    "group": "yaw",
+    "level": "70",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_70_v7_1",
+    "group": "yaw",
+    "level": "70",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v1_0",
+    "group": "yaw",
+    "level": "75",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v1_1",
+    "group": "yaw",
+    "level": "75",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v3_0",
+    "group": "yaw",
+    "level": "75",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v3_1",
+    "group": "yaw",
+    "level": "75",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v5_0",
+    "group": "yaw",
+    "level": "75",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v5_1",
+    "group": "yaw",
+    "level": "75",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v7_0",
+    "group": "yaw",
+    "level": "75",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "yaw_75_v7_1",
+    "group": "yaw",
+    "level": "75",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v1_0",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v1_1",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v3_0",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v3_1",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v5_0",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v5_1",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v7_0",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_60_v7_1",
+    "group": "cylinder",
+    "level": "60",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v1_0",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v1_1",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v3_0",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v3_1",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v5_0",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v5_1",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v7_0",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_100_v7_1",
+    "group": "cylinder",
+    "level": "100",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v1_0",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v1_1",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v3_0",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v3_1",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v5_0",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v5_1",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v7_0",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_140_v7_1",
+    "group": "cylinder",
+    "level": "140",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v1_0",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v1_1",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v3_0",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v3_1",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v5_0",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v5_1",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v7_0",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "cylinder_170_v7_1",
+    "group": "cylinder",
+    "level": "170",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v1_0",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v1_1",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v3_0",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v3_1",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v5_0",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v5_1",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v7_0",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.03_v7_1",
+    "group": "ripple",
+    "level": "0.03",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v1_0",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v1_1",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v3_0",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v3_1",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v5_0",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v5_1",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v7_0",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.07_v7_1",
+    "group": "ripple",
+    "level": "0.07",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v1_0",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v1_1",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v3_0",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v3_1",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v5_0",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v5_1",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v7_0",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "ripple_0.12_v7_1",
+    "group": "ripple",
+    "level": "0.12",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v1_0",
+    "group": "small",
+    "level": "3",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v1_1",
+    "group": "small",
+    "level": "3",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v3_0",
+    "group": "small",
+    "level": "3",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v3_1",
+    "group": "small",
+    "level": "3",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v5_0",
+    "group": "small",
+    "level": "3",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v5_1",
+    "group": "small",
+    "level": "3",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v7_0",
+    "group": "small",
+    "level": "3",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_3_v7_1",
+    "group": "small",
+    "level": "3",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v1_0",
+    "group": "small",
+    "level": "2",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v1_1",
+    "group": "small",
+    "level": "2",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v3_0",
+    "group": "small",
+    "level": "2",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v3_1",
+    "group": "small",
+    "level": "2",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v5_0",
+    "group": "small",
+    "level": "2",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v5_1",
+    "group": "small",
+    "level": "2",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v7_0",
+    "group": "small",
+    "level": "2",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_2_v7_1",
+    "group": "small",
+    "level": "2",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v1_0",
+    "group": "small",
+    "level": "1.5",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v1_1",
+    "group": "small",
+    "level": "1.5",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v3_0",
+    "group": "small",
+    "level": "1.5",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v3_1",
+    "group": "small",
+    "level": "1.5",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v5_0",
+    "group": "small",
+    "level": "1.5",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v5_1",
+    "group": "small",
+    "level": "1.5",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v7_0",
+    "group": "small",
+    "level": "1.5",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.5_v7_1",
+    "group": "small",
+    "level": "1.5",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v1_0",
+    "group": "small",
+    "level": "1.15",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v1_1",
+    "group": "small",
+    "level": "1.15",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v3_0",
+    "group": "small",
+    "level": "1.15",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v3_1",
+    "group": "small",
+    "level": "1.15",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v5_0",
+    "group": "small",
+    "level": "1.15",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v5_1",
+    "group": "small",
+    "level": "1.15",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v7_0",
+    "group": "small",
+    "level": "1.15",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "small_1.15_v7_1",
+    "group": "small",
+    "level": "1.15",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v1_0",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v1_1",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v3_0",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v3_1",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v5_0",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v5_1",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v7_0",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_0.8_v7_1",
+    "group": "blur",
+    "level": "0.8",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v1_0",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v1_1",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v3_0",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v3_1",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v5_0",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v5_1",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v7_0",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_1.6_v7_1",
+    "group": "blur",
+    "level": "1.6",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v1_0",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v1_1",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v3_0",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v3_1",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v5_0",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v5_1",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v7_0",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "blur_2.5_v7_1",
+    "group": "blur",
+    "level": "2.5",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v1_0",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v1_1",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v3_0",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v3_1",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v5_0",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v5_1",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v7_0",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_64_v7_1",
+    "group": "low contrast",
+    "level": "64",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v1_0",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v1_1",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v3_0",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v3_1",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v5_0",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v5_1",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v7_0",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_32_v7_1",
+    "group": "low contrast",
+    "level": "32",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v1_0",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v1_1",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v3_0",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v3_1",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v5_0",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v5_1",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v7_0",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "low-contrast_16_v7_1",
+    "group": "low contrast",
+    "level": "16",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v1_0",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v1_1",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v3_0",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v3_1",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v5_0",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v5_1",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v7_0",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_moderate_v7_1",
+    "group": "combined",
+    "level": "moderate",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v1_0",
+    "group": "combined",
+    "level": "severe",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v1_1",
+    "group": "combined",
+    "level": "severe",
+    "expected": "314159265358979",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v3_0",
+    "group": "combined",
+    "level": "severe",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v3_1",
+    "group": "combined",
+    "level": "severe",
+    "expected": "https://example.org/qr/73",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v5_0",
+    "group": "combined",
+    "level": "severe",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v5_1",
+    "group": "combined",
+    "level": "severe",
+    "expected": "Inventory bin 17: green, blue, and orange parts.",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v7_0",
+    "group": "combined",
+    "level": "severe",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  },
+  {
+    "id": "combined_severe_v7_1",
+    "group": "combined",
+    "level": "severe",
+    "expected": "2026-12-04T12:34:56Z|serial=48920253|destination=west|count=17",
+    "suite": "synthetic"
+  }
+]

@@ -1,0 +1,69 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import jpeg from "jpeg-js";
+import { PNG } from "pngjs";
+
+export async function* fixtureCases(suite, selectedIds) {
+  const directory = new URL(`./fixtures/${suite}/`, import.meta.url);
+  const cases = JSON.parse(await readFile(new URL("cases.json", directory), "utf8"));
+  for (const item of cases) {
+    if (selectedIds && !selectedIds.has(item.id)) continue;
+    const bytes = await readFile(new URL(item.id + ".png", directory));
+    const { width, height, data } = PNG.sync.read(bytes);
+    yield {
+      ...item,
+      frame: { width, height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) },
+    };
+  }
+}
+
+export async function* photoCases() {
+  const subjects = [
+    {
+      group: "printed packaging", expected: "https://burgerkingca.app.link/SzM1zoP8lXb",
+      photos: ["burger-king-crown"],
+    },
+    {
+      group: "digital signage", expected: "https://www.aberdeencentre.com/en/home.php",
+      photos: ["aberdeen-centre-screen-1", "aberdeen-centre-screen-2", "aberdeen-centre-screen-3"],
+    },
+  ];
+  for (const { group, expected, photos } of subjects) {
+    for (const id of photos) {
+      const bytes = await readFile(new URL(`./fixtures/photos/${id}.jpg`, import.meta.url));
+      const { width, height, data } = jpeg.decode(bytes, { useTArray: true });
+      yield {
+        id, group, suite: "photos", expected,
+        frame: { width, height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) },
+      };
+    }
+  }
+}
+
+export async function* upstreamCases(directory = fileURLToPath(new URL("./fixtures/zxing/", import.meta.url))) {
+  for (const [group, count] of [["qrcode-1", 20], ["qrcode-2", 35]]) {
+    const base = join(directory, group);
+    const names = (await readdir(base)).filter(name => name.endsWith(".png")).sort();
+    if (names.length !== count) throw new Error(`Expected ${count} PNGs in ${base}`);
+    for (const name of names) {
+      const stem = name.slice(0, -4);
+      const { data, width, height } = PNG.sync.read(await readFile(join(base, name)));
+      // Composite transparent PNGs on white so every reader sees the same paper color.
+      for (let i = 0; i < data.length; i += 4) {
+        const alpha = data[i + 3] / 255;
+        for (let c = 0; c < 3; c++) data[i + c] = Math.round(255 + alpha * (data[i + c] - 255));
+        data[i + 3] = 255;
+      }
+      const id = group + "/" + stem;
+      let expected = await readFile(join(base, stem + ".txt"), "utf8");
+      // ZXing 3.5.3's qrcode-2/13.txt omits the "y" in "photography"; the
+      // Reed-Solomon-verified QR payload in 13.png is "photography".
+      if (id === "qrcode-2/13" && expected === "The 2005 USGS aerial photograph of the Washington Monument is censored.") {
+        expected = "The 2005 USGS aerial photography of the Washington Monument is censored.";
+      }
+      yield { id, group, suite: "upstream", expected,
+        frame: { width, height, data: new Uint8ClampedArray(data) } };
+    }
+  }
+}

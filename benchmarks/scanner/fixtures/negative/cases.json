@@ -1,0 +1,22 @@
+[
+  {
+    "id": "blank",
+    "group": "negative",
+    "suite": "negative"
+  },
+  {
+    "id": "stripes",
+    "group": "negative",
+    "suite": "negative"
+  },
+  {
+    "id": "checker",
+    "group": "negative",
+    "suite": "negative"
+  },
+  {
+    "id": "noise",
+    "group": "negative",
+    "suite": "negative"
+  }
+]
