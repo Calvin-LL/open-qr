@@ -1,0 +1,156 @@
+name: Release
+
+# Releases every package at one version: crates.io, npm, PyPI, Maven Central
+# and the Swift package (a git tag plus a prebuilt XCFramework on the GitHub
+# release).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (for example 0.2.0)
+        required: true
+        type: string
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The Swift package pins the XCFramework by checksum, so the framework is
+  # built first and its checksum committed before the tag is made.
+  tag:
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Set the version everywhere
+        run: scripts/set-version.sh "${{ inputs.version }}"
+      - name: Build the XCFramework and the Swift bindings
+        run: |
+          packages/swift/build-xcframework.sh --zip | tee xcframework.log
+          checksum="$(awk '/^checksum: /{print $2}' xcframework.log)"
+          test -n "$checksum"
+          perl -pi -e 's/checksum: "[0-9a-f]+"/checksum: "'"$checksum"'"/' Package.swift
+      - name: Test the Swift package against the built framework
+        run: OQR_LOCAL_XCFRAMEWORK=1 swift test
+      - name: Commit, tag and create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock crates/oqr/Cargo.toml Package.swift README.md \
+            packages/js/package.json packages/js/package-lock.json \
+            packages/kotlin/README.md packages/swift/Sources/Oqr/Oqr.swift
+          git commit -m "Release ${{ inputs.version }}"
+          git tag "v${{ inputs.version }}"
+          git push origin HEAD "v${{ inputs.version }}"
+          gh release create "v${{ inputs.version }}" packages/swift/OqrFFI.xcframework.zip \
+            --title "v${{ inputs.version }}" --generate-notes
+
+  crates:
+    needs: tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v${{ inputs.version }}
+      - name: Publish the decoder, then the library that depends on it
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          cargo publish --locked -p oqr-wxing
+          cargo publish --locked -p oqr
+
+  npm:
+    needs: tag
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v${{ inputs.version }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Install wasm-opt
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+      - name: Build, test and publish
+        working-directory: packages/js
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm ci
+          cp ../../README.md README.md
+          npm publish --provenance --access public
+
+  wheels:
+    needs: tag
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: x86_64, manylinux: auto }
+          - { os: ubuntu-24.04, target: aarch64, manylinux: auto }
+          - { os: macos-15, target: aarch64 }
+          - { os: macos-15, target: x86_64 }
+          - { os: windows-2025, target: x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v${{ inputs.version }}
+      - uses: PyO3/maturin-action@v1
+        with:
+          working-directory: packages/python
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          args: --release --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-${{ matrix.target }}
+          path: packages/python/dist
+
+  pypi:
+    needs: wheels
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  maven:
+    needs: tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v${{ inputs.version }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install cargo-ndk
+        run: cargo install --locked cargo-ndk
+      - name: Build the native libraries and publish the AAR
+        working-directory: packages/kotlin
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          ./build-native.sh
+          ./gradlew publishAndReleaseToMavenCentral --no-configuration-cache
