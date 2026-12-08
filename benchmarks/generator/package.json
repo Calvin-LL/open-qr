@@ -1,0 +1,26 @@
+{
+  "name": "oqr-generator-bench",
+  "private": true,
+  "type": "module",
+  "description": "Compares the symbol size and speed of oqr with other QR code generators",
+  "scripts": {
+    "bench:rust": "mkdir -p out && cargo run --release -p oqr-generator-bench -- corpus.json > out/rust.json",
+    "bench:js": "mkdir -p out && node run.mjs > out/js.json",
+    "bench:python": "mkdir -p out && python run.py > out/python.json",
+    "report": "node report.mjs",
+    "bench": "npm run bench:rust && npm run bench:js && npm run report"
+  },
+  "dependencies": {
+    "@nuintun/qrcode": "5.1.0",
+    "@zxing/library": "0.23.0",
+    "lean-qr": "2.7.4",
+    "qr": "0.7.2",
+    "qr-image": "3.2.0",
+    "qr.js": "0.0.0",
+    "qrcode": "1.5.4",
+    "qrcode-generator": "2.0.4",
+    "qrcode-svg": "1.1.0",
+    "uqr": "0.1.3",
+    "zxing-wasm": "3.1.8"
+  }
+}

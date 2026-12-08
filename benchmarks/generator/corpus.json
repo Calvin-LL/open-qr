@@ -1,0 +1,170 @@
+{
+  "description": "Payloads for the oqr generator benchmark. All domains, names and numbers are made up.",
+  "payloads": [
+    {
+      "id": "url-bare",
+      "category": "url",
+      "text": "https://example.com"
+    },
+    {
+      "id": "url-www",
+      "category": "url",
+      "text": "https://www.example.com/"
+    },
+    {
+      "id": "url-http-short-path",
+      "category": "url",
+      "text": "http://example.org/menu"
+    },
+    {
+      "id": "url-path",
+      "category": "url",
+      "text": "https://example.com/products/garden/watering-can"
+    },
+    {
+      "id": "url-query",
+      "category": "url",
+      "text": "https://shop.example.com/search?q=blue+widgets&page=2&sort=price_asc"
+    },
+    {
+      "id": "url-mixed-case-path",
+      "category": "url",
+      "text": "https://example.com/Docs/GettingStarted/QuickTour.html"
+    },
+    {
+      "id": "url-short-link",
+      "category": "url",
+      "text": "https://exm.pl/aB3xY9q"
+    },
+    {
+      "id": "url-upper-friendly",
+      "category": "url",
+      "text": "https://example.com/TICKET/2026/A1B2C3D4"
+    },
+    {
+      "id": "url-already-upper",
+      "category": "url",
+      "text": "HTTPS://EXAMPLE.COM/R/7Q2M9XR4"
+    },
+    {
+      "id": "url-numeric-id",
+      "category": "url",
+      "text": "https://example.com/t/8839201745566012"
+    },
+    {
+      "id": "url-utm-long",
+      "category": "url",
+      "text": "https://www.example.com/campaigns/spring-sale/landing?utm_source=poster&utm_medium=qr&utm_campaign=spring_2026&utm_content=station_a4&ref=00172"
+    },
+    {
+      "id": "url-app-store-like",
+      "category": "url",
+      "text": "https://apps.example.com/us/app/example-notes/id1234567890?mt=8"
+    },
+    {
+      "id": "wifi",
+      "category": "config",
+      "text": "WIFI:T:WPA;S:Example Guest;P:correct-horse-battery-7;;"
+    },
+    {
+      "id": "vcard",
+      "category": "contact",
+      "text": "BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane\nFN:Jane Doe\nORG:Example Corp\nTITLE:Field Engineer\nTEL;TYPE=WORK:+1-555-0100\nEMAIL:jane.doe@example.com\nURL:https://example.com\nEND:VCARD"
+    },
+    {
+      "id": "mecard",
+      "category": "contact",
+      "text": "MECARD:N:Doe,Jane;TEL:+15550100;EMAIL:jane.doe@example.com;URL:https://example.com;;"
+    },
+    {
+      "id": "mailto",
+      "category": "action",
+      "text": "mailto:support@example.com?subject=Order%2010482&body=Hello"
+    },
+    {
+      "id": "tel",
+      "category": "action",
+      "text": "tel:+15555550100"
+    },
+    {
+      "id": "sms",
+      "category": "action",
+      "text": "SMSTO:+15555550100:Reply STOP to unsubscribe"
+    },
+    {
+      "id": "geo",
+      "category": "action",
+      "text": "geo:37.786971,-122.399677?q=37.786971,-122.399677"
+    },
+    {
+      "id": "numeric-order",
+      "category": "numeric",
+      "text": "202612080004711"
+    },
+    {
+      "id": "numeric-gtin",
+      "category": "numeric",
+      "text": "09506000134352"
+    },
+    {
+      "id": "numeric-long",
+      "category": "numeric",
+      "text": "3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117067"
+    },
+    {
+      "id": "alnum-serial",
+      "category": "alphanumeric",
+      "text": "OO1K7Q2M9XR4T"
+    },
+    {
+      "id": "alnum-coupon",
+      "category": "alphanumeric",
+      "text": "SPRING-SALE-25 / CODE: X7Q9-22KM-P4ZD"
+    },
+    {
+      "id": "alnum-gs1-like",
+      "category": "alphanumeric",
+      "text": "0109506000134352172712311012345ABC2112345678"
+    },
+    {
+      "id": "mixed-tracking",
+      "category": "mixed",
+      "text": "Parcel 1Z999AA10123456784 weight 12.50kg ref 0000482917365520"
+    },
+    {
+      "id": "mixed-payment-ref",
+      "category": "mixed",
+      "text": "Invoice 2026-004711, amount 1289.50 EUR, ref RF18539007547034, due 2026-12-31"
+    },
+    {
+      "id": "mixed-totp",
+      "category": "mixed",
+      "text": "otpauth://totp/Example:demo@example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Example&digits=6&period=30"
+    },
+    {
+      "id": "text-sentence",
+      "category": "text",
+      "text": "The quick brown fox jumps over the lazy dog."
+    },
+    {
+      "id": "text-upper-sentence",
+      "category": "text",
+      "text": "PLEASE RETURN THIS TRAY TO THE KITCHEN. THANK YOU."
+    },
+    {
+      "id": "text-japanese",
+      "category": "japanese",
+      "text": "東京都千代田区丸の内一丁目九番一号"
+    },
+    {
+      "id": "text-japanese-mixed",
+      "category": "japanese",
+      "text": "本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024"
+    },
+    {
+      "id": "text-long-1kb",
+      "category": "text",
+      "text": "Thank you for visiting the Example Botanical Garden. This code holds the full text of the welcome sign so that it can be read without a network connection. The garden opens at 9:00 and closes at 18:30 from April to October, and at 16:00 for the rest of the year. Last entry is 45 minutes before closing. Please stay on the marked paths, keep dogs on a lead, and do not pick flowers or collect seeds. Picnics are welcome on the lawn by the east gate. The glasshouse (building 4) keeps tropical plants at 26 degrees and 80% humidity; the doors must stay closed. Guided tours leave from the fountain at 11:00 and 14:00 every day and take about 50 minutes. Wheelchairs can be borrowed for free at the ticket office. In an emergency call the front desk on +1 555 0100 or ask any member of staff in a green jacket. Membership costs 45.00 a year and includes free entry for two adults, 10% off in the shop and the cafe, and early access to the spring plant sale. Ask at the ticket office or see https://garden.example.org/membership for details."
+    }
+  ]
+}
