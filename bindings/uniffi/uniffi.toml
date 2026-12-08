@@ -1,0 +1,13 @@
+[bindings.kotlin]
+package_name = "sh.calvin.oqr"
+cdylib_name = "oqr_ffi"
+
+[bindings.swift]
+module_name = "Oqr"
+ffi_module_name = "OqrFFI"
+ffi_module_filename = "OqrFFI"
+
+# Foundation has a `Scanner` of its own, which would make the name ambiguous
+# in every file that imports both.
+[bindings.swift.rename]
+Scanner = "QrScanner"

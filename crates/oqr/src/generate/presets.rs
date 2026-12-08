@@ -24,7 +24,7 @@ fn black_with_rotation(radius: f32, rotate: bool) -> ShapeStylingInputWithRotati
 
 /// The look of the calvin.sh QR tool's defaults: overall corner radius 40
 /// with background padding 1.5.
-fn rounded_style() -> Style {
+pub fn rounded_style() -> Style {
     Style {
         finder_outer: black_with_rotation(2.8, true),
         finder_inner: black_with_rotation(0.8, true),

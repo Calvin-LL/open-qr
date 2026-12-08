@@ -1,0 +1,572 @@
+//! The `oqr` QR code generator and scanner behind one UniFFI facade, from
+//! which the Kotlin, Swift and Python packages are generated.
+
+use oqr::{
+    generate::{self, GenerateQrCodeInput, InputData, MaskPattern, Style, Version},
+    scan,
+};
+use std::sync::Arc;
+
+uniffi::setup_scaffolding!();
+
+/// Largest PNG side `QrCode::png` renders, in pixels.
+const MAX_PNG_SIZE: u32 = 16_384;
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+#[uniffi(flat_error)]
+pub enum OqrError {
+    /// An argument is out of range or malformed: a version outside 1 to 40,
+    /// a pixel buffer shorter than its dimensions need, JSON that is not a
+    /// valid input.
+    #[error("{0}")]
+    InvalidArgument(String),
+    /// The message cannot be encoded, for example because it does not fit
+    /// in the largest QR code.
+    #[error("{0}")]
+    Generate(String),
+    /// The scanner's neural networks failed to load.
+    #[error("{0}")]
+    ModelLoad(String),
+    /// The scanner could not process the image.
+    #[error("{0}")]
+    Scan(String),
+}
+
+/// How much damage a code survives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ErrorCorrection {
+    /// 7% of the codewords can be restored.
+    Low,
+    /// 15% of the codewords can be restored.
+    Medium,
+    /// 25% of the codewords can be restored.
+    Quartile,
+    /// 30% of the codewords can be restored.
+    High,
+}
+
+impl From<ErrorCorrection> for generate::ErrorCorrectionLevel {
+    fn from(level: ErrorCorrection) -> Self {
+        match level {
+            ErrorCorrection::Low => Self::L,
+            ErrorCorrection::Medium => Self::M,
+            ErrorCorrection::Quartile => Self::Q,
+            ErrorCorrection::High => Self::H,
+        }
+    }
+}
+
+impl From<generate::ErrorCorrectionLevel> for ErrorCorrection {
+    fn from(level: generate::ErrorCorrectionLevel) -> Self {
+        match level {
+            generate::ErrorCorrectionLevel::L => Self::Low,
+            generate::ErrorCorrectionLevel::M => Self::Medium,
+            generate::ErrorCorrectionLevel::Q => Self::Quartile,
+            generate::ErrorCorrectionLevel::H => Self::High,
+        }
+    }
+}
+
+/// What happens to the case of the scheme and host of an `http` or `https`
+/// URL. Both parts are case insensitive, and in upper case they take fewer
+/// bits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum UrlCase {
+    /// Write them in upper case when that makes the code smaller or leaves
+    /// room for a higher error correction level. The path, query and
+    /// fragment are never changed.
+    Smallest,
+    /// Always encode the text exactly as given.
+    Preserve,
+}
+
+impl From<UrlCase> for generate::UrlCase {
+    fn from(url_case: UrlCase) -> Self {
+        match url_case {
+            UrlCase::Smallest => Self::Smallest,
+            UrlCase::Preserve => Self::Preserve,
+        }
+    }
+}
+
+/// A ready-made way to draw the code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Look {
+    /// Black square modules on a white background with a 4 module quiet
+    /// zone.
+    Square,
+    /// Rounded finders and modules on a rounded white background with a 1.5
+    /// module quiet zone.
+    Rounded,
+}
+
+impl From<Look> for Style {
+    fn from(look: Look) -> Self {
+        match look {
+            Look::Square => Style::default(),
+            Look::Rounded => generate::presets::rounded_style(),
+        }
+    }
+}
+
+/// How to encode and draw a code. Every field has a default, so only the
+/// ones that differ need to be given.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct QrOptions {
+    /// The lowest level the code may have. Left out, it is `Medium`.
+    #[uniffi(default = None)]
+    pub error_correction: Option<ErrorCorrection>,
+    /// Raise the error correction level as far as the chosen version has
+    /// room for.
+    #[uniffi(default = true)]
+    pub boost_error_correction: bool,
+    /// The smallest version to use, 1 to 40. Larger ones are used when the
+    /// data needs the room.
+    #[uniffi(default = 1)]
+    pub min_version: u8,
+    /// The mask pattern, 0 to 7. Left out, the one with the lowest penalty
+    /// score is used.
+    #[uniffi(default = None)]
+    pub mask: Option<u8>,
+    /// Left out, it is `Smallest`.
+    #[uniffi(default = None)]
+    pub url_case: Option<UrlCase>,
+    /// Left out, it is `Square`.
+    #[uniffi(default = None)]
+    pub look: Option<Look>,
+    /// Modules of background around the code. Left out, the look's own
+    /// padding is kept.
+    #[uniffi(default = None)]
+    pub quiet_zone: Option<f32>,
+}
+
+impl Default for QrOptions {
+    fn default() -> Self {
+        Self {
+            error_correction: None,
+            boost_error_correction: true,
+            min_version: 1,
+            mask: None,
+            url_case: None,
+            look: None,
+            quiet_zone: None,
+        }
+    }
+}
+
+impl QrOptions {
+    fn into_input(self, data: InputData) -> Result<GenerateQrCodeInput, OqrError> {
+        let mut input = GenerateQrCodeInput::new(data);
+
+        input.encoding.min_version =
+            Version::try_from(self.min_version).map_err(OqrError::InvalidArgument)?;
+        input.encoding.error_correction_level = self
+            .error_correction
+            .unwrap_or(ErrorCorrection::Medium)
+            .into();
+        input.encoding.auto_upgrade_error_correction_level = self.boost_error_correction;
+        input.encoding.mask_pattern = self
+            .mask
+            .map(MaskPattern::try_from)
+            .transpose()
+            .map_err(OqrError::InvalidArgument)?;
+        input.encoding.url_case = self.url_case.unwrap_or(UrlCase::Smallest).into();
+
+        input.style = self.look.unwrap_or(Look::Square).into();
+        if let Some(quiet_zone) = self.quiet_zone {
+            if !quiet_zone.is_finite() || quiet_zone < 0.0 {
+                return Err(OqrError::InvalidArgument(format!(
+                    "The quiet zone must be zero or more modules, not {quiet_zone}"
+                )));
+            }
+            input.style.background_padding = quiet_zone;
+        }
+        Ok(input)
+    }
+}
+
+/// One generated QR code.
+#[derive(uniffi::Object)]
+pub struct QrCode {
+    inner: generate::QrCode,
+}
+
+impl QrCode {
+    fn generate(input: &GenerateQrCodeInput) -> Result<Arc<Self>, OqrError> {
+        let inner = generate::QrCode::new(input, None).map_err(OqrError::Generate)?;
+        Ok(Arc::new(Self { inner }))
+    }
+}
+
+#[uniffi::export]
+impl QrCode {
+    /// Encodes `text` in the smallest code that holds it.
+    #[uniffi::constructor(default(options))]
+    pub fn new(text: String, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&options.into_input(InputData::Text(text))?)
+    }
+
+    /// Encodes arbitrary bytes.
+    #[uniffi::constructor(default(options))]
+    pub fn from_bytes(bytes: Vec<u8>, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&options.into_input(InputData::Bytes(bytes))?)
+    }
+
+    /// Generates from the complete input as JSON, which reaches every
+    /// encoding and styling option: per part colors and corner radii,
+    /// hand-picked segments, FNC1, structured append.
+    ///
+    /// ```json
+    /// {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
+    /// ```
+    #[uniffi::constructor]
+    pub fn from_json(input_json: String) -> Result<Arc<Self>, OqrError> {
+        let input: GenerateQrCodeInput = serde_json::from_str(&input_json)
+            .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))?;
+        Self::generate(&input)
+    }
+
+    /// The code as an SVG document in which one module is one unit.
+    pub fn svg(&self) -> String {
+        self.inner.svg().to_owned()
+    }
+
+    /// The code as a PNG of `size` by `size` pixels, 1 to 16384.
+    pub fn png(&self, size: u32) -> Result<Vec<u8>, OqrError> {
+        if size == 0 || size > MAX_PNG_SIZE {
+            return Err(OqrError::InvalidArgument(format!(
+                "The PNG size must be 1 to {MAX_PNG_SIZE} pixels, not {size}"
+            )));
+        }
+        Ok(self.inner.to_png(Some(size)))
+    }
+
+    /// The symbol version, 1 to 40.
+    pub fn version(&self) -> u8 {
+        self.inner.version().into()
+    }
+
+    /// The level the code ended up with, which is higher than the one asked
+    /// for when the version had room to spare.
+    pub fn error_correction(&self) -> ErrorCorrection {
+        self.inner.error_correction_level().into()
+    }
+
+    /// The mask pattern, 0 to 7.
+    pub fn mask(&self) -> u8 {
+        self.inner.mask_pattern().into()
+    }
+
+    /// Number of modules along one side of the code, without the quiet zone.
+    pub fn module_count(&self) -> u8 {
+        self.inner.module_count()
+    }
+}
+
+/// A position in the scanned image, in pixels from its top left corner.
+#[derive(Debug, Clone, Copy, PartialEq, uniffi::Record)]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+}
+
+/// Where a code sits in a message split over several codes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct StructuredAppend {
+    /// Position of this code in the sequence, starting at 0.
+    pub index: u8,
+    /// How many codes the sequence has, 1 to 16.
+    pub total: u8,
+    /// Every byte of the whole message XORed together, the same in every
+    /// code of the sequence.
+    pub parity: u8,
+}
+
+/// One QR code found in an image.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ScannedCode {
+    /// The message as text. Bytes in Shift JIS, GB18030 and other charsets
+    /// are converted.
+    pub text: String,
+    /// The message as the bytes the code holds, before any charset
+    /// conversion.
+    pub bytes: Vec<u8>,
+    /// The four corners of the code in the image: top left, top right,
+    /// bottom right, bottom left, as the code itself is oriented.
+    pub corners: Vec<Point>,
+    /// The symbol version, 1 to 40.
+    pub version: u8,
+    /// The mask pattern, 0 to 7.
+    pub mask: u8,
+    pub error_correction: ErrorCorrection,
+    /// Set when the code is one part of a message split over several codes.
+    pub structured_append: Option<StructuredAppend>,
+}
+
+impl From<scan::Code> for ScannedCode {
+    fn from(code: scan::Code) -> Self {
+        let error_correction = match code.error_correction_level() {
+            "L" => ErrorCorrection::Low,
+            "Q" => ErrorCorrection::Quartile,
+            "H" => ErrorCorrection::High,
+            _ => ErrorCorrection::Medium,
+        };
+        Self {
+            text: code.text(),
+            bytes: code.bytes().to_vec(),
+            corners: code.corners.iter().map(|&(x, y)| Point { x, y }).collect(),
+            version: code.version(),
+            mask: code.mask(),
+            error_correction,
+            structured_append: code.structured_append().map(|part| StructuredAppend {
+                index: part.index,
+                total: part.total,
+                parity: part.parity,
+            }),
+        }
+    }
+}
+
+fn scanned(codes: Result<Vec<scan::Code>, String>) -> Result<Vec<ScannedCode>, OqrError> {
+    Ok(codes
+        .map_err(OqrError::Scan)?
+        .into_iter()
+        .map(ScannedCode::from)
+        .collect())
+}
+
+/// Finds and reads the QR codes in images. Loading the networks takes a
+/// moment, so make one scanner and reuse it for every frame. It can be
+/// shared between threads.
+#[derive(uniffi::Object)]
+pub struct Scanner {
+    inner: scan::Scanner,
+}
+
+#[uniffi::export]
+impl Scanner {
+    #[uniffi::constructor]
+    pub fn new() -> Result<Arc<Self>, OqrError> {
+        let inner = scan::Scanner::load().map_err(OqrError::ModelLoad)?;
+        Ok(Arc::new(Self { inner }))
+    }
+
+    /// Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
+    /// rows packed one after another. Alpha is ignored.
+    pub fn scan_rgba(
+        &self,
+        pixels: Vec<u8>,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<ScannedCode>, OqrError> {
+        let (width, height) = (width as usize, height as usize);
+        let expected = width
+            .checked_mul(height)
+            .and_then(|pixels| pixels.checked_mul(4));
+        if width == 0 || height == 0 || expected != Some(pixels.len()) {
+            return Err(OqrError::InvalidArgument(format!(
+                "A {width} by {height} RGBA image is {} bytes, not {}",
+                expected.map_or("too many".to_owned(), |bytes| bytes.to_string()),
+                pixels.len()
+            )));
+        }
+        scanned(self.inner.scan_rgba(&pixels, width, height))
+    }
+
+    /// Scans an image of 1 byte a pixel, such as the Y plane of a camera
+    /// frame. Each row starts `row_stride` bytes after the one before it,
+    /// which is `width` when rows have no padding. The last row may stop
+    /// after its `width` pixels.
+    pub fn scan_gray(
+        &self,
+        pixels: Vec<u8>,
+        width: u32,
+        height: u32,
+        row_stride: u32,
+    ) -> Result<Vec<ScannedCode>, OqrError> {
+        let (width, height, row_stride) = (width as usize, height as usize, row_stride as usize);
+        if width == 0 || height == 0 {
+            return Err(OqrError::InvalidArgument(format!(
+                "The image is {width} by {height} pixels"
+            )));
+        }
+        if row_stride < width {
+            return Err(OqrError::InvalidArgument(format!(
+                "The row stride {row_stride} is shorter than the width {width}"
+            )));
+        }
+        let needed = row_stride
+            .checked_mul(height - 1)
+            .and_then(|bytes| bytes.checked_add(width));
+        if needed.is_none_or(|needed| pixels.len() < needed) {
+            return Err(OqrError::InvalidArgument(format!(
+                "A {width} by {height} grayscale image with row stride {row_stride} needs {} bytes, not {}",
+                needed.map_or("too many".to_owned(), |bytes| bytes.to_string()),
+                pixels.len()
+            )));
+        }
+        scanned(if row_stride == width {
+            self.inner
+                .scan_gray(&pixels[..width * height], width, height)
+        } else {
+            self.inner
+                .scan_gray_strided(&pixels, width, height, row_stride)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rgba(qr_code: &QrCode, size: u32) -> Vec<u8> {
+        qr_code.inner.to_pixmap(Some(size)).data().to_vec()
+    }
+
+    fn gray(rgba: &[u8]) -> Vec<u8> {
+        rgba.chunks_exact(4).map(|pixel| pixel[0]).collect()
+    }
+
+    #[test]
+    fn text_round_trips_through_rgba() {
+        let qr_code = QrCode::new("hello from oqr".into(), QrOptions::default()).unwrap();
+        assert_eq!(qr_code.version(), 1);
+        assert_eq!(qr_code.module_count(), 21);
+        assert!(qr_code.mask() < 8);
+        assert!(qr_code.svg().starts_with("<svg"));
+
+        let scanner = Scanner::new().unwrap();
+        let codes = scanner.scan_rgba(rgba(&qr_code, 400), 400, 400).unwrap();
+        assert_eq!(codes.len(), 1);
+        let code = &codes[0];
+        assert_eq!(code.text, "hello from oqr");
+        assert_eq!(code.bytes, b"hello from oqr");
+        assert_eq!(code.corners.len(), 4);
+        assert_eq!(code.version, qr_code.version());
+        assert_eq!(code.mask, qr_code.mask());
+        assert_eq!(code.error_correction, qr_code.error_correction());
+        assert_eq!(code.structured_append, None);
+    }
+
+    #[test]
+    fn options_reach_the_encoder() {
+        let qr_code = QrCode::new(
+            "https://example.com/menu".into(),
+            QrOptions {
+                error_correction: Some(ErrorCorrection::High),
+                boost_error_correction: false,
+                min_version: 5,
+                mask: Some(3),
+                url_case: Some(UrlCase::Preserve),
+                look: Some(Look::Rounded),
+                quiet_zone: Some(4.0),
+            },
+        )
+        .unwrap();
+        assert_eq!(qr_code.version(), 5);
+        assert_eq!(qr_code.error_correction(), ErrorCorrection::High);
+        assert_eq!(qr_code.mask(), 3);
+
+        let scanner = Scanner::new().unwrap();
+        let codes = scanner.scan_rgba(rgba(&qr_code, 600), 600, 600).unwrap();
+        assert_eq!(codes[0].text, "https://example.com/menu");
+    }
+
+    #[test]
+    fn bytes_round_trip_through_strided_gray() {
+        let message = vec![0x00, 0xff, 0x80, 0x7f, 0x1d];
+        let qr_code = QrCode::from_bytes(message.clone(), QrOptions::default()).unwrap();
+        let (width, height, row_stride) = (300, 300, 320);
+        let packed = gray(&rgba(&qr_code, width as u32));
+        let mut padded = Vec::new();
+        for row in packed.chunks_exact(width) {
+            padded.extend_from_slice(row);
+            padded.resize(padded.len() + row_stride - width, 0);
+        }
+        // The last row of a camera plane often stops at its last pixel
+        padded.truncate(row_stride * (height - 1) + width);
+
+        let scanner = Scanner::new().unwrap();
+        let from_padded = scanner
+            .scan_gray(padded, width as u32, height as u32, row_stride as u32)
+            .unwrap();
+        assert_eq!(from_padded[0].bytes, message);
+        let from_packed = scanner
+            .scan_gray(packed, width as u32, height as u32, width as u32)
+            .unwrap();
+        assert_eq!(from_packed[0].bytes, message);
+    }
+
+    #[test]
+    fn json_input_reaches_every_option() {
+        let qr_code = QrCode::from_json(
+            r#"{
+                "data": {"segments": [{"numeric": "0123456789"}]},
+                "encoding": {"errorCorrectionLevel": "quartile", "autoUpgradeErrorCorrectionLevel": false},
+                "style": {"backgroundPadding": 2}
+            }"#
+            .into(),
+        )
+        .unwrap();
+        assert_eq!(qr_code.error_correction(), ErrorCorrection::Quartile);
+
+        let png = qr_code.png(256).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    }
+
+    #[test]
+    fn bad_arguments_are_errors() {
+        let invalid = |result: Result<Arc<QrCode>, OqrError>| {
+            matches!(result, Err(OqrError::InvalidArgument(_)))
+        };
+        let with = |options: QrOptions| QrCode::new("hi".into(), options);
+        assert!(invalid(with(QrOptions {
+            min_version: 41,
+            ..QrOptions::default()
+        })));
+        assert!(invalid(with(QrOptions {
+            mask: Some(8),
+            ..QrOptions::default()
+        })));
+        assert!(invalid(with(QrOptions {
+            quiet_zone: Some(f32::NAN),
+            ..QrOptions::default()
+        })));
+        assert!(invalid(QrCode::from_json("{}".into())));
+        assert!(matches!(
+            QrCode::from_bytes(vec![0; 3000], QrOptions::default()),
+            Err(OqrError::Generate(_))
+        ));
+
+        let qr_code = with(QrOptions::default()).unwrap();
+        assert!(qr_code.png(0).is_err());
+        assert!(qr_code.png(MAX_PNG_SIZE + 1).is_err());
+    }
+
+    #[test]
+    fn short_buffers_are_errors() {
+        let scanner = Scanner::new().unwrap();
+        let invalid = |result: Result<Vec<ScannedCode>, OqrError>| {
+            matches!(result, Err(OqrError::InvalidArgument(_)))
+        };
+        assert!(invalid(scanner.scan_rgba(vec![0; 399], 10, 10)));
+        assert!(invalid(scanner.scan_rgba(vec![], 0, 0)));
+        assert!(invalid(scanner.scan_gray(vec![0; 99], 10, 10, 10)));
+        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 9)));
+        assert!(invalid(scanner.scan_gray(vec![0; 117], 10, 10, 12)));
+        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 0)));
+        assert!(invalid(scanner.scan_gray(vec![0; 16], 0, 4, 4)));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 16],
+            u32::MAX,
+            u32::MAX,
+            u32::MAX
+        )));
+        assert!(
+            scanner
+                .scan_gray(vec![0; 118], 10, 10, 12)
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
