@@ -1,0 +1,237 @@
+import { loadWasm } from "#load";
+import { createScanner, type WasmSource } from "./wasm/oqr_scan.js";
+
+export type { WasmSource };
+
+export interface ImageDataLike {
+  data: Uint8ClampedArray | Uint8Array;
+  width: number;
+  height: number;
+}
+
+export type ImageSource =
+  | ImageDataLike
+  | ImageData
+  | HTMLCanvasElement
+  | HTMLImageElement
+  | CanvasImageSource;
+
+interface ScratchCanvas {
+  canvas: OffscreenCanvas;
+  ctx: OffscreenCanvasRenderingContext2D;
+}
+
+function getImageData(input: ImageSource, getScratch?: () => ScratchCanvas | undefined): ImageDataLike {
+  // If it's already ImageData or ImageDataLike, return it directly
+  if (typeof ImageData !== "undefined" && input instanceof ImageData) {
+    return {
+      data: input.data,
+      width: input.width,
+      height: input.height,
+    };
+  } else if ("data" in input && "width" in input && "height" in input) {
+    return {
+      data: input.data,
+      width: input.width,
+      height: input.height,
+    };
+  } else if (
+    (typeof HTMLCanvasElement !== "undefined" && input instanceof HTMLCanvasElement) ||
+    (typeof OffscreenCanvas !== "undefined" && input instanceof OffscreenCanvas)
+  ) {
+    const ctx = input.getContext("2d");
+    if (!ctx) {
+      throw new Error("Cannot get 2D context from canvas");
+    }
+    // @ts-ignore
+    const imageData = ctx.getImageData(0, 0, input.width, input.height);
+    return {
+      data: imageData.data,
+      width: imageData.width,
+      height: imageData.height,
+    };
+  } else {
+    try {
+      // @ts-ignore
+      const width = input.naturalWidth || input.videoWidth || input.width;
+      // @ts-ignore
+      const height = input.naturalHeight || input.videoHeight || input.height;
+      let canvas: OffscreenCanvas;
+      let ctx: OffscreenCanvasRenderingContext2D | null;
+      const scratch = getScratch ? getScratch() : undefined;
+      if (scratch) {
+        canvas = scratch.canvas;
+        ctx = scratch.ctx;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        } else {
+          ctx.clearRect(0, 0, width, height);
+        }
+      } else {
+        canvas = new OffscreenCanvas(width, height);
+        ctx = canvas.getContext("2d", { willReadFrequently: true });
+      }
+      if (!ctx) {
+        throw new Error("Cannot get 2D context from canvas");
+      }
+      ctx.drawImage(input, 0, 0);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return {
+        data: imageData.data,
+        width: imageData.width,
+        height: imageData.height,
+      };
+    } catch (error) {
+      throw new Error(`Unsupported image source type ${input}`, {
+        cause: error,
+      });
+    }
+  }
+}
+
+export interface BitMatrix {
+  readonly dimension: number;
+  readonly data: Uint8Array;
+}
+
+export const MODULE_ROLE = {
+  unset: 0,
+  finder: 1,
+  timing: 2,
+  alignment: 3,
+  format: 4,
+  version: 5,
+  darkModule: 6,
+  terminator: 7,
+  padding: 8,
+  errorCorrection: 9,
+  remainder: 10,
+  segmentBase: 1000,
+} as const;
+
+export interface ModuleRoles {
+  readonly dimension: number;
+  readonly data: Uint16Array;
+}
+
+/** One QR code found in an image. */
+export interface Code {
+  /** The pixels the code was found in. */
+  readonly imageData: ImageDataLike;
+  /** The modules as sampled, one bit each, row by row. */
+  readonly bitMatrix: BitMatrix;
+  /** What each module is for: a `MODULE_ROLE` value per module. */
+  readonly moduleRoles: ModuleRoles;
+  readonly segments: Segment[];
+  readonly version: number;
+  readonly text: string;
+  readonly errorCorrectionLevel: "L" | "M" | "Q" | "H";
+  readonly mask: number;
+  /**
+   * The corners of the code in source pixels: top left, top right, bottom
+   * right and bottom left, as the code itself is oriented.
+   */
+  readonly corners: [x: number, y: number][];
+  /**
+   * Set when the code is one part of a message split over several codes.
+   * Codes of the same message share `total` and `parity`. Join their `text`
+   * in `index` order to get the message back.
+   */
+  readonly structuredAppend?: StructuredAppend;
+  /** Set when the code marks its message as GS1 or AIM formatted data. */
+  readonly fnc1?: Fnc1;
+}
+
+/**
+ * The FNC1 marker of a code. `"gs1"` is FNC1 in first position. `aim` is the
+ * application indicator of FNC1 in second position: 0 to 99 for a two digit
+ * number, or 100 plus the ASCII code of a letter.
+ */
+export type Fnc1 = "gs1" | { readonly aim: number };
+
+export interface StructuredAppend {
+  /** Position of this code in the sequence, starting at 0. */
+  readonly index: number;
+  /** How many codes the sequence has, up to 16. */
+  readonly total: number;
+  /** Every byte of the whole message XORed together. */
+  readonly parity: number;
+}
+
+/**
+ * One stretch of the data bit stream, from its mode indicator to its last
+ * bit. The headers that carry no text (ECI, FNC1 and Structured Append) are
+ * segments too, so together the segments cover every bit up to the
+ * terminator, and `moduleRoles` marks the modules of each.
+ */
+export interface Segment {
+  /**
+   * The text of a data segment or the charset name of an ECI. Empty for FNC1
+   * and Structured Append, whose values are on the result.
+   */
+  readonly data: string;
+  /** The first bit of the segment, which starts its mode indicator. */
+  readonly startIndex: number;
+  /** The bit after the last one of the segment. */
+  readonly endIndex: number;
+  readonly modeName:
+    | "NUMERIC"
+    | "ALPHANUMERIC"
+    | "BYTE"
+    | "KANJI"
+    | "HANZI"
+    | "ECI"
+    | "FNC1_FIRST_POSITION"
+    | "FNC1_SECOND_POSITION"
+    | "STRUCTURED_APPEND";
+  /** The assignment number of an ECI segment. */
+  readonly eci?: number;
+  /** The application indicator of an FNC1_SECOND_POSITION segment. */
+  readonly applicationIndicator?: number;
+}
+
+export class Scanner {
+  private scratch?: ScratchCanvas;
+
+  private constructor(private wasm: Awaited<ReturnType<typeof createScanner>>) {}
+
+  /**
+   * Loads the scanner's WebAssembly binary, which includes its detector
+   * and super-resolution networks. Every scanner has its own memory, so
+   * several can run side by side, for example one per worker.
+   *
+   * Without an argument the binary is loaded from next to this file, which
+   * works in Node and with bundlers that understand
+   * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
+   * exports it as `oqr/scan.wasm`), its bytes, or a compiled module.
+   */
+  static async load(source?: WasmSource | Promise<WasmSource>): Promise<Scanner> {
+    const wasm = await createScanner(
+      source ?? loadWasm(new URL("./wasm/oqr_scan_bg.wasm", import.meta.url)),
+    );
+    return new Scanner(wasm);
+  }
+
+  private getScratchCanvas(): ScratchCanvas | undefined {
+    if (!this.scratch && typeof OffscreenCanvas !== "undefined") {
+      const canvas = new OffscreenCanvas(1, 1);
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (ctx) {
+        this.scratch = { canvas, ctx };
+      }
+    }
+    return this.scratch;
+  }
+
+  /**
+   * Finds and decodes every QR code in an image, a canvas, a video frame or
+   * raw RGBA pixels.
+   */
+  scan(input: ImageSource): Code[] {
+    const imageData = getImageData(input, () => this.getScratchCanvas());
+    return this.wasm
+      .scan(imageData.data, imageData.width, imageData.height)
+      .map((code) => ({ ...code, imageData }));
+  }
+}

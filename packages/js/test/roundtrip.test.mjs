@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { PNG } from "pngjs";
+import { generateQrCode, generateQrCodeWithPng, init } from "oqr/generate";
+import { Scanner } from "oqr/scan";
+
+await init();
+const scanner = await Scanner.load();
+
+function read(input, size = 600) {
+  const { png } = generateQrCodeWithPng(input, size);
+  const image = PNG.sync.read(Buffer.from(png));
+  return scanner.scan({ data: image.data, width: image.width, height: image.height });
+}
+
+test("a generated code scans back to its text", () => {
+  const text = "The quick brown fox, 0123456789, 漢字";
+  const [code] = read({ data: { text } });
+  assert.equal(code.text, text);
+  assert.equal(code.corners.length, 4);
+  assert.equal(code.bitMatrix.dimension, 17 + 4 * code.version);
+});
+
+test("a web address goes in upper case when the code gets smaller", () => {
+  const smallest = generateQrCode({ data: { text: "https://example.com" } });
+  const asGiven = generateQrCode({
+    data: { text: "https://example.com" },
+    encoding: { urlCase: "preserve" },
+  });
+  assert.equal(smallest.version, 1);
+  assert.equal(asGiven.version, 2);
+  assert.equal(read({ data: { text: "https://example.com" } })[0].text, "HTTPS://EXAMPLE.COM");
+});
+
+test("the result carries an SVG and a PNG", () => {
+  const { qrCode, png } = generateQrCodeWithPng({ data: { text: "oqr" } }, 256);
+  assert.ok(qrCode.svg.startsWith("<svg"));
+  assert.ok(png instanceof Uint8Array);
+  assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+});
+
+test("both halves are also on the package root", async () => {
+  const { generate, scan } = await import("oqr");
+  assert.equal(generate.generateQrCode, generateQrCode);
+  assert.equal(scan.Scanner, Scanner);
+});
