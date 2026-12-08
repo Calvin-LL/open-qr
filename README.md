@@ -1,0 +1,207 @@
+# oqr
+
+A QR code generator and scanner written in Rust, with packages for JavaScript, Python, Kotlin and Swift.
+
+- **Smaller codes.** The generator picks the encoding that needs the fewest modules for your data, so codes print larger and scan from further away. See the [generator benchmark](#generator-benchmark).
+- **A scanner that reads hard codes.** Steep angles, curved labels, blur, low contrast, tiny symbols and full version 40 payloads. See the [scanner benchmark](#scanner-benchmark).
+- **Styled output.** SVG and PNG with rounded modules, custom finder shapes, colors and a center logo that the generator checks stays scannable.
+- **The whole standard.** Numeric, Alphanumeric, Byte and Kanji modes, ECI, FNC1 (GS1 and AIM) and Structured Append, in both directions.
+
+| Language | Package | Install |
+| --- | --- | --- |
+| Rust | [`oqr`](https://crates.io/crates/oqr) | `cargo add oqr` |
+| JavaScript and TypeScript | [`oqr`](https://www.npmjs.com/package/oqr) | `npm install oqr` |
+| Python | [`oqr`](https://pypi.org/project/oqr/) | `pip install oqr` |
+| Kotlin (Android) | `sh.calvin.oqr:oqr` | `implementation("sh.calvin.oqr:oqr:0.1.0")` |
+| Swift | `Oqr` | `.package(url: "https://github.com/Calvin-LL/oqr", from: "0.1.0")` |
+
+## Usage
+
+### Rust
+
+```rust
+use oqr::generate::{GenerateQrCodeInput, InputData, QrCode};
+use oqr::scan::Scanner;
+
+let input = GenerateQrCodeInput::new(InputData::text("https://example.com/menu"));
+let qr_code = QrCode::new(&input, None)?;
+std::fs::write("menu.svg", qr_code.svg())?;
+std::fs::write("menu.png", qr_code.to_png(Some(512)))?;
+
+let scanner = Scanner::load()?;
+for code in scanner.scan_rgba(&rgba, width, height)? {
+    println!("{} at {:?}", code.text(), code.corners);
+}
+```
+
+The `generate` and `scan` features are both on by default. Turn one off to leave that half out of your binary:
+
+```toml
+oqr = { version = "0.1", default-features = false, features = ["generate"] }
+```
+
+### JavaScript
+
+The generator and the scanner are separate entry points with separate WebAssembly binaries. An app that imports only `oqr/generate` never downloads the scanner, and the other way around.
+
+```js
+import { init, generateQrCode } from "oqr/generate";
+
+await init();
+const { svg, version } = generateQrCode({ data: { text: "https://example.com/menu" } });
+```
+
+```js
+import { Scanner } from "oqr/scan";
+
+const scanner = await Scanner.load();
+const codes = scanner.scan(videoElement); // or an image, a canvas, or ImageData
+console.log(codes[0]?.text, codes[0]?.corners);
+```
+
+`import { generate, scan } from "oqr"` gives both as namespaces. The binaries load from next to the package's files, which works in Node and in bundlers that understand `new URL(..., import.meta.url)` (Vite, webpack 5, Rollup, esbuild). To host them yourself, pass a URL or bytes to `init` or `Scanner.load`; the files are exported as `oqr/generate.wasm` and `oqr/scan.wasm`.
+
+### Python
+
+```python
+import oqr
+
+qr = oqr.QrCode("https://example.com/menu", oqr.QrOptions(look=oqr.Look.ROUNDED))
+open("menu.svg", "w").write(qr.svg())
+open("menu.png", "wb").write(qr.png(512))
+
+codes = oqr.Scanner().scan_rgba(pixels, width, height)
+print(codes[0].text)
+```
+
+### Kotlin
+
+```kotlin
+import sh.calvin.oqr.*
+
+val qr = QrCode("https://example.com/menu", QrOptions(look = Look.ROUNDED))
+val png = qr.png(512u)
+
+// the Y plane of a camera frame
+val codes = Scanner().scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt())
+```
+
+### Swift
+
+```swift
+import Oqr
+
+let qr = try QrCode(text: "https://example.com/menu", options: QrOptions(look: .rounded))
+let png = try qr.png(size: 512)
+
+let codes = try QrScanner().scanRgba(pixels: data, width: 400, height: 400)
+```
+
+In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the full input of the Rust and JavaScript generators as JSON, for every styling option the short form leaves out. More detail is in [packages/kotlin](packages/kotlin/README.md) and [packages/python](packages/python/README.md).
+
+## Why the codes are smaller
+
+A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. oqr gets to a lower version in two ways.
+
+**Mixed encoding.** A QR code can switch between modes: digits take 3.3 bits each, upper case letters and a few symbols 5.5, Kanji 13, and any other byte 8. oqr searches every way to split your text into modes and keeps the shortest. Many generators put the whole text in one mode, or split it with a simple rule that misses cases.
+
+**Upper case domains, only when it helps.** The scheme and host of a web address mean the same in either case, and in upper case they fit the 5.5 bit mode. So for an `http` or `https` URL oqr tries `HTTPS://EXAMPLE.COM/your/Path`, with the path, query and fragment untouched, and keeps it only if the code comes out a version smaller, or the same size with a higher error correction level. If neither happens your text is encoded exactly as you wrote it. Set `urlCase: "preserve"` (`UrlCase::Preserve` in Rust) to always keep the text as given.
+
+| `https://example.com` | Modules a side | Error correction |
+| --- | ---: | --- |
+| Encoded as given | 25 | Q |
+| oqr default: `HTTPS://EXAMPLE.COM` | 21 | M |
+
+Either way, when a version has room to spare oqr raises the error correction level for free.
+
+## Generator benchmark
+
+33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.
+
+- oqr made the smallest symbol, alone or tied, in **131 of 132** cases.
+- Every other generator was larger than oqr in at least one case, and none was smaller in more than one.
+- All 264 oqr symbols were read back correctly by an independent decoder (rxing) as well as by oqr's own scanner.
+
+| Generator | Same size as oqr | Larger | Smaller | Total area against oqr |
+| --- | ---: | ---: | ---: | ---: |
+| **oqr** | | | | **baseline** |
+| oqr, text as given | 114 | 18 | 0 | +2.1% |
+| zxing-wasm 3.1.8 (zxing-cpp) | 113 | 18 | 1 | +2.0% |
+| rxing 0.9.4, `QR_COMPACT` | 113 | 18 | 1 | +2.0% |
+| lean-qr 2.7.4 | 114 | 18 | 0 | +2.1% |
+| qrcode 1.5.4 (npm) | 107 | 25 | 0 | +3.5% |
+| qr_code 2.0.0 (Rust) | 107 | 25 | 0 | +3.5% |
+| qr-image 3.2.0, `parse_url` | 106 | 26 | 0 | +3.7% |
+| qrcode 0.15.0 (Rust) | 105 | 27 | 0 | +3.8% |
+| segno 1.6.6 (Python) | 92 | 39 | 1 | +4.7% |
+| qrcode 8.2 (Python) | 92 | 40 | 0 | +5.2% |
+| fast_qr 0.14.0 (Rust) | 86 | 46 | 0 | +6.1% |
+| qrcodegen 1.8.0 (Rust) | 86 | 46 | 0 | +6.1% |
+| qr 0.7.2 (npm) | 86 | 46 | 0 | +6.1% |
+| uqr 0.1.3 | 86 | 46 | 0 | +6.1% |
+| @zxing/library 0.23.0 | 79 | 53 | 0 | +7.1% |
+| qrcode-generator 2.0.4 | 65 | 67 | 0 | +10.4% |
+| @nuintun/qrcode 5.1.0 | 65 | 67 | 0 | +10.4% |
+| qrcode-svg 1.1.0 | 42 | 90 | 0 | +13.8% |
+
+What the numbers do and do not say:
+
+- With the text encoded exactly as given, oqr ties the best existing encoders (lean-qr, zxing-cpp) and does not beat them. The lead over those comes from the upper case domain rule, which applies to web addresses only.
+- The one case oqr loses is a short mixed Japanese sentence at level L, where zxing-cpp, rxing and segno fit version 3 by writing Kanji as Shift JIS bytes. oqr needs version 4 there.
+- Speed: text to an SVG string takes a median of 37 microseconds for a 48 character URL on an Apple M2 Pro, against 101 for fast_qr and 490 for the qrcode crate. Generators that stop at the module matrix are not comparable to that figure, and the fastest of them (qr on npm) is quicker than oqr's full pipeline.
+
+Per-payload tables, the speed tables, the method and the commands to rerun it are in [benchmarks/generator](benchmarks/generator/RESULTS.md).
+
+## Scanner benchmark
+
+565 images, each read by oqr and by ten other decoders on npm, all running in Node on the same RGBA pixels. A hit needs the exact text.
+
+| Decoder | Total (561) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | Median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **oqr** | **492** | **187** | **40** | **62** | **144** | **4** | **55** | 21.1 |
+| qr-scanner-wechat 0.1.3 | 374 | 98 | 38 | 52 | 144 | 1 | 41 | 53.0 |
+| zxing-wasm 3.1.8 | 331 | 101 | 40 | 53 | 84 | 1 | 52 | 0.8 |
+| qr 0.7.2 | 286 | 77 | 36 | 56 | 78 | 0 | 39 | 0.9 |
+| @undecaf/zbar-wasm 0.11.0 | 279 | 63 | 40 | 43 | 90 | 1 | 42 | 3.1 |
+| @nuintun/qrcode 5.1.0 | 265 | 73 | 33 | 29 | 90 | 0 | 40 | 2.4 |
+| qr-scanner 1.4.2 | 229 | 65 | 16 | 33 | 74 | 1 | 40 | 5.6 |
+| jsqr 1.4.0 | 218 | 63 | 16 | 29 | 69 | 1 | 40 | 11.3 |
+| @zxing/library 0.23.0 | 212 | 61 | 15 | 21 | 66 | 0 | 49 | 1.8 |
+| quircs-wasm 0.1.1 | 205 | 89 | 35 | 38 | 12 | 0 | 31 | 9.1 |
+| qrcode-reader 1.0.4 | 157 | 56 | 12 | 23 | 38 | 0 | 28 | 2.7 |
+
+- **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
+- **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
+- **Camera artifacts:** simulated defocus, motion blur, sensor noise and JPEG compression.
+- **Styled:** codes drawn by oqr's own generator with rounded modules and center logos, with and without a quiet zone. This suite favors scanners that tolerate those styles.
+- **Photos** and the **ZXing set:** real photographs, including the 55 images of ZXing's own test suite.
+
+None of the eleven decoders returned text for any of the four images that contain no code. oqr is the most accurate and one of the slower ones: its median is 21 ms on a 480 by 360 frame, where the classical decoders take 1 to 10 ms. It runs a neural detector on every frame, which is what finds the codes the others miss.
+
+The image sets, the scoring rules and the commands to rerun it are in [benchmarks/scanner](benchmarks/scanner/README.md).
+
+## How the scanner works
+
+The scanner is a Rust implementation of the WeChat QR pipeline. A small neural detector finds every code in the frame, a super-resolution network enlarges the small ones, and a decoder descended from ZXing reads them, with added handling for perspective, curved surfaces, mirrored codes and duplicates. The two networks are about 1 MB together and ship inside the library, so there is nothing to download at run time. The forward pass is written for this library with SIMD on WebAssembly and ARM, and has no machine learning runtime as a dependency.
+
+Each result has the text, the four corners in source pixels, the version, mask and error correction level, and the FNC1 and Structured Append headers. Rust and JavaScript also get the segments and the sampled module grid.
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `crates/oqr` | The library: `oqr::generate` and `oqr::scan` |
+| `crates/oqr-wxing` | The decoder, a patched copy of [wxing](https://github.com/wilinz/wxing) |
+| `bindings/wasm`, `packages/js` | The WebAssembly bindings and the npm package |
+| `bindings/uniffi` | The UniFFI facade behind Kotlin, Swift and Python |
+| `packages/kotlin`, `packages/swift`, `packages/python` | The packages for each |
+| `benchmarks` | Both benchmarks and their fixtures |
+
+```sh
+cargo test --release                       # Rust
+npm ci --prefix packages/js && npm run build --prefix packages/js && npm test --prefix packages/js
+```
+
+## License
+
+Apache License 2.0. The detector and super-resolution models are from WeChatCV and the decoder derives from wxing and ZXing, all under the same license. See [NOTICE](NOTICE).
