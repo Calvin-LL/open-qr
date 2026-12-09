@@ -452,8 +452,8 @@ fn guess_byte_charset(bytes: &[u8], prefer_shift_jis: bool) -> &'static str {
 
 /// Maps an ECI designator to `(legacy_eci_name, platform_charset_label)`.
 /// `legacy_eci_name` preserves `Segment.data` compatibility for ECI segments;
-/// `platform_charset_label` is recognized by both WHATWG `TextDecoder` and
-/// `java.nio.charset.Charset`.
+/// `platform_charset_label` is a WHATWG `TextDecoder` label, or one of the
+/// labels `crate::scan::decode_beyond_whatwg` takes.
 fn eci_info(value: i32) -> Option<(&'static str, &'static str)> {
     Some(match value {
         0 | 2 => ("Cp437", "ibm437"),
@@ -483,6 +483,12 @@ fn eci_info(value: i32) -> Option<(&'static str, &'static str)> {
         28 => ("Big5", "big5"),
         29 => ("GB18030", "gb18030"),
         30 => ("EUC_KR", "euc-kr"),
+        31 => ("GBK", "gbk"),
+        32 => ("GB18030", "gb18030"),
+        33 => ("UnicodeLittleUnmarked", "utf-16le"),
+        34 => ("UTF_32BE", "utf-32be"),
+        35 => ("UTF_32LE", "utf-32le"),
+        899 => ("Binary", "binary"),
         _ => return None,
     })
 }

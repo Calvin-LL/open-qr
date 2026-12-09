@@ -16,6 +16,6 @@ mod wxing;
 pub use models::{Corners, Models};
 #[cfg(feature = "metadata")]
 pub use roles::module_roles;
-pub use scanner::{Code, Scanner, decode_bytes};
+pub use scanner::{Code, Scanner, decode_beyond_whatwg, decode_bytes};
 /// The decoder's own result types, which [`Code::decoded`] is made of.
 pub use wxing::result as decoder;

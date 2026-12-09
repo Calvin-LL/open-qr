@@ -18,6 +18,9 @@ extern "C" {
 }
 
 fn decode_bytes(bytes: &[u8], charset: &str) -> String {
+    if let Some(text) = oqr::scan::decode_beyond_whatwg(bytes, charset) {
+        return text;
+    }
     if charset == "utf-8" {
         let content = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
         return String::from_utf8_lossy(content).into_owned();

@@ -62,9 +62,49 @@ impl Code {
     }
 }
 
-/// Converts `bytes` from the charset with the given WHATWG label to a
-/// string.
+/// Bytes 0x80 to 0xff of code page 437.
+const CP437_HIGH: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u{a0}";
+
+/// Decodes the charsets an ECI can name that WHATWG decoders (`encoding_rs`,
+/// `TextDecoder`) do not have: `ibm437` (ECI 0 and 2), `utf-32be` (34),
+/// `utf-32le` (35) and `binary` (899), whose bytes become the code points of
+/// the same value. `None` for every other label.
+pub fn decode_beyond_whatwg(bytes: &[u8], charset: &str) -> Option<String> {
+    let utf32 = |from_bytes: fn([u8; 4]) -> u32| {
+        bytes
+            .chunks(4)
+            .map(|chunk| {
+                <[u8; 4]>::try_from(chunk)
+                    .ok()
+                    .and_then(|chunk| char::from_u32(from_bytes(chunk)))
+                    .unwrap_or(char::REPLACEMENT_CHARACTER)
+            })
+            .collect()
+    };
+    Some(match charset {
+        "ibm437" => bytes
+            .iter()
+            .map(|&byte| match byte {
+                0..0x80 => byte as char,
+                _ => CP437_HIGH
+                    .chars()
+                    .nth(byte as usize - 0x80)
+                    .expect("the table has 128 characters"),
+            })
+            .collect(),
+        "utf-32be" => utf32(u32::from_be_bytes),
+        "utf-32le" => utf32(u32::from_le_bytes),
+        "binary" => bytes.iter().map(|&byte| byte as char).collect(),
+        _ => return None,
+    })
+}
+
+/// Converts `bytes` from the charset with the given label to a string: a
+/// WHATWG label, or one `decode_beyond_whatwg` takes.
 pub fn decode_bytes(bytes: &[u8], charset: &str) -> String {
+    if let Some(text) = decode_beyond_whatwg(bytes, charset) {
+        return text;
+    }
     #[cfg(feature = "charsets")]
     if let Some(encoding) = encoding_rs::Encoding::for_label(charset.as_bytes()) {
         return encoding.decode(bytes).0.into_owned();
