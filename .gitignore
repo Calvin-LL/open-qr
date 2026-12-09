@@ -23,3 +23,7 @@ __pycache__/
 *.egg-info/
 /packages/kotlin/.kotlin/
 benchmarks/scanner/results.json
+/benchmarks/scanner/native/android/build/
+/benchmarks/scanner/native/android/.gradle/
+/benchmarks/scanner/native/android/local.properties
+/benchmarks/scanner/native/android/.kotlin/

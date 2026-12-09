@@ -16,6 +16,30 @@ All 565 benchmark inputs are checked in under [fixtures](fixtures/). The five re
 
 Use `--images /tmp/qr-frames` to export the selected non-ZXing frames as PNGs. The JSON report records the environment, scanner revision and Wasm hash, npm versions, per-image labels, returned texts, errors and individual timings. The benchmark runs offline after installation.
 
+## Apple Vision and ML Kit
+
+The readers built into phones do not run in Node. They read the same images as PNG files in their own process, and their results are added to the results file as two more decoders. This needs a Mac with Xcode's command line tools, and the Android SDK with a running emulator or a connected device.
+
+```sh
+cd benchmarks/scanner
+node export-frames.mjs /tmp/qr-frames
+
+swiftc -O native/apple/main.swift -o /tmp/vision-scan
+/tmp/vision-scan /tmp/qr-frames 3 > /tmp/apple.json
+native/android/run.sh /tmp/qr-frames /tmp/android.json 3
+
+node add-native.mjs /tmp/qr-results.json /tmp/qr-frames apple-vision /tmp/apple.json "<label>" "<note>"
+node add-native.mjs /tmp/qr-results.json /tmp/qr-frames ml-kit /tmp/android.json "<label>" "<note>"
+node report.mjs /tmp/qr-results.json
+```
+
+- [native/apple](native/apple/main.swift) runs `VNDetectBarcodesRequest` limited to QR codes.
+- [native/android](native/android/) is an instrumented test that runs ML Kit's bundled barcode model (`com.google.mlkit:barcode-scanning`) limited to QR codes.
+- The label and note are what [RESULTS.md](RESULTS.md) prints for the decoder: its version and where it ran.
+- `report.mjs` writes [RESULTS.md](RESULTS.md) from the results file, with or without these two.
+
+Both get every image already decoded, and the same scoring as the other decoders. Their times are for one call each, measured in their own process, so they are not comparable with the Node timings.
+
 ## Test images
 
 The original `synthetic` suite contains 240 single-code images at 480 by 360 pixels. Each of the 30 conditions contains QR versions 1, 3, 5 and 7 at error correction levels L, M, Q and H respectively, each in two poses. The poses differ in position, roll (-7 or +19 degrees) and tilt direction. The independent `qrcode` encoder supplies the modules. Every scene is sampled four times per output pixel. The front-facing symbol spans 174 pixels except in the small-code sweep.

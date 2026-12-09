@@ -183,13 +183,15 @@ Per-payload tables, the speed tables, the method and the commands to rerun it ar
 
 ## Scanner benchmark
 
-565 images, each read by oqr and by ten other decoders on npm, all running in Node on the same RGBA pixels. A hit needs the exact text.
+565 images, each read by oqr, by ten other decoders on npm, and by the readers built into phones: Apple's Vision framework and Google's ML Kit. A hit needs the exact text.
 
 | Decoder | Total (561) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | Median ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **oqr** | **492** | **187** | **40** | **62** | **144** | **4** | **55** | 21.1 |
+| Apple Vision (macOS 27.2.1) | 390 | 101 | 38 | 55 | 142 | 1 | 53 | 13.0 \* |
 | qr-scanner-wechat 0.1.3 | 374 | 98 | 38 | 52 | 144 | 1 | 41 | 53.0 |
 | zxing-wasm 3.1.8 | 331 | 101 | 40 | 53 | 84 | 1 | 52 | 0.8 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 314 | 107 | 37 | 53 | 78 | 2 | 37 | 4.4 \* |
 | qr 0.7.2 | 286 | 77 | 36 | 56 | 78 | 0 | 39 | 0.9 |
 | @undecaf/zbar-wasm 0.11.0 | 279 | 63 | 40 | 43 | 90 | 1 | 42 | 3.1 |
 | @nuintun/qrcode 5.1.0 | 265 | 73 | 33 | 29 | 90 | 0 | 40 | 2.4 |
@@ -205,7 +207,9 @@ Per-payload tables, the speed tables, the method and the commands to rerun it ar
 - **Styled:** codes drawn by oqr's own generator with rounded modules and center logos, with and without a quiet zone. This suite favors scanners that tolerate those styles.
 - **Photos** and the **ZXing set:** real photographs, including the 55 images of ZXing's own test suite.
 
-None of the eleven decoders returned text for any of the four images that contain no code. oqr is the most accurate and one of the slower ones: its median is 21 ms on a 480 by 360 frame, where the classical decoders take 1 to 10 ms. It runs a neural detector on every frame, which is what finds the codes the others miss.
+\* Apple Vision and ML Kit do not run in Node. They read the same images as PNG files, Vision natively on the same Mac and ML Kit on an Android 17 emulator, so their times are not comparable with the rest, and an emulator is not a phone.
+
+None of the thirteen decoders returned text for any of the four images that contain no code. oqr is the most accurate and one of the slower ones: its median is 21 ms on a 480 by 360 frame, where the classical decoders take 1 to 10 ms. It runs a neural detector on every frame, which is what finds the codes the others miss.
 
 The image sets, the scoring rules and the commands to rerun it are in [benchmarks/scanner](benchmarks/scanner/README.md).
 
