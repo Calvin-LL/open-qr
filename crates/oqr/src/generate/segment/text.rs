@@ -26,6 +26,7 @@ pub struct TextEncoding {
 
 impl TextEncoding {
     /// Kanji mode and UTF-8 bytes.
+    #[cfg(test)]
     pub const STANDARD: Self = Self {
         kanji: true,
         byte_charset: ByteCharset::Utf8,
@@ -125,6 +126,7 @@ impl SegmentedText {
     }
 
     /// Segment the given text using 1 segment
+    #[cfg(test)]
     pub fn segment_uniformly(data: &str, fnc1: bool) -> Self {
         Self::segment_uniformly_in(data, fnc1, TextEncoding::STANDARD)
     }
@@ -153,6 +155,7 @@ impl SegmentedText {
 
     /// Segment the given text using dynamic programming over character-mode
     /// runs to find the optimal segments, with Byte segments in UTF-8
+    #[cfg(test)]
     pub fn segment_optimally(
         data: &str,
         version_range: &CharacterCountIndicatorBitLengthVersionRange,
