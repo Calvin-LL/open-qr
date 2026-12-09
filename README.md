@@ -66,7 +66,7 @@ console.log(codes[0]?.text, codes[0]?.corners);
 ```python
 import oqr
 
-qr = oqr.QrCode("https://example.com/menu", oqr.QrOptions(look=oqr.Look.ROUNDED))
+qr = oqr.QrCode("https://example.com/menu")
 open("menu.svg", "w").write(qr.svg())
 open("menu.png", "wb").write(qr.png(512))
 
@@ -79,7 +79,7 @@ print(codes[0].text)
 ```kotlin
 import sh.calvin.oqr.*
 
-val qr = QrCode("https://example.com/menu", QrOptions(look = Look.ROUNDED))
+val qr = QrCode("https://example.com/menu")
 val png = qr.png(512u)
 
 // the Y plane of a camera frame
@@ -91,11 +91,13 @@ val codes = Scanner().scanGray(yPlane, width.toUInt(), height.toUInt(), rowStrid
 ```swift
 import Oqr
 
-let qr = try QrCode(text: "https://example.com/menu", options: QrOptions(look: .rounded))
+let qr = try QrCode(text: "https://example.com/menu")
 let png = try qr.png(size: 512)
 
 let codes = try QrScanner().scanRgba(pixels: data, width: 400, height: 400)
 ```
+
+Every binding starts from the defaults of the [calvin.sh QR tool](https://calvin.sh/tools/qr): rounded finders and modules on a rounded white background, error correction level L raised as far as the version has room for, and the host of a web address in upper case when that helps. For a plain code with square modules and a full quiet zone, pass `Style::square()` in Rust or `look: Look.SQUARE` in Kotlin, Swift and Python.
 
 In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the full input of the Rust and JavaScript generators as JSON, for every styling option the short form leaves out. More detail is in [packages/kotlin](packages/kotlin/README.md) and [packages/python](packages/python/README.md).
 
@@ -105,12 +107,7 @@ A QR code grows in steps called versions, from 21 modules a side (version 1) to 
 
 **Mixed encoding.** A QR code can switch between modes: digits take 3.3 bits each, upper case letters and a few symbols 5.5, Kanji 13, and any other byte 8. oqr searches every way to split your text into modes and keeps the shortest. Many generators put the whole text in one mode, or split it with a simple rule that misses cases.
 
-**Upper case domains, only when it helps.** The scheme and host of a web address mean the same in either case, and in upper case they fit the 5.5 bit mode. So for an `http` or `https` URL oqr tries `HTTPS://EXAMPLE.COM/your/Path`, with the path, query and fragment untouched, and keeps it only if the code comes out a version smaller, or the same size with a higher error correction level. If neither happens your text is encoded exactly as you wrote it. Set `urlCase: "preserve"` (`UrlCase::Preserve` in Rust) to always keep the text as given.
-
-| `https://example.com` | Modules a side | Error correction |
-| --- | ---: | --- |
-| Encoded as given | 25 | Q |
-| oqr default: `HTTPS://EXAMPLE.COM` | 21 | M |
+**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL oqr tries `https://EXAMPLE.COM/your/Path`, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://example.com` goes from 25 modules a side to 21 this way. Set `urlCase: "preserve"` (`UrlCase::Preserve`) to never change case.
 
 Either way, when a version has room to spare oqr raises the error correction level for free.
 
@@ -132,17 +129,15 @@ Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanj
 
 33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.
 
-- oqr made the smallest symbol, alone or tied, in **131 of 132** cases. The exception is one Japanese sentence at level L, where zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes. oqr matches them with `ShiftJis::WhenSmaller`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
-- Every other generator was larger than oqr in at least one case, and none was smaller anywhere else.
+- oqr made the smallest symbol, alone or tied, in **122 of 132** cases.
+- The ten losses have two causes. In nine, qr-image with its `parse_url` option is one version smaller on a URL because it also writes the scheme in upper case (`HTTPS://`), which oqr leaves as written. In one, a Japanese sentence at level L, zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes; oqr matches them with `ShiftJis::WhenSmaller`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
+- Every other generator was larger than oqr in at least one case.
 - All 264 oqr symbols were read back correctly by an independent decoder (rxing) as well as by oqr's own scanner.
 
 Modules a side at error correction level M, for the payloads where generators differ most:
 
 | Payload | **oqr** | qrcode (npm) | qr (npm) | qrcode-generator | fast_qr | qrcode (Rust) | qrcode (Python) | segno |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `https://example.com` | **21** | 25 | 25 | 25 | 25 | 25 | 25 | 25 |
-| `https://shop.example.com/search?q=blue+wi...` | **33** | 37 | 37 | 37 | 37 | 37 | 37 | 37 |
-| `https://example.com/t/8839201745566012` | **25** | 29 | 29 | 29 | 29 | 29 | 29 | 29 |
 | `tel:+15555550100` | **21** | 21 | 25 | 25 | 25 | 21 | 25 | 25 |
 | `SMSTO:+15555550100:Reply STOP to unsubscribe` | **29** | 29 | 33 | 33 | 33 | 29 | 29 | 33 |
 | `0109506000134352172712311012345ABC2112345678` | **25** | 25 | 29 | 33 | 29 | 25 | 29 | 29 |
@@ -155,34 +150,34 @@ Across all 132 cases:
 | Generator | Same size as oqr | Larger | Smaller | Total area against oqr |
 | --- | ---: | ---: | ---: | ---: |
 | **oqr** | | | | **baseline** |
-| oqr, text as given | 114 | 18 | 0 | +2.1% |
-| oqr, single mode | 90 | 42 | 0 | +5.4% |
+| oqr, text as given | 124 | 8 | 0 | +0.9% |
+| oqr, single mode | 100 | 32 | 0 | +4.1% |
 | oqr, Shift JIS on | 131 | 0 | 1 | -0.1% |
-| zxing-wasm 3.1.8 (zxing-cpp) | 113 | 18 | 1 | +2.0% |
-| rxing 0.9.4, `QR_COMPACT` | 113 | 18 | 1 | +2.0% |
-| lean-qr 2.7.4 | 114 | 18 | 0 | +2.1% |
-| qrcode 1.5.4 (npm) | 107 | 25 | 0 | +3.5% |
-| qr_code 2.0.0 (Rust) | 107 | 25 | 0 | +3.5% |
-| qr-image 3.2.0, `parse_url` | 106 | 26 | 0 | +3.7% |
-| qrcode 0.15.0 (Rust) | 105 | 27 | 0 | +3.8% |
-| segno 1.6.6 (Python) | 92 | 39 | 1 | +4.7% |
-| qrcode 8.2 (Python) | 92 | 40 | 0 | +5.2% |
-| fast_qr 0.14.0 (Rust) | 86 | 46 | 0 | +6.1% |
-| qrcodegen 1.8.0 (Rust) | 86 | 46 | 0 | +6.1% |
-| rxing 0.9.4, default | 86 | 46 | 0 | +6.1% |
-| qr 0.7.2 (npm) | 86 | 46 | 0 | +6.1% |
-| uqr 0.1.3 | 86 | 46 | 0 | +6.1% |
-| qr-image 3.2.0 | 86 | 46 | 0 | +6.1% |
-| @zxing/library 0.23.0 | 79 | 53 | 0 | +7.1% |
-| qrcode-generator 2.0.4 | 65 | 67 | 0 | +10.4% |
-| @nuintun/qrcode 5.1.0 | 65 | 67 | 0 | +10.4% |
-| qrcode-svg 1.1.0 | 42 | 90 | 0 | +13.8% |
+| zxing-wasm 3.1.8 (zxing-cpp) | 123 | 8 | 1 | +0.8% |
+| rxing 0.9.4, `QR_COMPACT` | 123 | 8 | 1 | +0.8% |
+| lean-qr 2.7.4 | 124 | 8 | 0 | +0.9% |
+| qrcode 1.5.4 (npm) | 117 | 15 | 0 | +2.2% |
+| qr_code 2.0.0 (Rust) | 117 | 15 | 0 | +2.2% |
+| qr-image 3.2.0, `parse_url` | 98 | 25 | 9 | +2.4% |
+| qrcode 0.15.0 (Rust) | 115 | 17 | 0 | +2.5% |
+| segno 1.6.6 (Python) | 102 | 29 | 1 | +3.4% |
+| qrcode 8.2 (Python) | 102 | 30 | 0 | +3.9% |
+| fast_qr 0.14.0 (Rust) | 96 | 36 | 0 | +4.8% |
+| qrcodegen 1.8.0 (Rust) | 96 | 36 | 0 | +4.8% |
+| rxing 0.9.4, default | 96 | 36 | 0 | +4.8% |
+| qr 0.7.2 (npm) | 96 | 36 | 0 | +4.8% |
+| uqr 0.1.3 | 96 | 36 | 0 | +4.8% |
+| qr-image 3.2.0 | 96 | 36 | 0 | +4.8% |
+| @zxing/library 0.23.0 | 89 | 43 | 0 | +5.8% |
+| qrcode-generator 2.0.4 | 75 | 57 | 0 | +9.1% |
+| @nuintun/qrcode 5.1.0 | 75 | 57 | 0 | +9.1% |
+| qrcode-svg 1.1.0 | 52 | 80 | 0 | +12.4% |
 
 Where the saving comes from:
 
-- **Mixed encoding.** "oqr, single mode" is oqr with mixing turned off, which is what most generators do: it is larger in 42 of 132 cases. Eleven of the generators in the table are at or beyond that mark (+5.2% and up), including fast_qr, qrcodegen, qr and qrcode-generator. Mixing gets oqr from there to the "text as given" row.
-- **Upper case domains.** The last 2.1%, and the only part that changes what a scanner returns. Without it oqr ties the best mixed encoders (zxing-cpp, rxing in compact mode) and does not beat them.
-- **Speed.** Text to an SVG string takes a median of about 37 microseconds for a 48 character URL on an Apple M2 Pro, against about 93 for fast_qr and 540 for the qrcode crate. Generators that stop at the module matrix are not comparable to that figure, and the fastest of them (qr on npm) is quicker than oqr's full pipeline.
+- **Mixed encoding.** "oqr, single mode" is oqr with mixing turned off, which is what most generators do: it is larger in 32 of 132 cases. Ten of the generators in the table are at or near that mark or beyond it (+3.9% and up), including fast_qr, qrcodegen, qr and qrcode-generator. Mixing gets oqr from there to the "text as given" row.
+- **Upper case hosts.** The last 0.9%, and the only part that changes what a scanner returns. Without it oqr ties the best mixed encoders (lean-qr, zxing-cpp, rxing in compact mode).
+- **Speed.** Text to an SVG string takes a median of about 37 microseconds for a 48 character URL on an Apple M2 Pro, against about 95 for fast_qr and 490 for the qrcode crate. Generators that stop at the module matrix are not comparable to that figure, and the fastest of them (qr on npm) is quicker than oqr's full pipeline.
 
 Per-payload tables, the speed tables, the method and the commands to rerun it are in [benchmarks/generator](benchmarks/generator/RESULTS.md).
 

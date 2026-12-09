@@ -1118,7 +1118,7 @@ public func FfiConverterTypePoint_lift(_ buf: RustBuffer) throws -> Point {
  */
 public struct QrOptions: Equatable, Hashable {
     /**
-     * The lowest level the code may have. Left out, it is `Medium`.
+     * The lowest level the code may have. Left out, it is `Low`.
      */
     public var errorCorrection: ErrorCorrection?
     /**
@@ -1141,7 +1141,7 @@ public struct QrOptions: Equatable, Hashable {
      */
     public var urlCase: UrlCase?
     /**
-     * Left out, it is `Square`.
+     * Left out, it is `Rounded`.
      */
     public var look: Look?
     /**
@@ -1154,7 +1154,7 @@ public struct QrOptions: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * The lowest level the code may have. Left out, it is `Medium`.
+         * The lowest level the code may have. Left out, it is `Low`.
          */errorCorrection: ErrorCorrection? = nil, 
         /**
          * Raise the error correction level as far as the chosen version has
@@ -1172,7 +1172,7 @@ public struct QrOptions: Equatable, Hashable {
          * Left out, it is `Smallest`.
          */urlCase: UrlCase? = nil, 
         /**
-         * Left out, it is `Square`.
+         * Left out, it is `Rounded`.
          */look: Look? = nil, 
         /**
          * Modules of background around the code. Left out, the look's own
@@ -1542,15 +1542,15 @@ public func FfiConverterTypeErrorCorrection_lift(_ buf: RustBuffer) throws -> Er
 public enum Look: Equatable, Hashable {
     
     /**
+     * Rounded finders and modules on a rounded white background with a 1.5
+     * module quiet zone: the calvin.sh QR tool's defaults.
+     */
+    case rounded
+    /**
      * Black square modules on a white background with a 4 module quiet
      * zone.
      */
     case square
-    /**
-     * Rounded finders and modules on a rounded white background with a 1.5
-     * module quiet zone.
-     */
-    case rounded
 
 
 
@@ -1572,9 +1572,9 @@ public struct FfiConverterTypeLook: FfiConverterRustBuffer {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
-        case 1: return .square
+        case 1: return .rounded
         
-        case 2: return .rounded
+        case 2: return .square
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -1584,11 +1584,11 @@ public struct FfiConverterTypeLook: FfiConverterRustBuffer {
         switch value {
         
         
-        case .square:
+        case .rounded:
             writeInt(&buf, Int32(1))
         
         
-        case .rounded:
+        case .square:
             writeInt(&buf, Int32(2))
         
         }
@@ -1727,7 +1727,7 @@ public func FfiConverterTypeOqrError_lift(_ buf: RustBuffer) throws -> OqrError 
 
 
 /**
- * What happens to the case of the scheme and host of an `http` or `https`
+ * What happens to the case of the host of an `http` or `https`
  * URL. Both parts are case insensitive, and in upper case they take fewer
  * bits.
  */

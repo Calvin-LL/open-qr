@@ -1,4 +1,4 @@
-//! The scheme and host of a web address go in upper case only when the code
+//! The host of a web address goes in upper case only when the code
 //! gets smaller or sturdier for it.
 
 use oqr::generate::{
@@ -46,7 +46,7 @@ fn upper_case_when_the_code_gets_smaller() {
     assert_eq!(as_given.version(), Version::V2);
     assert_eq!(smallest.version(), Version::V1);
     assert_eq!(read(&as_given), text);
-    assert_eq!(read(&smallest), "HTTPS://EXAMPLE.COM");
+    assert_eq!(read(&smallest), "https://EXAMPLE.COM");
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn upper_case_when_the_same_size_gains_error_correction() {
     let smallest = generate(text, pinned(UrlCase::Smallest));
     assert_eq!(as_given.version(), smallest.version());
     assert!(smallest.error_correction_level() > as_given.error_correction_level());
-    assert_eq!(read(&smallest), "HTTPS://EXAMPLE.COM/a");
+    assert_eq!(read(&smallest), "https://EXAMPLE.COM/a");
 }
 
 #[test]

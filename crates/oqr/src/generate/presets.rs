@@ -4,41 +4,15 @@
 mod deflate;
 
 use crate::generate::{
-    canvas::{PixelCanvas, color::Color},
+    canvas::PixelCanvas,
     error_correction::ErrorCorrectionLevel,
-    input::{EncodingOptions, GenerateQrCodeInput, InputData, Style},
+    input::{EncodingOptions, GenerateQrCodeInput, InputData},
     presets::deflate::ScanlineZlibEncoder,
-    qr_code::{QrCode, QrEncoding, ShapeStylingInput, ShapeStylingInputWithRotation},
+    qr_code::{QrCode, QrEncoding},
 };
 
 /// Modules of white space the QR standard asks for around a code.
 const QUIET_ZONE_MODULES: u32 = 4;
-
-fn black(radius: f32) -> ShapeStylingInput {
-    ShapeStylingInput::new(Color::BLACK, radius, radius, radius, radius)
-}
-
-fn black_with_rotation(radius: f32, rotate: bool) -> ShapeStylingInputWithRotation {
-    ShapeStylingInputWithRotation::new(Color::BLACK, radius, radius, radius, radius, rotate)
-}
-
-/// The look of the calvin.sh QR tool's defaults: overall corner radius 40
-/// with background padding 1.5.
-pub fn rounded_style() -> Style {
-    Style {
-        finder_outer: black_with_rotation(2.8, true),
-        finder_inner: black_with_rotation(0.8, true),
-        alignment_outer: black_with_rotation(2.0, false),
-        alignment_inner: black_with_rotation(0.4, false),
-        alignment_center_outer: black(2.0),
-        alignment_center_inner: black(0.4),
-        modules: black(0.4),
-        background: ShapeStylingInput::new(Color::WHITE, 4.0, 4.0, 4.0, 4.0),
-        background_padding: 1.5,
-        round_bottom_right: true,
-        ..Style::default()
-    }
-}
 
 fn rounded_png_with(
     content: &str,
@@ -48,7 +22,6 @@ fn rounded_png_with(
     let qr_code = QrCode::new(
         &GenerateQrCodeInput {
             encoding,
-            style: rounded_style(),
             ..GenerateQrCodeInput::new(InputData::text(content))
         },
         None,

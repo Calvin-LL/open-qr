@@ -483,7 +483,7 @@ function main() {
     "",
     "## Where oqr changed the case of a URL",
     "",
-    "With its defaults oqr writes the scheme and host of an http or https URL in upper case when that makes the symbol a version smaller or gains an error correction level at the same version. The path, query and fragment are never changed.",
+    "With its defaults oqr writes the host of an http or https URL in upper case when that makes the symbol a version smaller or gains an error correction level at the same version. The path, query and fragment are never changed.",
     "",
     uppercaseSection(rust.verification, payloads),
     "",

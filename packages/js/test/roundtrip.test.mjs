@@ -29,7 +29,7 @@ test("a web address goes in upper case when the code gets smaller", () => {
   });
   assert.equal(smallest.version, 1);
   assert.equal(asGiven.version, 2);
-  assert.equal(read({ data: { text: "https://example.com" } })[0].text, "HTTPS://EXAMPLE.COM");
+  assert.equal(read({ data: { text: "https://example.com" } })[0].text, "https://EXAMPLE.COM");
 });
 
 test("the result carries an SVG and a PNG", () => {

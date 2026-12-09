@@ -67,7 +67,7 @@ impl From<generate::ErrorCorrectionLevel> for ErrorCorrection {
     }
 }
 
-/// What happens to the case of the scheme and host of an `http` or `https`
+/// What happens to the case of the host of an `http` or `https`
 /// URL. Both parts are case insensitive, and in upper case they take fewer
 /// bits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -92,19 +92,19 @@ impl From<UrlCase> for generate::UrlCase {
 /// A ready-made way to draw the code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum Look {
+    /// Rounded finders and modules on a rounded white background with a 1.5
+    /// module quiet zone: the calvin.sh QR tool's defaults.
+    Rounded,
     /// Black square modules on a white background with a 4 module quiet
     /// zone.
     Square,
-    /// Rounded finders and modules on a rounded white background with a 1.5
-    /// module quiet zone.
-    Rounded,
 }
 
 impl From<Look> for Style {
     fn from(look: Look) -> Self {
         match look {
-            Look::Square => Style::default(),
-            Look::Rounded => generate::presets::rounded_style(),
+            Look::Rounded => Style::default(),
+            Look::Square => Style::square(),
         }
     }
 }
@@ -113,7 +113,7 @@ impl From<Look> for Style {
 /// ones that differ need to be given.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct QrOptions {
-    /// The lowest level the code may have. Left out, it is `Medium`.
+    /// The lowest level the code may have. Left out, it is `Low`.
     #[uniffi(default = None)]
     pub error_correction: Option<ErrorCorrection>,
     /// Raise the error correction level as far as the chosen version has
@@ -131,7 +131,7 @@ pub struct QrOptions {
     /// Left out, it is `Smallest`.
     #[uniffi(default = None)]
     pub url_case: Option<UrlCase>,
-    /// Left out, it is `Square`.
+    /// Left out, it is `Rounded`.
     #[uniffi(default = None)]
     pub look: Option<Look>,
     /// Modules of background around the code. Left out, the look's own
@@ -160,10 +160,8 @@ impl QrOptions {
 
         input.encoding.min_version =
             Version::try_from(self.min_version).map_err(OqrError::InvalidArgument)?;
-        input.encoding.error_correction_level = self
-            .error_correction
-            .unwrap_or(ErrorCorrection::Medium)
-            .into();
+        input.encoding.error_correction_level =
+            self.error_correction.unwrap_or(ErrorCorrection::Low).into();
         input.encoding.auto_upgrade_error_correction_level = self.boost_error_correction;
         input.encoding.mask_pattern = self
             .mask
@@ -172,7 +170,7 @@ impl QrOptions {
             .map_err(OqrError::InvalidArgument)?;
         input.encoding.url_case = self.url_case.unwrap_or(UrlCase::Smallest).into();
 
-        input.style = self.look.unwrap_or(Look::Square).into();
+        input.style = self.look.unwrap_or(Look::Rounded).into();
         if let Some(quiet_zone) = self.quiet_zone {
             if !quiet_zone.is_finite() || quiet_zone < 0.0 {
                 return Err(OqrError::InvalidArgument(format!(

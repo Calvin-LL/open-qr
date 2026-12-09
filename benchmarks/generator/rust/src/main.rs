@@ -5,7 +5,7 @@
 
 use oqr::generate::{
     EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
-    ShiftJis, UrlCase,
+    ShiftJis, Style, UrlCase,
 };
 use oqr::scan::Scanner;
 use serde::{Deserialize, Serialize};
@@ -85,7 +85,7 @@ struct Verification<'a> {
     library: &'static str,
     /// The text the symbol must decode to.
     expected: String,
-    /// Whether oqr wrote the scheme and host of the URL in upper case.
+    /// Whether oqr wrote the host of the URL in upper case.
     url_uppercased: bool,
     oqr_scanner: Decoded,
     rxing: Decoded,
@@ -159,6 +159,9 @@ fn oqr_input(text: &str, level: char, url_case: UrlCase) -> GenerateQrCodeInput 
             url_case,
             ..EncodingOptions::default()
         },
+        // the other generators draw plain squares, so oqr is timed drawing
+        // the same and not its rounded default
+        style: Style::square(),
         ..GenerateQrCodeInput::new(InputData::text(text))
     }
 }
@@ -462,10 +465,10 @@ fn median_ns(mut run: impl FnMut()) -> u64 {
     samples[samples.len() / 2]
 }
 
-/// `text` with the scheme and host of an http or https URL in upper case,
+/// `text` with the host of an http or https URL in upper case,
 /// written here again on purpose so the check does not lean on oqr's own
 /// code. `None` when `text` is not such a URL.
-fn uppercase_scheme_and_host(text: &str) -> Option<String> {
+fn uppercase_host(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
     let scheme_len = if lower.starts_with("https://") {
         5
@@ -482,9 +485,8 @@ fn uppercase_scheme_and_host(text: &str) -> Option<String> {
         .rfind('@')
         .map_or(authority_start, |at| authority_start + at + 1);
     Some(format!(
-        "{}{}{}{}",
-        text[..scheme_len].to_ascii_uppercase(),
-        &text[scheme_len..host_start],
+        "{}{}{}",
+        &text[..host_start],
         text[host_start..authority_end].to_ascii_uppercase(),
         &text[authority_end..]
     ))
@@ -545,9 +547,9 @@ fn verify<'a>(
         .collect();
 
     // Upper case is only allowed in the default column, and only as the
-    // scheme and host of a URL. Anything else must come back as given.
+    // host of a URL. Anything else must come back as given.
     let uppercased = match url_case {
-        UrlCase::Smallest => uppercase_scheme_and_host(&payload.text),
+        UrlCase::Smallest => uppercase_host(&payload.text),
         UrlCase::Preserve => None,
     };
     let rxing = decode_with_rxing(&luma, size);

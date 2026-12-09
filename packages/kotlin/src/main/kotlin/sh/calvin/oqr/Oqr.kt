@@ -2096,7 +2096,7 @@ public object FfiConverterTypePoint: FfiConverterRustBuffer<Point> {
  */
 data class QrOptions (
     /**
-     * The lowest level the code may have. Left out, it is `Medium`.
+     * The lowest level the code may have. Left out, it is `Low`.
      */
     var `errorCorrection`: ErrorCorrection? = null 
     , 
@@ -2124,7 +2124,7 @@ data class QrOptions (
     var `urlCase`: UrlCase? = null 
     , 
     /**
-     * Left out, it is `Square`.
+     * Left out, it is `Rounded`.
      */
     var `look`: Look? = null 
     , 
@@ -2383,15 +2383,15 @@ public object FfiConverterTypeErrorCorrection: FfiConverterRustBuffer<ErrorCorre
 enum class Look {
     
     /**
+     * Rounded finders and modules on a rounded white background with a 1.5
+     * module quiet zone: the calvin.sh QR tool's defaults.
+     */
+    ROUNDED,
+    /**
      * Black square modules on a white background with a 4 module quiet
      * zone.
      */
-    SQUARE,
-    /**
-     * Rounded finders and modules on a rounded white background with a 1.5
-     * module quiet zone.
-     */
-    ROUNDED;
+    SQUARE;
 
     
 
@@ -2500,7 +2500,7 @@ public object FfiConverterTypeOqrError : FfiConverterRustBuffer<OqrException> {
 
 
 /**
- * What happens to the case of the scheme and host of an `http` or `https`
+ * What happens to the case of the host of an `http` or `https`
  * URL. Both parts are case insensitive, and in upper case they take fewer
  * bits.
  */

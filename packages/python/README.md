@@ -26,7 +26,7 @@ qr_code = oqr.QrCode(
     "https://example.com/menu",
     oqr.QrOptions(
         error_correction=oqr.ErrorCorrection.HIGH,
-        look=oqr.Look.ROUNDED,
+        look=oqr.Look.SQUARE,
         quiet_zone=2,
     ),
 )
@@ -34,12 +34,12 @@ qr_code = oqr.QrCode(
 
 | Option                   | Default    | Meaning                                                          |
 | ------------------------ | ---------- | ---------------------------------------------------------------- |
-| `error_correction`       | `MEDIUM`   | The lowest level the code may have                               |
+| `error_correction`       | `LOW`      | The lowest level the code may have                               |
 | `boost_error_correction` | `True`     | Raise the level as far as the chosen version has room for        |
 | `min_version`            | `1`        | The smallest version to use, 1 to 40                             |
 | `mask`                   | best score | The mask pattern, 0 to 7                                         |
-| `url_case`               | `SMALLEST` | Upper case the scheme and host of a URL when that saves room     |
-| `look`                   | `SQUARE`   | `SQUARE` or `ROUNDED`                                            |
+| `url_case`               | `SMALLEST` | Upper case the host of a URL when that saves room     |
+| `look`                   | `ROUNDED`  | `ROUNDED` or `SQUARE`                                            |
 | `quiet_zone`             | the look's | Modules of background around the code                            |
 
 `oqr.QrCode.from_bytes(b"...")` encodes arbitrary bytes. `oqr.QrCode.from_json(...)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append):

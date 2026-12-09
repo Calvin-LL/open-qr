@@ -7,7 +7,7 @@
 //! use oqr::generate::{GenerateQrCodeInput, InputData, QrCode};
 //! use oqr::scan::Scanner;
 //!
-//! let input = GenerateQrCodeInput::new(InputData::text("https://example.com/menu"));
+//! let input = GenerateQrCodeInput::new(InputData::text("https://example.com"));
 //! let qr_code = QrCode::new(&input, None).unwrap();
 //! let pixmap = qr_code.to_pixmap(Some(400));
 //!
@@ -15,8 +15,8 @@
 //! let codes = scanner
 //!     .scan_rgba(pixmap.data(), pixmap.width() as usize, pixmap.height() as usize)
 //!     .unwrap();
-//! // the scheme and host came out in upper case because that made the code smaller
-//! assert_eq!(codes[0].text(), "HTTPS://EXAMPLE.COM/menu");
+//! // the host came out in upper case because that made the code smaller
+//! assert_eq!(codes[0].text(), "https://EXAMPLE.COM");
 //! # }
 //! ```
 

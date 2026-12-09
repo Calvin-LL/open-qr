@@ -31,8 +31,8 @@ each:
 
 - **oqr** uses the defaults. It splits the text into Numeric, Alphanumeric,
   Kanji and Byte segments with a shortest-path search, and it writes the
-  scheme and host of an `http` or `https` URL in upper case so they fit
-  Alphanumeric mode. Scheme and host are case insensitive, so the URL leads to
+  host of an `http` or `https` URL in upper case so it fits
+  Alphanumeric mode. The host is case insensitive, so the URL leads to
   the same place, but the text in the symbol is not byte for byte what was
   passed in. oqr only does this when it makes the symbol a version smaller or
   gains an error correction level at the same version, and it never touches
@@ -65,7 +65,7 @@ A smaller symbol is worth nothing if it does not read back. Every symbol oqr
 makes in the benchmark is drawn at 8 pixels a module with a 4 module quiet
 zone and read by three decoders: oqr's own scanner, and `rxing` and `rqrr`,
 which share no code with oqr. The text must come back exactly as given. The
-only exception is the default column, where the scheme and host of a URL may
+only exception is the default column, where the host of a URL may
 come back in upper case. The benchmark works out that expected text with its
 own few lines of code, not with oqr's.
 

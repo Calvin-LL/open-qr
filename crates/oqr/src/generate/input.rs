@@ -171,16 +171,16 @@ pub enum Segmentation {
     Uniform,
 }
 
-/// What happens to the case of the scheme and host of an `http` or `https`
-/// URL given as `InputData::Text`. Both parts are case insensitive, and in
-/// upper case they fit the Alphanumeric mode, which takes 5.5 bits a
-/// character where Byte mode takes 8.
+/// What happens to the case of the host of an `http` or `https` URL given
+/// as `InputData::Text`. The host is case insensitive, and in upper case it
+/// fits the Alphanumeric mode, which takes 5.5 bits a character where Byte
+/// mode takes 8. The scheme is left as written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 #[serde(rename_all = "kebab-case")]
 pub enum UrlCase {
-    /// Write them in upper case, but only when that pays off: the code
+    /// Write it in upper case, but only when that pays off: the code
     /// drops to a smaller version, or stays the same size and gains an error
     /// correction level. Otherwise the text is encoded as given. The path,
     /// query and fragment are never changed.
@@ -243,7 +243,7 @@ pub struct EncodingOptions {
     pub mask_pattern: Option<MaskPattern>,
     /// How `Text` is split into segments.
     pub segmentation: Segmentation,
-    /// Whether the scheme and host of a web address may change case.
+    /// Whether the host of a web address may change case.
     pub url_case: UrlCase,
     /// Whether Japanese text may go in Shift JIS bytes.
     pub shift_jis: ShiftJis,
@@ -255,7 +255,7 @@ impl Default for EncodingOptions {
     fn default() -> Self {
         Self {
             min_version: Version::V1,
-            error_correction_level: ErrorCorrectionLevel::M,
+            error_correction_level: ErrorCorrectionLevel::L,
             auto_upgrade_error_correction_level: true,
             mask_pattern: None,
             segmentation: Segmentation::Optimal,
@@ -266,8 +266,9 @@ impl Default for EncodingOptions {
     }
 }
 
-/// How each part of the code is drawn. The default is a plain code: black
-/// square modules on a white background with a full quiet zone.
+/// How each part of the code is drawn. The default is the look of the
+/// calvin.sh QR tool before any setting is changed: rounded finders and
+/// modules on a rounded white background. `Style::square` is the plain code.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
@@ -290,7 +291,36 @@ pub struct Style {
 }
 
 impl Default for Style {
+    /// The calvin.sh QR tool's defaults: an overall corner radius of 40% and
+    /// a background padding of 1.5 modules. Each radius is that share of the
+    /// shape's size in modules (7 for a finder, 5 for an alignment pattern,
+    /// 1 for a module), as the tool derives them.
     fn default() -> Self {
+        let shape =
+            |radius: f32| ShapeStylingInput::new(Color::BLACK, radius, radius, radius, radius);
+        let rotating = |radius: f32, rotate: bool| {
+            ShapeStylingInputWithRotation::new(Color::BLACK, radius, radius, radius, radius, rotate)
+        };
+        Self {
+            finder_outer: rotating(2.8, true),
+            finder_inner: rotating(0.8, true),
+            alignment_outer: rotating(2.0, false),
+            alignment_inner: rotating(0.4, false),
+            alignment_center_outer: shape(2.0),
+            alignment_center_inner: shape(0.4),
+            modules: shape(0.4),
+            modules_neighbor_style: ModuleRectNeighborStyle::Individual,
+            background: ShapeStylingInput::new(Color::WHITE, 4.0, 4.0, 4.0, 4.0),
+            background_padding: 1.5,
+            round_bottom_right: true,
+        }
+    }
+}
+
+impl Style {
+    /// A plain code: black square modules on a square white background with
+    /// the 4 module quiet zone the QR standard asks for.
+    pub fn square() -> Self {
         let square = ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
         let square_with_rotation =
             ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, false);

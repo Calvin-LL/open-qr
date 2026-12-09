@@ -15,7 +15,7 @@ use crate::generate::{
     mask::{MASK_PATTERN_TABLE, MaskPattern},
     segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments, TextEncoding},
     source::{SourceExternal, SourceInternal},
-    url::with_uppercase_scheme_and_host,
+    url::with_uppercase_host,
     utils::{RowCol, XY, to_precision::ToPrecision},
     version::Version,
 };
@@ -794,7 +794,7 @@ pub(crate) struct QrEncoding {
 
 impl QrEncoding {
     /// Encodes the data as given, unless a rewrite the options allow comes
-    /// out better: a web address with its scheme and host in upper case,
+    /// out better: a web address with its host in upper case,
     /// Byte segments in Shift JIS, or both.
     pub(crate) fn new(
         data: &InputData,
@@ -811,7 +811,7 @@ impl QrEncoding {
         };
 
         let upper = (options.url_case == UrlCase::Smallest)
-            .then(|| with_uppercase_scheme_and_host(text))
+            .then(|| with_uppercase_host(text))
             .flatten()
             .map(InputData::Text);
         let shift_jis = options.shift_jis == ShiftJis::WhenSmaller
