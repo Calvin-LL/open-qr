@@ -350,9 +350,37 @@ pub fn to_sjis(utf8_char: &char) -> Option<u16> {
         .map(|index| lookup[index].1)
 }
 
+/// The bytes of a character in Shift JIS as an ECI 20 Byte segment holds
+/// it: one byte for ASCII and half-width katakana, two for everything in
+/// the table. Backslash and tilde are left out because readers disagree on
+/// whether their bytes mean those or the yen sign and the overline.
+pub fn shift_jis_bytes(ch: char) -> Option<([u8; 2], usize)> {
+    match ch {
+        '\\' | '~' => None,
+        '\0'..='\x7f' => Some(([ch as u8, 0], 1)),
+        '\u{ff61}'..='\u{ff9f}' => Some(([(ch as u32 - 0xff61 + 0xa1) as u8, 0], 1)),
+        _ => to_sjis(&ch).map(|code| (code.to_be_bytes(), 2)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(feature = "scan", feature = "charsets"))]
+    #[test]
+    fn shift_jis_bytes_decode_back_to_the_character() {
+        let table_chars = SJIS_LOOKUP.iter().map(|(ch, _)| *ch);
+        let single_byte = ('\0'..='\x7f').chain('\u{ff61}'..='\u{ff9f}');
+        for ch in table_chars.chain(single_byte) {
+            let Some((bytes, len)) = shift_jis_bytes(ch) else {
+                assert!(ch == '\\' || ch == '~', "{ch:?}");
+                continue;
+            };
+            let decoded = crate::scan::decode_bytes(&bytes[..len], "shift_jis");
+            assert_eq!(decoded, ch.to_string(), "{:x?}", &bytes[..len]);
+        }
+    }
 
     #[test]
     fn test_non_sjis() {

@@ -29,6 +29,7 @@ fn android_config_round_trips() {
                 mask_pattern: None,
                 segmentation: Segmentation::Optimal,
                 url_case: oqr::generate::UrlCase::Preserve,
+                shift_jis: oqr::generate::ShiftJis::Never,
             },
             style: Style {
                 finder_outer: black_with_rotation(2.8, true),

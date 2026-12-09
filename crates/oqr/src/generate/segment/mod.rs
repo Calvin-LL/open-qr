@@ -7,7 +7,7 @@ use crate::generate::{
     },
     input::{Fnc1, InputData, InputSegment, Segmentation, StructuredAppend},
     segment::text::SegmentedText,
-    sjis::to_sjis,
+    sjis::{shift_jis_bytes, to_sjis},
     source::SourceInternal,
 };
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use std::ops::Range;
 use tsify::Tsify;
 
 mod text;
+pub(crate) use text::ByteCharset;
 
 const STRUCTURED_APPEND_MODE_INDICATOR: u8 = 0b0011;
 const ECI_MODE_INDICATOR: u8 = 0b0111;
@@ -94,7 +95,16 @@ enum Segment {
         /// the value of the character count indicator
         count: u16,
     },
+    /// Text in a Byte segment as Shift JIS, which an ECI before it declares.
+    ShiftJisBytes {
+        /// where the Shift JIS bytes are in `Segments::bytes`
+        bytes: Range<usize>,
+        text: Box<str>,
+    },
 }
+
+/// The ECI assignment number of Shift JIS.
+const SHIFT_JIS_ECI: u32 = 20;
 
 /// Every segment of one symbol, laid out for one range of versions (the
 /// character count indicators change width between ranges).
@@ -114,6 +124,7 @@ impl Segments {
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         segmentation: Segmentation,
+        byte_charset: ByteCharset,
         version_range: CharacterCountIndicatorBitLengthVersionRange,
     ) -> Result<Self, String> {
         let mut builder = Builder {
@@ -127,6 +138,8 @@ impl Segments {
             // headers, right before the first data segment
             pending_fnc1: fnc1,
             segmentation,
+            byte_charset,
+            shift_jis_declared: false,
         };
 
         // the structured append header leads the symbol
@@ -239,6 +252,10 @@ impl Segments {
             Segment::Data { mode, count, .. } => {
                 mode.header_bit_len(&self.version_range) as u16 + mode.data_bit_len(*count)
             }
+            Segment::ShiftJisBytes { bytes, .. } => {
+                DataMode::Byte.header_bit_len(&self.version_range) as u16
+                    + DataMode::Byte.data_bit_len(bytes.len() as u16)
+            }
         }
     }
 
@@ -295,6 +312,14 @@ impl Segments {
                     &self.version_range,
                     source,
                 ),
+                Segment::ShiftJisBytes { bytes, .. } => DataMode::Byte.write_to_bit_buffer(
+                    bit_buffer,
+                    &self.bytes[bytes.clone()],
+                    bytes.len() as u16,
+                    self.fnc1,
+                    &self.version_range,
+                    source,
+                ),
             }
         }
     }
@@ -318,6 +343,9 @@ impl Segments {
                         .filter_map(double_byte_code)
                         .fold(0, |parity, code| parity ^ (code >> 8) as u8 ^ code as u8)
                 }
+                Segment::ShiftJisBytes { bytes, .. } => self.bytes[bytes.clone()]
+                    .iter()
+                    .fold(0, |parity, byte| parity ^ byte),
                 _ => 0,
             })
             .fold(0, |parity, segment_parity| parity ^ segment_parity)
@@ -347,6 +375,7 @@ impl Segments {
                         SegmentKind::from(*mode),
                         String::from_utf8_lossy(&self.bytes[bytes.clone()]).into_owned(),
                     ),
+                    Segment::ShiftJisBytes { text, .. } => (SegmentKind::Byte, text.to_string()),
                 };
                 HumanReadableSegment {
                     data: data.into_boxed_str(),
@@ -372,6 +401,10 @@ struct Builder {
     segments: Segments,
     pending_fnc1: Option<Fnc1>,
     segmentation: Segmentation,
+    /// the charset of the Byte segments that text is split into
+    byte_charset: ByteCharset,
+    /// whether the ECI that declares Shift JIS is already in the symbol
+    shift_jis_declared: bool,
 }
 
 impl Builder {
@@ -403,6 +436,23 @@ impl Builder {
         });
     }
 
+    /// `text` must hold only characters `shift_jis_bytes` can encode.
+    fn push_shift_jis_bytes(&mut self, text: &str) {
+        if let Some(fnc1) = self.pending_fnc1.take() {
+            self.segments.segments.push(Segment::Fnc1(fnc1));
+        }
+        let start = self.segments.bytes.len();
+        for ch in text.chars() {
+            let (bytes, len) = shift_jis_bytes(ch)
+                .expect("the segmenter only picks modes that can encode the text");
+            self.segments.bytes.extend_from_slice(&bytes[..len]);
+        }
+        self.segments.segments.push(Segment::ShiftJisBytes {
+            bytes: start..self.segments.bytes.len(),
+            text: text.into(),
+        });
+    }
+
     fn push_text(&mut self, text: &str) -> Result<(), String> {
         if text.is_empty() {
             return Ok(());
@@ -411,14 +461,40 @@ impl Builder {
             return Err(DATA_TOO_LARGE.to_string());
         }
         let fnc1 = self.segments.fnc1;
-        let segmented = match self.segmentation {
-            Segmentation::Optimal => {
-                SegmentedText::segment_optimally(text, &self.segments.version_range, fnc1)
+        let segmented = match (self.segmentation, self.byte_charset) {
+            (Segmentation::Optimal, byte_charset) => SegmentedText::segment_optimally_in(
+                text,
+                &self.segments.version_range,
+                fnc1,
+                byte_charset,
+            )
+            .ok_or("Shift JIS cannot encode some of the text")?,
+            (Segmentation::Uniform, ByteCharset::Utf8) => {
+                SegmentedText::segment_uniformly(text, fnc1)
             }
-            Segmentation::Uniform => SegmentedText::segment_uniformly(text, fnc1),
+            (Segmentation::Uniform, ByteCharset::ShiftJis) => {
+                return Err("Shift JIS bytes need optimal segmentation".to_string());
+            }
         };
+        // The ECI leads the text even when its first Byte segment comes
+        // later: some readers apply an ECI found mid-symbol to the Kanji
+        // segments before it as well, and garble them.
+        let has_shift_jis_bytes = self.byte_charset == ByteCharset::ShiftJis
+            && segmented
+                .segments
+                .iter()
+                .any(|segment| segment.mode == DataMode::Byte);
+        if has_shift_jis_bytes && !self.shift_jis_declared {
+            self.segments.segments.push(Segment::Eci(SHIFT_JIS_ECI));
+            self.shift_jis_declared = true;
+        }
         for segment in &segmented.segments {
-            let data = &text.as_bytes()[segmented.byte_range(segment)];
+            let byte_range = segmented.byte_range(segment);
+            if segment.mode == DataMode::Byte && self.byte_charset == ByteCharset::ShiftJis {
+                self.push_shift_jis_bytes(&text[byte_range]);
+                continue;
+            }
+            let data = &text.as_bytes()[byte_range];
             let count = match segment.mode {
                 // the only modes where the count is not the number of chars
                 DataMode::Byte => data.len(),
@@ -450,6 +526,7 @@ mod tests {
             fnc1,
             structured_append,
             Segmentation::Optimal,
+            ByteCharset::Utf8,
             CharacterCountIndicatorBitLengthVersionRange::V1To9,
         )
         .unwrap();
@@ -579,6 +656,7 @@ mod tests {
                 None,
                 None,
                 Segmentation::Optimal,
+                ByteCharset::Utf8,
                 CharacterCountIndicatorBitLengthVersionRange::V1To9,
             )
             .unwrap()

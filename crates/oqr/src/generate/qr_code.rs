@@ -8,9 +8,12 @@ use crate::generate::{
     error_correction::ErrorCorrectionLevel,
     format_info::{format_info_coordinates, format_info_encoded_bits},
     image_data::{BlockedPixelsScratch, ImageData},
-    input::{EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, StructuredAppend, UrlCase},
+    input::{
+        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, Segmentation, ShiftJis,
+        StructuredAppend, UrlCase,
+    },
     mask::{MASK_PATTERN_TABLE, MaskPattern},
-    segment::{DATA_TOO_LARGE, HumanReadableSegment, Segments},
+    segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments},
     source::{SourceExternal, SourceInternal},
     url::with_uppercase_scheme_and_host,
     utils::{RowCol, XY, to_precision::ToPrecision},
@@ -790,25 +793,48 @@ pub(crate) struct QrEncoding {
 }
 
 impl QrEncoding {
+    /// Encodes the data as given, unless a rewrite the options allow comes
+    /// out better: a web address with its scheme and host in upper case,
+    /// Byte segments in Shift JIS, or both.
     pub(crate) fn new(
         data: &InputData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
     ) -> Result<Self, String> {
-        let as_given = Self::encode(data, fnc1, structured_append, options);
-        if options.url_case == UrlCase::Smallest
-            && let InputData::Text(text) = data
-            && let Some(upper) = with_uppercase_scheme_and_host(text)
-            && let Ok(upper) =
-                Self::encode(&InputData::Text(upper), fnc1, structured_append, options)
-            && as_given
-                .as_ref()
-                .map_or(true, |as_given| upper.is_better_than(as_given))
-        {
-            return Ok(upper);
+        let encode = |data: &InputData, byte_charset| {
+            Self::encode(data, fnc1, structured_append, options, byte_charset)
+        };
+        let mut best = encode(data, ByteCharset::Utf8);
+        let InputData::Text(text) = data else {
+            return best;
+        };
+
+        let upper = (options.url_case == UrlCase::Smallest)
+            .then(|| with_uppercase_scheme_and_host(text))
+            .flatten()
+            .map(InputData::Text);
+        let shift_jis = options.shift_jis == ShiftJis::WhenSmaller
+            && options.segmentation == Segmentation::Optimal
+            && !text.is_ascii();
+        // from the fewest changes to the most, so that a tie keeps the
+        // symbol closest to what was asked for
+        let rewrites = [
+            (upper.as_ref(), ByteCharset::Utf8),
+            (shift_jis.then_some(data), ByteCharset::ShiftJis),
+            (upper.as_ref().filter(|_| shift_jis), ByteCharset::ShiftJis),
+        ];
+        for (data, byte_charset) in rewrites {
+            if let Some(data) = data
+                && let Ok(rewrite) = encode(data, byte_charset)
+                && best
+                    .as_ref()
+                    .map_or(true, |best| rewrite.is_better_than(best))
+            {
+                best = Ok(rewrite);
+            }
         }
-        as_given
+        best
     }
 
     fn encode(
@@ -816,9 +842,10 @@ impl QrEncoding {
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
+        byte_charset: ByteCharset,
     ) -> Result<Self, String> {
         let (version, segments) =
-            Self::pick_version_and_segments(data, fnc1, structured_append, options)?;
+            Self::pick_version_and_segments(data, fnc1, structured_append, options, byte_charset)?;
         let error_correction_level = Self::upgrade_error_correction_level(
             &version,
             options.error_correction_level,
@@ -879,6 +906,7 @@ impl QrEncoding {
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
+        byte_charset: ByteCharset,
     ) -> Result<(Version, Segments), String> {
         let error_correction_level = &options.error_correction_level;
         let min_possible_bits = Segments::min_bit_len(data);
@@ -900,6 +928,7 @@ impl QrEncoding {
                 fnc1,
                 structured_append,
                 options.segmentation,
+                byte_charset,
                 version_range,
             )?;
             let encoded_bit_len = segments.encoded_bit_len();
@@ -2613,6 +2642,7 @@ mod tests {
                         mask_pattern: None,
                         segmentation: Segmentation::Optimal,
                         url_case: crate::generate::input::UrlCase::Preserve,
+                        shift_jis: crate::generate::input::ShiftJis::Never,
                     },
                     style: Style {
                         finder_outer: styling_with_rotation.clone(),
@@ -2729,6 +2759,7 @@ mod tests {
                             mask_pattern: None,
                             segmentation: Segmentation::Optimal,
                             url_case: crate::generate::input::UrlCase::Preserve,
+                            shift_jis: crate::generate::input::ShiftJis::Never,
                         },
                         style: Style {
                             finder_outer: styling_with_rotation.clone(),
@@ -2815,6 +2846,7 @@ mod tests {
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
                     url_case: crate::generate::input::UrlCase::Preserve,
+                    shift_jis: crate::generate::input::ShiftJis::Never,
                 },
                 style: Style {
                     finder_outer: black_styling_with_rotation.clone(),
@@ -2890,6 +2922,7 @@ mod tests {
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
                     url_case: crate::generate::input::UrlCase::Preserve,
+                    shift_jis: crate::generate::input::ShiftJis::Never,
                 },
                 style: Style {
                     finder_outer: black_styling_with_rotation.clone(),
@@ -2998,6 +3031,7 @@ mod tests {
         structured_append: None,
         encoding: EncodingOptions {
             url_case: crate::generate::input::UrlCase::Preserve,
+            shift_jis: crate::generate::input::ShiftJis::Never,
             min_version: Version::try_from(version_number).unwrap(),
             error_correction_level: ErrorCorrectionLevel::VARIANTS[error_correction_level_number],
             auto_upgrade_error_correction_level: auto_upgrade_error_correction_level,

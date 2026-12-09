@@ -1,7 +1,23 @@
 //! Splits text into Numeric, Alphanumeric, Kanji and Byte segments.
 
-use crate::generate::data_mode::{CharacterCountIndicatorBitLengthVersionRange, DataMode};
+use crate::generate::{
+    data_mode::{CharacterCountIndicatorBitLengthVersionRange, DataMode},
+    sjis::shift_jis_bytes,
+};
 use std::{cmp::Ordering, collections::BinaryHeap};
+
+/// The charset the Byte segments of a text are written in.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ByteCharset {
+    /// What readers assume when a symbol says nothing else.
+    Utf8,
+    /// Two bytes for a kanji or kana where UTF-8 takes three. Readers only
+    /// know about it from an ECI before the first Byte segment.
+    ShiftJis,
+}
+
+/// The mode bit of Byte in `DataMode::possible_modes_mask`.
+const BYTE_MODE_BIT: u8 = 1 << 3;
 
 /// A contiguous sequence of characters of a text that share a mode.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -101,19 +117,45 @@ impl SegmentedText {
     }
 
     /// Segment the given text using dynamic programming over character-mode
-    /// runs to find the optimal segments
+    /// runs to find the optimal segments, with Byte segments in UTF-8
     pub fn segment_optimally(
         data: &str,
         version_range: &CharacterCountIndicatorBitLengthVersionRange,
         fnc1: bool,
     ) -> Self {
+        Self::segment_optimally_in(data, version_range, fnc1, ByteCharset::Utf8)
+            .expect("UTF-8 Byte mode can encode every character")
+    }
+
+    /// `segment_optimally` with Byte segments in the given charset. `None`
+    /// when the text has a character that neither the charset nor another
+    /// mode can encode. The search does not count the ECI that declares
+    /// Shift JIS, so the caller compares the finished symbols instead.
+    pub fn segment_optimally_in(
+        data: &str,
+        version_range: &CharacterCountIndicatorBitLengthVersionRange,
+        fnc1: bool,
+        byte_charset: ByteCharset,
+    ) -> Option<Self> {
         let mut byte_offsets = Vec::with_capacity(data.len() + 1);
         let mut runs: Vec<Run> = Vec::new();
         let mut char_idx = 0u16;
         for (byte_offset, c) in data.char_indices() {
             byte_offsets.push(byte_offset as u32);
-            let mask = DataMode::possible_modes_mask(c, fnc1);
-            let byte_len = c.len_utf8() as u16;
+            let mut mask = DataMode::possible_modes_mask(c, fnc1);
+            let byte_len = match byte_charset {
+                ByteCharset::Utf8 => c.len_utf8() as u16,
+                ByteCharset::ShiftJis => match shift_jis_bytes(c) {
+                    Some((_, len)) => len as u16,
+                    None => {
+                        mask &= !BYTE_MODE_BIT;
+                        0
+                    }
+                },
+            };
+            if mask == 0 {
+                return None;
+            }
             let alphanumeric_extra = (fnc1 && c == '%') as u16;
             if let Some(last) = runs.last_mut()
                 && last.mask == mask
@@ -153,14 +195,14 @@ impl SegmentedText {
                     best_mode = mode;
                 }
             }
-            return Self {
+            return Some(Self {
                 byte_offsets,
                 segments: vec![TextSegment {
                     mode: best_mode,
                     start: run.start,
                     len: run.len(),
                 }],
-            };
+            });
         }
 
         // Flat-array Dijkstra matching `pathfinding::dijkstra`'s exact heap
@@ -267,10 +309,10 @@ impl SegmentedText {
             });
         }
 
-        Self {
+        Some(Self {
             byte_offsets,
             segments: merged_segments,
-        }
+        })
     }
 }
 

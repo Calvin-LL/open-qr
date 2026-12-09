@@ -190,6 +190,25 @@ pub enum UrlCase {
     Preserve,
 }
 
+/// Which charset the Byte segments of `InputData::Text` are written in.
+/// Kanji mode already takes 13 bits a character, but switching into it costs
+/// a header, so a few kanji or kana between other text are cheaper as
+/// bytes: two each in Shift JIS where UTF-8 takes three.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum ShiftJis {
+    /// UTF-8, unless Shift JIS pays off: the code drops to a smaller
+    /// version, or stays the same size and gains an error correction level.
+    /// The symbol then declares Shift JIS with an ECI, which a reader has to
+    /// support to show the text right. Needs `Segmentation::Optimal`.
+    #[default]
+    WhenSmaller,
+    /// Always UTF-8, with no ECI.
+    Never,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
@@ -209,6 +228,8 @@ pub struct EncodingOptions {
     pub segmentation: Segmentation,
     /// Whether the scheme and host of a web address may change case.
     pub url_case: UrlCase,
+    /// Whether Japanese text may go in Shift JIS bytes.
+    pub shift_jis: ShiftJis,
 }
 
 impl Default for EncodingOptions {
@@ -220,6 +241,7 @@ impl Default for EncodingOptions {
             mask_pattern: None,
             segmentation: Segmentation::Optimal,
             url_case: UrlCase::Smallest,
+            shift_jis: ShiftJis::WhenSmaller,
         }
     }
 }
