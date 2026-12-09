@@ -115,7 +115,11 @@ impl BrowserScanner {
             set_prop(&item, "text", &JsValue::from_str(&text))?;
             set_prop(&item, "version", &JsValue::from(decoded.qrcode_version))?;
             set_prop(&item, "mask", &JsValue::from(decoded.mask))?;
-            set_prop(&item, "errorCorrectionLevel", &JsValue::from_str(&decoded.ec_level))?;
+            set_prop(
+                &item,
+                "errorCorrectionLevel",
+                &JsValue::from_str(&decoded.ec_level),
+            )?;
             if let Some(structured_append) = decoded.structured_append {
                 let header = Object::new();
                 set_prop(&header, "index", &JsValue::from(structured_append.index))?;
