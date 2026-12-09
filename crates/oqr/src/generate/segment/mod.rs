@@ -16,7 +16,7 @@ use std::ops::Range;
 use tsify::Tsify;
 
 mod text;
-pub(crate) use text::ByteCharset;
+pub(crate) use text::{ByteCharset, TextEncoding};
 
 const STRUCTURED_APPEND_MODE_INDICATOR: u8 = 0b0011;
 const ECI_MODE_INDICATOR: u8 = 0b0111;
@@ -124,7 +124,7 @@ impl Segments {
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         segmentation: Segmentation,
-        byte_charset: ByteCharset,
+        text_encoding: TextEncoding,
         version_range: CharacterCountIndicatorBitLengthVersionRange,
     ) -> Result<Self, String> {
         let mut builder = Builder {
@@ -138,7 +138,7 @@ impl Segments {
             // headers, right before the first data segment
             pending_fnc1: fnc1,
             segmentation,
-            byte_charset,
+            text_encoding,
             shift_jis_declared: false,
         };
 
@@ -401,8 +401,8 @@ struct Builder {
     segments: Segments,
     pending_fnc1: Option<Fnc1>,
     segmentation: Segmentation,
-    /// the charset of the Byte segments that text is split into
-    byte_charset: ByteCharset,
+    /// the modes and the Byte charset that text is split into
+    text_encoding: TextEncoding,
     /// whether the ECI that declares Shift JIS is already in the symbol
     shift_jis_declared: bool,
 }
@@ -461,16 +461,17 @@ impl Builder {
             return Err(DATA_TOO_LARGE.to_string());
         }
         let fnc1 = self.segments.fnc1;
-        let segmented = match (self.segmentation, self.byte_charset) {
-            (Segmentation::Optimal, byte_charset) => SegmentedText::segment_optimally_in(
+        let shift_jis = self.text_encoding.byte_charset == ByteCharset::ShiftJis;
+        let segmented = match (self.segmentation, self.text_encoding.byte_charset) {
+            (Segmentation::Optimal, _) => SegmentedText::segment_optimally_in(
                 text,
                 &self.segments.version_range,
                 fnc1,
-                byte_charset,
+                self.text_encoding,
             )
             .ok_or("Shift JIS cannot encode some of the text")?,
             (Segmentation::Uniform, ByteCharset::Utf8) => {
-                SegmentedText::segment_uniformly(text, fnc1)
+                SegmentedText::segment_uniformly_in(text, fnc1, self.text_encoding)
             }
             (Segmentation::Uniform, ByteCharset::ShiftJis) => {
                 return Err("Shift JIS bytes need optimal segmentation".to_string());
@@ -479,7 +480,7 @@ impl Builder {
         // The ECI leads the text even when its first Byte segment comes
         // later: some readers apply an ECI found mid-symbol to the Kanji
         // segments before it as well, and garble them.
-        let has_shift_jis_bytes = self.byte_charset == ByteCharset::ShiftJis
+        let has_shift_jis_bytes = shift_jis
             && segmented
                 .segments
                 .iter()
@@ -490,7 +491,7 @@ impl Builder {
         }
         for segment in &segmented.segments {
             let byte_range = segmented.byte_range(segment);
-            if segment.mode == DataMode::Byte && self.byte_charset == ByteCharset::ShiftJis {
+            if segment.mode == DataMode::Byte && shift_jis {
                 self.push_shift_jis_bytes(&text[byte_range]);
                 continue;
             }
@@ -526,7 +527,7 @@ mod tests {
             fnc1,
             structured_append,
             Segmentation::Optimal,
-            ByteCharset::Utf8,
+            TextEncoding::STANDARD,
             CharacterCountIndicatorBitLengthVersionRange::V1To9,
         )
         .unwrap();
@@ -656,7 +657,7 @@ mod tests {
                 None,
                 None,
                 Segmentation::Optimal,
-                ByteCharset::Utf8,
+                TextEncoding::STANDARD,
                 CharacterCountIndicatorBitLengthVersionRange::V1To9,
             )
             .unwrap()

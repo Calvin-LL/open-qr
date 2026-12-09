@@ -126,6 +126,8 @@ A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shif
 
 jsQR, qr-scanner, quirc and qr-scanner-wechat ignore the ECI and decode the bytes as something else, and qrcode-reader fails outright. So no ECI is in the search by default. For Japanese text where every module counts and the reader is known, `shiftJis: "when-smaller"` (`ShiftJis::WhenSmaller`) writes short Japanese runs as Shift JIS bytes behind an ECI, only when the code comes out a version smaller or gains an error correction level.
 
+Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanji or kana takes 13 bits where UTF-8 takes 24. It is not universal either. In the same test a code in Kanji mode alone was read by 7 of the 11 decoders, and one mixing Kanji mode with UTF-8 bytes by 5. When a code has to work in every reader, `kanjiMode: "never"` (`KanjiMode::Never`) writes Japanese text as UTF-8 bytes, which 10 of the 11 read, at the cost of a larger code.
+
 ## Generator benchmark
 
 33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.

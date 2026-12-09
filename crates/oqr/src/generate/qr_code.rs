@@ -9,11 +9,11 @@ use crate::generate::{
     format_info::{format_info_coordinates, format_info_encoded_bits},
     image_data::{BlockedPixelsScratch, ImageData},
     input::{
-        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, Segmentation, ShiftJis,
+        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, KanjiMode, Segmentation, ShiftJis,
         StructuredAppend, UrlCase,
     },
     mask::{MASK_PATTERN_TABLE, MaskPattern},
-    segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments},
+    segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments, TextEncoding},
     source::{SourceExternal, SourceInternal},
     url::with_uppercase_scheme_and_host,
     utils::{RowCol, XY, to_precision::ToPrecision},
@@ -928,7 +928,10 @@ impl QrEncoding {
                 fnc1,
                 structured_append,
                 options.segmentation,
-                byte_charset,
+                TextEncoding {
+                    kanji: options.kanji_mode == KanjiMode::Auto,
+                    byte_charset,
+                },
                 version_range,
             )?;
             let encoded_bit_len = segments.encoded_bit_len();
@@ -2643,6 +2646,7 @@ mod tests {
                         segmentation: Segmentation::Optimal,
                         url_case: crate::generate::input::UrlCase::Preserve,
                         shift_jis: crate::generate::input::ShiftJis::Never,
+                        kanji_mode: crate::generate::input::KanjiMode::Auto,
                     },
                     style: Style {
                         finder_outer: styling_with_rotation.clone(),
@@ -2760,6 +2764,7 @@ mod tests {
                             segmentation: Segmentation::Optimal,
                             url_case: crate::generate::input::UrlCase::Preserve,
                             shift_jis: crate::generate::input::ShiftJis::Never,
+                            kanji_mode: crate::generate::input::KanjiMode::Auto,
                         },
                         style: Style {
                             finder_outer: styling_with_rotation.clone(),
@@ -2847,6 +2852,7 @@ mod tests {
                     segmentation: Segmentation::Optimal,
                     url_case: crate::generate::input::UrlCase::Preserve,
                     shift_jis: crate::generate::input::ShiftJis::Never,
+                    kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
                 style: Style {
                     finder_outer: black_styling_with_rotation.clone(),
@@ -2923,6 +2929,7 @@ mod tests {
                     segmentation: Segmentation::Optimal,
                     url_case: crate::generate::input::UrlCase::Preserve,
                     shift_jis: crate::generate::input::ShiftJis::Never,
+                    kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
                 style: Style {
                     finder_outer: black_styling_with_rotation.clone(),
@@ -3032,6 +3039,7 @@ mod tests {
         encoding: EncodingOptions {
             url_case: crate::generate::input::UrlCase::Preserve,
             shift_jis: crate::generate::input::ShiftJis::Never,
+            kanji_mode: crate::generate::input::KanjiMode::Auto,
             min_version: Version::try_from(version_number).unwrap(),
             error_correction_level: ErrorCorrectionLevel::VARIANTS[error_correction_level_number],
             auto_upgrade_error_correction_level: auto_upgrade_error_correction_level,

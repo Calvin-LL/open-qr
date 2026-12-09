@@ -24,8 +24,8 @@ pub use canvas::color::Color;
 pub use error_correction::ErrorCorrectionLevel;
 pub use image_data::ImageData;
 pub use input::{
-    EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, InputSegment, Segmentation, ShiftJis,
-    StructuredAppend, Style, SvgOptions, UrlCase,
+    EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, InputSegment, KanjiMode, Segmentation,
+    ShiftJis, StructuredAppend, Style, SvgOptions, UrlCase,
 };
 pub use mask::MaskPattern;
 pub use qr_code::{

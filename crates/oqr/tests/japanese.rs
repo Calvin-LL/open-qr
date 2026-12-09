@@ -2,8 +2,8 @@
 //! sturdier for it.
 
 use oqr::generate::{
-    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, ShiftJis,
-    Version,
+    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, KanjiMode, QrCode,
+    ShiftJis, Version,
 };
 use oqr::scan::Scanner;
 
@@ -89,6 +89,26 @@ fn half_width_katakana_and_ascii_take_one_byte_each() {
     let smallest = generate(text, ShiftJis::WhenSmaller);
     assert!(smallest.version() < utf8.version());
     for read in read(&smallest) {
+        assert_eq!(read, text);
+    }
+}
+
+#[test]
+fn kanji_mode_can_be_turned_off() {
+    let text = "東京都千代田区丸の内一丁目九番一号";
+    let input = |kanji_mode| GenerateQrCodeInput {
+        encoding: EncodingOptions {
+            kanji_mode,
+            ..EncodingOptions::default()
+        },
+        ..GenerateQrCodeInput::new(InputData::text(text))
+    };
+    let with_kanji = QrCode::new(&input(KanjiMode::Auto), None).unwrap();
+    let utf8 = QrCode::new(&input(KanjiMode::Never), None).unwrap();
+    assert_eq!(modes(&with_kanji), ["kanji"]);
+    assert_eq!(modes(&utf8), ["byte"]);
+    assert!(utf8.version() > with_kanji.version());
+    for read in read(&utf8) {
         assert_eq!(read, text);
     }
 }

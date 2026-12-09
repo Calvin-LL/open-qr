@@ -16,6 +16,35 @@ pub enum ByteCharset {
     ShiftJis,
 }
 
+/// How text may be written, beyond Numeric, Alphanumeric and Byte mode.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TextEncoding {
+    /// Whether Kanji mode may be used.
+    pub kanji: bool,
+    pub byte_charset: ByteCharset,
+}
+
+impl TextEncoding {
+    /// Kanji mode and UTF-8 bytes.
+    pub const STANDARD: Self = Self {
+        kanji: true,
+        byte_charset: ByteCharset::Utf8,
+    };
+
+    /// `DataMode::possible_modes_mask` without the modes that are off.
+    fn modes_mask(&self, c: char, fnc1: bool) -> u8 {
+        let mask = DataMode::possible_modes_mask(c, fnc1);
+        if self.kanji {
+            mask
+        } else {
+            mask & !KANJI_MODE_BIT
+        }
+    }
+}
+
+/// The mode bit of Kanji in `DataMode::possible_modes_mask`.
+const KANJI_MODE_BIT: u8 = 1 << 2;
+
 /// The mode bit of Byte in `DataMode::possible_modes_mask`.
 const BYTE_MODE_BIT: u8 = 1 << 3;
 
@@ -97,9 +126,15 @@ impl SegmentedText {
 
     /// Segment the given text using 1 segment
     pub fn segment_uniformly(data: &str, fnc1: bool) -> Self {
-        let modes_mask = data.chars().fold(0b1111u8, |acc, c| {
-            acc & DataMode::possible_modes_mask(c, fnc1)
-        });
+        Self::segment_uniformly_in(data, fnc1, TextEncoding::STANDARD)
+    }
+
+    /// `segment_uniformly` with the modes `encoding` leaves on. Byte
+    /// segments are counted in UTF-8 whatever its charset.
+    pub fn segment_uniformly_in(data: &str, fnc1: bool, encoding: TextEncoding) -> Self {
+        let modes_mask = data
+            .chars()
+            .fold(0b1111u8, |acc, c| acc & encoding.modes_mask(c, fnc1));
 
         // the lowest set bit is the first mode in order of preference
         // that can encode every character
@@ -123,27 +158,27 @@ impl SegmentedText {
         version_range: &CharacterCountIndicatorBitLengthVersionRange,
         fnc1: bool,
     ) -> Self {
-        Self::segment_optimally_in(data, version_range, fnc1, ByteCharset::Utf8)
+        Self::segment_optimally_in(data, version_range, fnc1, TextEncoding::STANDARD)
             .expect("UTF-8 Byte mode can encode every character")
     }
 
-    /// `segment_optimally` with Byte segments in the given charset. `None`
-    /// when the text has a character that neither the charset nor another
-    /// mode can encode. The search does not count the ECI that declares
+    /// `segment_optimally` with the modes and the Byte charset `encoding`
+    /// asks for. `None` when the text has a character that neither the
+    /// charset nor another mode can encode. The search does not count the ECI that declares
     /// Shift JIS, so the caller compares the finished symbols instead.
     pub fn segment_optimally_in(
         data: &str,
         version_range: &CharacterCountIndicatorBitLengthVersionRange,
         fnc1: bool,
-        byte_charset: ByteCharset,
+        encoding: TextEncoding,
     ) -> Option<Self> {
         let mut byte_offsets = Vec::with_capacity(data.len() + 1);
         let mut runs: Vec<Run> = Vec::new();
         let mut char_idx = 0u16;
         for (byte_offset, c) in data.char_indices() {
             byte_offsets.push(byte_offset as u32);
-            let mut mask = DataMode::possible_modes_mask(c, fnc1);
-            let byte_len = match byte_charset {
+            let mut mask = encoding.modes_mask(c, fnc1);
+            let byte_len = match encoding.byte_charset {
                 ByteCharset::Utf8 => c.len_utf8() as u16,
                 ByteCharset::ShiftJis => match shift_jis_bytes(c) {
                     Some((_, len)) => len as u16,

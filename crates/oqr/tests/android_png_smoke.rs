@@ -30,6 +30,7 @@ fn android_config_round_trips() {
                 segmentation: Segmentation::Optimal,
                 url_case: oqr::generate::UrlCase::Preserve,
                 shift_jis: oqr::generate::ShiftJis::Never,
+                kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {
                 finder_outer: black_with_rotation(2.8, true),

@@ -33,6 +33,7 @@ fn generate(content: &str, neighbor_style: ModuleRectNeighborStyle) -> QrCode {
                 segmentation: Segmentation::Optimal,
                 url_case: oqr::generate::UrlCase::Preserve,
                 shift_jis: oqr::generate::ShiftJis::Never,
+                kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {
                 finder_outer: black_with_rotation(2.8, true),
@@ -75,6 +76,7 @@ fn generate_with_image(content: &str, image: &ImageData) -> QrCode {
                 segmentation: Segmentation::Optimal,
                 url_case: oqr::generate::UrlCase::Preserve,
                 shift_jis: oqr::generate::ShiftJis::Never,
+                kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {
                 finder_outer: black_with_rotation(2.8, true),

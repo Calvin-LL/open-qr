@@ -190,6 +190,22 @@ pub enum UrlCase {
     Preserve,
 }
 
+/// Whether `InputData::Text` and `InputSegment::Text` may use Kanji mode,
+/// which holds a kanji or kana in 13 bits where UTF-8 bytes take 24.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[serde(rename_all = "kebab-case")]
+pub enum KanjiMode {
+    /// Kanji mode wherever it makes the code smaller.
+    #[default]
+    Auto,
+    /// Japanese text as UTF-8 bytes. The code is larger, but some readers
+    /// get Kanji mode wrong, and more of them when it is mixed with UTF-8
+    /// bytes in one code. `InputSegment::Kanji` still works.
+    Never,
+}
+
 /// Which charset the Byte segments of `InputData::Text` are written in.
 /// Kanji mode already takes 13 bits a character, but switching into it costs
 /// a header, so a few kanji or kana between other text are cheaper as
@@ -231,6 +247,8 @@ pub struct EncodingOptions {
     pub url_case: UrlCase,
     /// Whether Japanese text may go in Shift JIS bytes.
     pub shift_jis: ShiftJis,
+    /// Whether text may go in Kanji mode.
+    pub kanji_mode: KanjiMode,
 }
 
 impl Default for EncodingOptions {
@@ -243,6 +261,7 @@ impl Default for EncodingOptions {
             segmentation: Segmentation::Optimal,
             url_case: UrlCase::Smallest,
             shift_jis: ShiftJis::Never,
+            kanji_mode: KanjiMode::Auto,
         }
     }
 }
