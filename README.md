@@ -101,7 +101,7 @@ In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the
 
 ## Why the codes are smaller
 
-A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. oqr gets to a lower version in three ways.
+A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. oqr gets to a lower version in two ways.
 
 **Mixed encoding.** A QR code can switch between modes: digits take 3.3 bits each, upper case letters and a few symbols 5.5, Kanji 13, and any other byte 8. oqr searches every way to split your text into modes and keeps the shortest. Many generators put the whole text in one mode, or split it with a simple rule that misses cases.
 
@@ -112,16 +112,26 @@ A QR code grows in steps called versions, from 21 modules a side (version 1) to 
 | Encoded as given | 25 | Q |
 | oqr default: `HTTPS://EXAMPLE.COM` | 21 | M |
 
-**Shift JIS for short Japanese runs.** Kanji mode is the densest way to write Japanese, but switching into it costs a header. A few kanji or kana between other text are cheaper as plain bytes, and Shift JIS needs two bytes where UTF-8 needs three. oqr writes them that way, and declares it with an ECI at the start of the code, only when the code comes out smaller or gains an error correction level. Set `shiftJis: "never"` (`ShiftJis::Never`) to always use UTF-8.
+Either way, when a version has room to spare oqr raises the error correction level for free.
 
-In every case, when a version has room to spare oqr raises the error correction level for free.
+### What oqr does not do by default: ECIs
+
+A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shift JIS takes two bytes a kanji where UTF-8 takes three, and ISO-8859-5 one byte a Cyrillic letter where UTF-8 takes two. oqr stays with plain UTF-8, because readers cannot be trusted with ECIs. One symbol per charset, for 20 charsets, read by eleven decoders (the ten in the scanner benchmark and oqr):
+
+| Byte segment | Decoders that returned the right text |
+| --- | ---: |
+| UTF-8, no ECI | 9 or 10 of 11 |
+| Another charset behind its ECI | 6 of 11 at best (the ISO-8859 family, Shift JIS, Big5), down to 2 of 11 (GB18030) |
+| Another charset with no ECI | 0 of 11 for most, 5 of 11 at best |
+
+jsQR, qr-scanner, quirc and qr-scanner-wechat ignore the ECI and decode the bytes as something else, and qrcode-reader fails outright. So no ECI is in the search by default. For Japanese text where every module counts and the reader is known, `shiftJis: "when-smaller"` (`ShiftJis::WhenSmaller`) writes short Japanese runs as Shift JIS bytes behind an ECI, only when the code comes out a version smaller or gains an error correction level.
 
 ## Generator benchmark
 
 33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.
 
-- oqr made the smallest symbol, alone or tied, in **132 of 132** cases. No other generator was smaller in any case.
-- Every other generator was larger than oqr in at least one case.
+- oqr made the smallest symbol, alone or tied, in **131 of 132** cases. The exception is one Japanese sentence at level L, where zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes. oqr matches them with `ShiftJis::WhenSmaller`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
+- Every other generator was larger than oqr in at least one case, and none was smaller anywhere else.
 - All 264 oqr symbols were read back correctly by an independent decoder (rxing) as well as by oqr's own scanner.
 
 Modules a side at error correction level M, for the payloads where generators differ most:
@@ -143,33 +153,33 @@ Across all 132 cases:
 | Generator | Same size as oqr | Larger | Smaller | Total area against oqr |
 | --- | ---: | ---: | ---: | ---: |
 | **oqr** | | | | **baseline** |
-| oqr, text as given | 114 | 18 | 0 | +2.2% |
-| oqr, single mode | 89 | 43 | 0 | +5.5% |
-| zxing-wasm 3.1.8 (zxing-cpp) | 114 | 18 | 0 | +2.2% |
-| rxing 0.9.4, `QR_COMPACT` | 114 | 18 | 0 | +2.2% |
-| lean-qr 2.7.4 | 113 | 19 | 0 | +2.3% |
-| qrcode 1.5.4 (npm) | 106 | 26 | 0 | +3.6% |
-| qr_code 2.0.0 (Rust) | 106 | 26 | 0 | +3.6% |
-| qr-image 3.2.0, `parse_url` | 105 | 27 | 0 | +3.8% |
-| qrcode 0.15.0 (Rust) | 104 | 28 | 0 | +3.9% |
-| segno 1.6.6 (Python) | 93 | 39 | 0 | +4.8% |
-| qrcode 8.2 (Python) | 91 | 41 | 0 | +5.3% |
-| fast_qr 0.14.0 (Rust) | 85 | 47 | 0 | +6.2% |
-| qrcodegen 1.8.0 (Rust) | 85 | 47 | 0 | +6.2% |
-| rxing 0.9.4, default | 85 | 47 | 0 | +6.2% |
-| qr 0.7.2 (npm) | 85 | 47 | 0 | +6.2% |
-| uqr 0.1.3 | 85 | 47 | 0 | +6.2% |
-| qr-image 3.2.0 | 85 | 47 | 0 | +6.2% |
-| @zxing/library 0.23.0 | 78 | 54 | 0 | +7.2% |
-| qrcode-generator 2.0.4 | 64 | 68 | 0 | +10.5% |
-| @nuintun/qrcode 5.1.0 | 64 | 68 | 0 | +10.5% |
-| qrcode-svg 1.1.0 | 41 | 91 | 0 | +13.9% |
+| oqr, text as given | 114 | 18 | 0 | +2.1% |
+| oqr, single mode | 90 | 42 | 0 | +5.4% |
+| oqr, Shift JIS on | 131 | 0 | 1 | -0.1% |
+| zxing-wasm 3.1.8 (zxing-cpp) | 113 | 18 | 1 | +2.0% |
+| rxing 0.9.4, `QR_COMPACT` | 113 | 18 | 1 | +2.0% |
+| lean-qr 2.7.4 | 114 | 18 | 0 | +2.1% |
+| qrcode 1.5.4 (npm) | 107 | 25 | 0 | +3.5% |
+| qr_code 2.0.0 (Rust) | 107 | 25 | 0 | +3.5% |
+| qr-image 3.2.0, `parse_url` | 106 | 26 | 0 | +3.7% |
+| qrcode 0.15.0 (Rust) | 105 | 27 | 0 | +3.8% |
+| segno 1.6.6 (Python) | 92 | 39 | 1 | +4.7% |
+| qrcode 8.2 (Python) | 92 | 40 | 0 | +5.2% |
+| fast_qr 0.14.0 (Rust) | 86 | 46 | 0 | +6.1% |
+| qrcodegen 1.8.0 (Rust) | 86 | 46 | 0 | +6.1% |
+| rxing 0.9.4, default | 86 | 46 | 0 | +6.1% |
+| qr 0.7.2 (npm) | 86 | 46 | 0 | +6.1% |
+| uqr 0.1.3 | 86 | 46 | 0 | +6.1% |
+| qr-image 3.2.0 | 86 | 46 | 0 | +6.1% |
+| @zxing/library 0.23.0 | 79 | 53 | 0 | +7.1% |
+| qrcode-generator 2.0.4 | 65 | 67 | 0 | +10.4% |
+| @nuintun/qrcode 5.1.0 | 65 | 67 | 0 | +10.4% |
+| qrcode-svg 1.1.0 | 42 | 90 | 0 | +13.8% |
 
 Where the saving comes from:
 
-- **Mixed encoding.** "oqr, single mode" is oqr with mixing turned off, which is what most generators do: it is larger in 43 of 132 cases. Eleven of the generators in the table are at or beyond that mark (+5.3% and up), including fast_qr, qrcodegen, qr and qrcode-generator. Mixing gets oqr from there to the "text as given" row.
-- **Shift JIS bytes.** Short Japanese runs between other text take two bytes a character instead of UTF-8's three, declared with an ECI, when that makes the code smaller. Only zxing-cpp, rxing in compact mode and segno do something similar.
-- **Upper case domains.** The last 2.2%, and the only part that changes what a scanner returns. Without it oqr ties the best mixed encoders (zxing-cpp, rxing in compact mode) and does not beat them.
+- **Mixed encoding.** "oqr, single mode" is oqr with mixing turned off, which is what most generators do: it is larger in 42 of 132 cases. Eleven of the generators in the table are at or beyond that mark (+5.2% and up), including fast_qr, qrcodegen, qr and qrcode-generator. Mixing gets oqr from there to the "text as given" row.
+- **Upper case domains.** The last 2.1%, and the only part that changes what a scanner returns. Without it oqr ties the best mixed encoders (zxing-cpp, rxing in compact mode) and does not beat them.
 - **Speed.** Text to an SVG string takes a median of about 37 microseconds for a 48 character URL on an Apple M2 Pro, against about 93 for fast_qr and 540 for the qrcode crate. Generators that stop at the module matrix are not comparable to that figure, and the fastest of them (qr on npm) is quicker than oqr's full pipeline.
 
 Per-payload tables, the speed tables, the method and the commands to rerun it are in [benchmarks/generator](benchmarks/generator/RESULTS.md).

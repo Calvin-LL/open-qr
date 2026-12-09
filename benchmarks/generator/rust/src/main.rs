@@ -193,6 +193,16 @@ fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
     Some(oqr_symbol(&qr_code))
 }
 
+/// oqr's defaults plus Shift JIS bytes behind an ECI, which is off by
+/// default because many readers ignore the ECI.
+fn oqr_shift_jis(text: &str, level: char) -> Option<Symbol> {
+    let mut input = oqr_input(text, level, UrlCase::Smallest);
+    input.encoding.shift_jis = ShiftJis::WhenSmaller;
+    let qr_code = QrCode::new(&input, None).ok()?;
+    black_box(qr_code.svg());
+    Some(oqr_symbol(&qr_code))
+}
+
 fn qrcode_level(level: char) -> qrcode::EcLevel {
     match level {
         'L' => qrcode::EcLevel::L,
@@ -314,7 +324,7 @@ fn rxing_compact_encode(text: &str, level: char) -> Option<Symbol> {
     rxing_with_hints(text, level, &hints)
 }
 
-const LIBRARIES: [Library; 9] = [
+const LIBRARIES: [Library; 10] = [
     Library {
         id: "oqr",
         name: "oqr",
@@ -330,6 +340,14 @@ const LIBRARIES: [Library; 9] = [
         mode: "as oqr, with UrlCase::Preserve so every character is encoded as given",
         encode: None,
         svg: Some(oqr_preserve),
+    },
+    Library {
+        id: "oqr-shift-jis",
+        name: "oqr, Shift JIS on",
+        package: "oqr",
+        mode: "as oqr, with ShiftJis::WhenSmaller: short Japanese runs as Shift JIS bytes behind an ECI when that makes the symbol smaller",
+        encode: None,
+        svg: Some(oqr_shift_jis),
     },
     Library {
         id: "oqr-single-mode",

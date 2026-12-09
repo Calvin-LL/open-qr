@@ -199,14 +199,15 @@ pub enum UrlCase {
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 #[serde(rename_all = "kebab-case")]
 pub enum ShiftJis {
-    /// UTF-8, unless Shift JIS pays off: the code drops to a smaller
-    /// version, or stays the same size and gains an error correction level.
-    /// The symbol then declares Shift JIS with an ECI, which a reader has to
-    /// support to show the text right. Needs `Segmentation::Optimal`.
+    /// Always UTF-8, with no ECI. The default, because many readers ignore
+    /// ECIs and show Shift JIS bytes as garbage.
     #[default]
-    WhenSmaller,
-    /// Always UTF-8, with no ECI.
     Never,
+    /// Shift JIS when it pays off: the code drops to a smaller version, or
+    /// stays the same size and gains an error correction level. The symbol
+    /// then declares Shift JIS with an ECI, which a reader has to support
+    /// to show the text right. Needs `Segmentation::Optimal`.
+    WhenSmaller,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -241,7 +242,7 @@ impl Default for EncodingOptions {
             mask_pattern: None,
             segmentation: Segmentation::Optimal,
             url_case: UrlCase::Smallest,
-            shift_jis: ShiftJis::WhenSmaller,
+            shift_jis: ShiftJis::Never,
         }
     }
 }

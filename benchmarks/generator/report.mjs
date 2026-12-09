@@ -332,7 +332,13 @@ function main() {
   const index = indexResults(results);
   const payloads = corpus.payloads;
   const cases = payloads.flatMap((payload) => LEVELS.map((level) => ({ payload, level })));
-  const others = libraries.filter((library) => library.id !== OQR && library.id !== OQR_PRESERVE);
+  // oqr with options changed is not another generator: it gets rows in the
+  // summary and stays out of the headline counts
+  const others = libraries.filter((library) => !library.id.startsWith(OQR));
+  const variants = libraries.filter(
+    (library) => library.id.startsWith(`${OQR}-`) && library.id !== OQR_PRESERVE,
+  );
+  const variantsVersusOqr = variants.map((library) => compare(index, library, OQR, cases));
   const oqrColumns = libraries.filter((library) => library.id === OQR || library.id === OQR_PRESERVE);
 
   const versusOqr = others.map((library) => compare(index, library, OQR, cases));
@@ -451,7 +457,7 @@ function main() {
     "",
     "### Against oqr (defaults)",
     "",
-    summaryTable([preserveVersusOqr, ...versusOqr], libraries, "oqr"),
+    summaryTable([preserveVersusOqr, ...variantsVersusOqr, ...versusOqr], libraries, "oqr"),
     "",
     "### Against oqr, text as given",
     "",
