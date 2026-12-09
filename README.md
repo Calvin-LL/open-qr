@@ -97,7 +97,7 @@ let png = try qr.png(size: 512)
 let codes = try QrScanner().scanRgba(pixels: data, width: 400, height: 400)
 ```
 
-Every binding starts from the defaults of the [calvin.sh QR tool](https://calvin.sh/tools/qr): rounded finders and modules on a rounded white background, error correction level L raised as far as the version has room for, and the host of a web address in upper case when that helps. For a plain code with square modules and a full quiet zone, pass `Style::square()` in Rust or `look: Look.SQUARE` in Kotlin, Swift and Python.
+Every binding starts from the defaults of the [calvin.sh QR tool](https://calvin.sh/tools/qr): rounded finders and modules on a rounded white background, error correction level L raised as far as the version has room for, and the host of a web address in upper case when that helps. For a plain code with square modules and a full quiet zone, pass `Style::square()` in Rust or `style: Style.SQUARE` in Kotlin, Swift and Python.
 
 In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the full input of the Rust and JavaScript generators as JSON, for every styling option the short form leaves out. More detail is in [packages/kotlin](packages/kotlin/README.md) and [packages/python](packages/python/README.md).
 

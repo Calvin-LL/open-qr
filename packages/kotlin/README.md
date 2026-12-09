@@ -29,7 +29,7 @@ val qrCode = QrCode(
     "https://example.com/menu",
     QrOptions(
         errorCorrection = ErrorCorrection.HIGH,
-        look = Look.SQUARE,
+        style = Style.SQUARE,
         quietZone = 2f,
     ),
 )
@@ -42,8 +42,8 @@ val qrCode = QrCode(
 | `minVersion`           | `1`        | The smallest version to use, 1 to 40                         |
 | `mask`                 | best score | The mask pattern, 0 to 7                                     |
 | `urlCase`              | `SMALLEST` | Upper case the host of a URL when that saves room |
-| `look`                 | `ROUNDED`  | `ROUNDED` or `SQUARE`                                        |
-| `quietZone`            | the look's | Modules of background around the code                        |
+| `style`                | `ROUNDED`  | `ROUNDED` or `SQUARE`                                        |
+| `quietZone`            | the style's | Modules of background around the code                        |
 
 `QrCode.fromBytes(bytes)` encodes arbitrary bytes. `QrCode.fromJson(json)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append).
 

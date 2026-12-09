@@ -1143,9 +1143,9 @@ public struct QrOptions: Equatable, Hashable {
     /**
      * Left out, it is `Rounded`.
      */
-    public var look: Look?
+    public var style: Style?
     /**
-     * Modules of background around the code. Left out, the look's own
+     * Modules of background around the code. Left out, the style's own
      * padding is kept.
      */
     public var quietZone: Float?
@@ -1173,9 +1173,9 @@ public struct QrOptions: Equatable, Hashable {
          */urlCase: UrlCase? = nil, 
         /**
          * Left out, it is `Rounded`.
-         */look: Look? = nil, 
+         */style: Style? = nil, 
         /**
-         * Modules of background around the code. Left out, the look's own
+         * Modules of background around the code. Left out, the style's own
          * padding is kept.
          */quietZone: Float? = nil) {
         self.errorCorrection = errorCorrection
@@ -1183,7 +1183,7 @@ public struct QrOptions: Equatable, Hashable {
         self.minVersion = minVersion
         self.mask = mask
         self.urlCase = urlCase
-        self.look = look
+        self.style = style
         self.quietZone = quietZone
     }
 
@@ -1208,7 +1208,7 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
                 minVersion: FfiConverterUInt8.read(from: &buf), 
                 mask: FfiConverterOptionUInt8.read(from: &buf), 
                 urlCase: FfiConverterOptionTypeUrlCase.read(from: &buf), 
-                look: FfiConverterOptionTypeLook.read(from: &buf), 
+                style: FfiConverterOptionTypeStyle.read(from: &buf), 
                 quietZone: FfiConverterOptionFloat.read(from: &buf)
         )
     }
@@ -1219,7 +1219,7 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
         FfiConverterUInt8.write(value.minVersion, into: &buf)
         FfiConverterOptionUInt8.write(value.mask, into: &buf)
         FfiConverterOptionTypeUrlCase.write(value.urlCase, into: &buf)
-        FfiConverterOptionTypeLook.write(value.look, into: &buf)
+        FfiConverterOptionTypeStyle.write(value.style, into: &buf)
         FfiConverterOptionFloat.write(value.quietZone, into: &buf)
     }
 }
@@ -1535,83 +1535,6 @@ public func FfiConverterTypeErrorCorrection_lift(_ buf: RustBuffer) throws -> Er
 
 
 
-/**
- * A ready-made way to draw the code.
- */
-
-public enum Look: Equatable, Hashable {
-    
-    /**
-     * Rounded finders and modules on a rounded white background with a 1.5
-     * module quiet zone: the calvin.sh QR tool's defaults.
-     */
-    case rounded
-    /**
-     * Black square modules on a white background with a 4 module quiet
-     * zone.
-     */
-    case square
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension Look: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeLook: FfiConverterRustBuffer {
-    typealias SwiftType = Look
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Look {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .rounded
-        
-        case 2: return .square
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: Look, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .rounded:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .square:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeLook_lift(_ buf: RustBuffer) throws -> Look {
-    return try FfiConverterTypeLook.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeLook_lower(_ value: Look) -> RustBuffer {
-    return FfiConverterTypeLook.lower(value)
-}
-
-
-
 public 
 enum OqrError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -1724,6 +1647,84 @@ public func FfiConverterTypeOqrError_lift(_ buf: RustBuffer) throws -> OqrError 
 @Sendable public func FfiConverterTypeOqrError_lower(_ value: OqrError) -> RustBuffer {
     return FfiConverterTypeOqrError.lower(value)
 }
+
+
+/**
+ * A ready-made way to draw the code. `QrCode.from_json` takes the full
+ * style, part by part.
+ */
+
+public enum Style: Equatable, Hashable {
+    
+    /**
+     * Rounded finders and modules on a rounded white background with a 1.5
+     * module quiet zone: the calvin.sh QR tool's defaults.
+     */
+    case rounded
+    /**
+     * Black square modules on a white background with a 4 module quiet
+     * zone.
+     */
+    case square
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Style: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
+    typealias SwiftType = Style
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Style {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .rounded
+        
+        case 2: return .square
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Style, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .rounded:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .square:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStyle_lift(_ buf: RustBuffer) throws -> Style {
+    return try FfiConverterTypeStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeStyle_lower(_ value: Style) -> RustBuffer {
+    return FfiConverterTypeStyle.lower(value)
+}
+
 
 
 /**
@@ -1903,8 +1904,8 @@ fileprivate struct FfiConverterOptionTypeErrorCorrection: FfiConverterRustBuffer
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeLook: FfiConverterRustBuffer {
-    typealias SwiftType = Look?
+fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
+    typealias SwiftType = Style?
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         guard let value = value else {
@@ -1912,13 +1913,13 @@ fileprivate struct FfiConverterOptionTypeLook: FfiConverterRustBuffer {
             return
         }
         writeInt(&buf, Int8(1))
-        FfiConverterTypeLook.write(value, into: &buf)
+        FfiConverterTypeStyle.write(value, into: &buf)
     }
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
-        case 1: return try FfiConverterTypeLook.read(from: &buf)
+        case 1: return try FfiConverterTypeStyle.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }

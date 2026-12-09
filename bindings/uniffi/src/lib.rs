@@ -2,7 +2,7 @@
 //! which the Kotlin, Swift and Python packages are generated.
 
 use oqr::{
-    generate::{self, GenerateQrCodeInput, InputData, MaskPattern, Style, Version},
+    generate::{self, GenerateQrCodeInput, InputData, MaskPattern, Version},
     scan,
 };
 use std::sync::Arc;
@@ -89,9 +89,10 @@ impl From<UrlCase> for generate::UrlCase {
     }
 }
 
-/// A ready-made way to draw the code.
+/// A ready-made way to draw the code. `QrCode.from_json` takes the full
+/// style, part by part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum Look {
+pub enum Style {
     /// Rounded finders and modules on a rounded white background with a 1.5
     /// module quiet zone: the calvin.sh QR tool's defaults.
     Rounded,
@@ -100,11 +101,11 @@ pub enum Look {
     Square,
 }
 
-impl From<Look> for Style {
-    fn from(look: Look) -> Self {
-        match look {
-            Look::Rounded => Style::default(),
-            Look::Square => Style::square(),
+impl From<Style> for generate::Style {
+    fn from(style: Style) -> Self {
+        match style {
+            Style::Rounded => generate::Style::default(),
+            Style::Square => generate::Style::square(),
         }
     }
 }
@@ -133,8 +134,8 @@ pub struct QrOptions {
     pub url_case: Option<UrlCase>,
     /// Left out, it is `Rounded`.
     #[uniffi(default = None)]
-    pub look: Option<Look>,
-    /// Modules of background around the code. Left out, the look's own
+    pub style: Option<Style>,
+    /// Modules of background around the code. Left out, the style's own
     /// padding is kept.
     #[uniffi(default = None)]
     pub quiet_zone: Option<f32>,
@@ -148,7 +149,7 @@ impl Default for QrOptions {
             min_version: 1,
             mask: None,
             url_case: None,
-            look: None,
+            style: None,
             quiet_zone: None,
         }
     }
@@ -170,7 +171,7 @@ impl QrOptions {
             .map_err(OqrError::InvalidArgument)?;
         input.encoding.url_case = self.url_case.unwrap_or(UrlCase::Smallest).into();
 
-        input.style = self.look.unwrap_or(Look::Rounded).into();
+        input.style = self.style.unwrap_or(Style::Rounded).into();
         if let Some(quiet_zone) = self.quiet_zone {
             if !quiet_zone.is_finite() || quiet_zone < 0.0 {
                 return Err(OqrError::InvalidArgument(format!(
@@ -456,7 +457,7 @@ mod tests {
                 min_version: 5,
                 mask: Some(3),
                 url_case: Some(UrlCase::Preserve),
-                look: Some(Look::Rounded),
+                style: Some(Style::Rounded),
                 quiet_zone: Some(4.0),
             },
         )

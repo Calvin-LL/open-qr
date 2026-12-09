@@ -2126,10 +2126,10 @@ data class QrOptions (
     /**
      * Left out, it is `Rounded`.
      */
-    var `look`: Look? = null 
+    var `style`: Style? = null 
     , 
     /**
-     * Modules of background around the code. Left out, the look's own
+     * Modules of background around the code. Left out, the style's own
      * padding is kept.
      */
     var `quietZone`: kotlin.Float? = null 
@@ -2154,7 +2154,7 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.read(buf),
             FfiConverterOptionalUByte.read(buf),
             FfiConverterOptionalTypeUrlCase.read(buf),
-            FfiConverterOptionalTypeLook.read(buf),
+            FfiConverterOptionalTypeStyle.read(buf),
             FfiConverterOptionalFloat.read(buf),
         )
     }
@@ -2165,7 +2165,7 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.allocationSize(value.`minVersion`) +
             FfiConverterOptionalUByte.allocationSize(value.`mask`) +
             FfiConverterOptionalTypeUrlCase.allocationSize(value.`urlCase`) +
-            FfiConverterOptionalTypeLook.allocationSize(value.`look`) +
+            FfiConverterOptionalTypeStyle.allocationSize(value.`style`) +
             FfiConverterOptionalFloat.allocationSize(value.`quietZone`)
     )
 
@@ -2175,7 +2175,7 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.write(value.`minVersion`, buf)
             FfiConverterOptionalUByte.write(value.`mask`, buf)
             FfiConverterOptionalTypeUrlCase.write(value.`urlCase`, buf)
-            FfiConverterOptionalTypeLook.write(value.`look`, buf)
+            FfiConverterOptionalTypeStyle.write(value.`style`, buf)
             FfiConverterOptionalFloat.write(value.`quietZone`, buf)
     }
 }
@@ -2376,51 +2376,6 @@ public object FfiConverterTypeErrorCorrection: FfiConverterRustBuffer<ErrorCorre
 
 
 
-/**
- * A ready-made way to draw the code.
- */
-
-enum class Look {
-    
-    /**
-     * Rounded finders and modules on a rounded white background with a 1.5
-     * module quiet zone: the calvin.sh QR tool's defaults.
-     */
-    ROUNDED,
-    /**
-     * Black square modules on a white background with a 4 module quiet
-     * zone.
-     */
-    SQUARE;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeLook: FfiConverterRustBuffer<Look> {
-    override fun read(buf: ByteBuffer) = try {
-        Look.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: Look) = 4UL
-
-    override fun write(value: Look, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
 
 
 sealed class OqrException(message: String): kotlin.Exception(message) {
@@ -2496,6 +2451,52 @@ public object FfiConverterTypeOqrError : FfiConverterRustBuffer<OqrException> {
     }
 
 }
+
+
+
+/**
+ * A ready-made way to draw the code. `QrCode.from_json` takes the full
+ * style, part by part.
+ */
+
+enum class Style {
+    
+    /**
+     * Rounded finders and modules on a rounded white background with a 1.5
+     * module quiet zone: the calvin.sh QR tool's defaults.
+     */
+    ROUNDED,
+    /**
+     * Black square modules on a white background with a 4 module quiet
+     * zone.
+     */
+    SQUARE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
+    override fun read(buf: ByteBuffer) = try {
+        Style.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Style) = 4UL
+
+    override fun write(value: Style, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -2678,28 +2679,28 @@ public object FfiConverterOptionalTypeErrorCorrection: FfiConverterRustBuffer<Er
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeLook: FfiConverterRustBuffer<Look?> {
-    override fun read(buf: ByteBuffer): Look? {
+public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
+    override fun read(buf: ByteBuffer): Style? {
         if (buf.get().toInt() == 0) {
             return null
         }
-        return FfiConverterTypeLook.read(buf)
+        return FfiConverterTypeStyle.read(buf)
     }
 
-    override fun allocationSize(value: Look?): ULong {
+    override fun allocationSize(value: Style?): ULong {
         if (value == null) {
             return 1UL
         } else {
-            return 1UL + FfiConverterTypeLook.allocationSize(value)
+            return 1UL + FfiConverterTypeStyle.allocationSize(value)
         }
     }
 
-    override fun write(value: Look?, buf: ByteBuffer) {
+    override fun write(value: Style?, buf: ByteBuffer) {
         if (value == null) {
             buf.put(0)
         } else {
             buf.put(1)
-            FfiConverterTypeLook.write(value, buf)
+            FfiConverterTypeStyle.write(value, buf)
         }
     }
 }

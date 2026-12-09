@@ -61,7 +61,7 @@ final class RoundTripTests: XCTestCase {
                 minVersion: 5,
                 mask: 3,
                 urlCase: .preserve,
-                look: .rounded,
+                style: .rounded,
                 quietZone: 4
             ))
         XCTAssertEqual(qrCode.version(), 5)

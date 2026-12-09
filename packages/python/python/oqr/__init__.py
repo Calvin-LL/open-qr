@@ -2,7 +2,6 @@
 
 from ._native import (
     ErrorCorrection,
-    Look,
     OqrError,
     Point,
     QrCode,
@@ -10,12 +9,12 @@ from ._native import (
     ScannedCode,
     Scanner,
     StructuredAppend,
+    Style,
     UrlCase,
 )
 
 __all__ = [
     "ErrorCorrection",
-    "Look",
     "OqrError",
     "Point",
     "QrCode",
@@ -23,5 +22,6 @@ __all__ = [
     "ScannedCode",
     "Scanner",
     "StructuredAppend",
+    "Style",
     "UrlCase",
 ]

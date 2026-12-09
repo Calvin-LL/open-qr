@@ -68,7 +68,7 @@ class RoundTripTest {
                     minVersion = 5u,
                     mask = 3u,
                     urlCase = UrlCase.PRESERVE,
-                    look = Look.ROUNDED,
+                    style = Style.ROUNDED,
                     quietZone = 4f,
                 ),
             )

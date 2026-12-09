@@ -95,7 +95,7 @@ def test_options(scanner: oqr.Scanner) -> None:
             min_version=5,
             mask=3,
             url_case=oqr.UrlCase.PRESERVE,
-            look=oqr.Look.ROUNDED,
+            style=oqr.Style.ROUNDED,
             quiet_zone=4,
         ),
     )
