@@ -4,7 +4,8 @@
 //! Usage: `oqr-generator-bench <corpus.json> [--no-timing]`
 
 use oqr::generate::{
-    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, UrlCase,
+    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
+    ShiftJis, UrlCase,
 };
 use oqr::scan::Scanner;
 use serde::{Deserialize, Serialize};
@@ -181,6 +182,17 @@ fn oqr_preserve(text: &str, level: char) -> Option<Symbol> {
     Some(oqr_symbol(&qr_code))
 }
 
+/// What a generator with no mixed encoding makes: the whole text in the one
+/// densest mode that holds every character, exactly as given.
+fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
+    let mut input = oqr_input(text, level, UrlCase::Preserve);
+    input.encoding.segmentation = Segmentation::Uniform;
+    input.encoding.shift_jis = ShiftJis::Never;
+    let qr_code = QrCode::new(&input, None).ok()?;
+    black_box(qr_code.svg());
+    Some(oqr_symbol(&qr_code))
+}
+
 fn qrcode_level(level: char) -> qrcode::EcLevel {
     match level {
         'L' => qrcode::EcLevel::L,
@@ -302,7 +314,7 @@ fn rxing_compact_encode(text: &str, level: char) -> Option<Symbol> {
     rxing_with_hints(text, level, &hints)
 }
 
-const LIBRARIES: [Library; 8] = [
+const LIBRARIES: [Library; 9] = [
     Library {
         id: "oqr",
         name: "oqr",
@@ -318,6 +330,14 @@ const LIBRARIES: [Library; 8] = [
         mode: "as oqr, with UrlCase::Preserve so every character is encoded as given",
         encode: None,
         svg: Some(oqr_preserve),
+    },
+    Library {
+        id: "oqr-single-mode",
+        name: "oqr, single mode",
+        package: "oqr",
+        mode: "as oqr with the text as given, but Segmentation::Uniform and ShiftJis::Never: one segment in the densest mode that holds every character, the baseline for what mixed encoding saves",
+        encode: None,
+        svg: Some(oqr_single_mode),
     },
     Library {
         id: "rust-qrcode",
