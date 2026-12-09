@@ -1,4 +1,4 @@
-use wxing::{qrcode::version::Version, result::DecodeResult};
+use crate::scan::wxing::{qrcode::version::Version, result::DecodeResult};
 
 /// Role IDs are part of the browser API (MODULE_ROLE in main.ts).
 pub fn module_roles(code: &DecodeResult) -> Vec<u16> {

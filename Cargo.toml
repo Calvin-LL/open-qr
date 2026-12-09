@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oqr", "crates/oqr-wxing", "bindings/wasm", "bindings/uniffi", "benchmarks/generator/rust"]
+members = ["crates/oqr", "bindings/wasm", "bindings/uniffi", "benchmarks/generator/rust"]
 
 [workspace.package]
 version = "0.1.0"

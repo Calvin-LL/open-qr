@@ -1,13 +1,13 @@
 use crate::scan::models::{Corners, Models};
-use cvlite::{Interpolation, resize};
-use std::sync::{Arc, Mutex};
-use wxing::{
+use crate::scan::wxing::{
     binarizer::{Binarizer, BinarizerKind},
     common::unicomblock::UnicomBlock,
     luminance_source::ImgSource,
     qrcode::qrcode_reader::{GridCandidate, QRCodeReader},
     result::{DecodeResult, Fnc1, StructuredAppend},
 };
+use cvlite::{Interpolation, resize};
+use std::sync::{Arc, Mutex};
 
 /// One QR code found in an image.
 pub struct Code {
@@ -94,7 +94,7 @@ impl DecodeState {
         height: usize,
         projective: bool,
     ) -> (
-        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
     ) {
         if width <= 20 || height <= 20 {
@@ -140,7 +140,7 @@ impl DecodeState {
         width: usize,
         height: usize,
     ) -> (
-        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
     ) {
         self.decode_image_with(pixels, width, height, false)
@@ -152,7 +152,7 @@ impl DecodeState {
         width: usize,
         height: usize,
     ) -> (
-        Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>>,
+        Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
     ) {
         self.decode_image_with(pixels, width, height, true)
@@ -164,7 +164,7 @@ impl DecodeState {
         width: usize,
         height: usize,
         candidates: &[GridCandidate],
-    ) -> Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>> {
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
         if candidates.is_empty() {
             return None;
         }
@@ -190,7 +190,7 @@ impl DecodeState {
         width: usize,
         height: usize,
         candidates: &[GridCandidate],
-    ) -> Option<Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>> {
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
         if candidates.is_empty() {
             return None;
         }
@@ -503,7 +503,7 @@ unsafe fn rgba_to_gray_neon(rgba: &[u8], out: &mut [u8]) -> usize {
 
 fn push_results(
     codes: &mut Vec<Code>,
-    results: Vec<(DecodeResult, [wxing::result::ResultPoint; 4])>,
+    results: Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>,
     scale: f32,
     crop_x: i32,
     crop_y: i32,

@@ -191,7 +191,7 @@ Each result has the text, the four corners in source pixels, the version, mask a
 | Path | What |
 | --- | --- |
 | `crates/oqr` | The library: `oqr::generate` and `oqr::scan` |
-| `crates/oqr-wxing` | The decoder, a patched copy of [wxing](https://github.com/wilinz/wxing) |
+| `crates/oqr/src/scan/wxing` | The decoder, a patched copy of [wxing](https://github.com/wilinz/wxing) |
 | `bindings/wasm`, `packages/js` | The WebAssembly bindings and the npm package |
 | `bindings/uniffi` | The UniFFI facade behind Kotlin, Swift and Python |
 | `packages/kotlin`, `packages/swift`, `packages/python` | The packages for each |

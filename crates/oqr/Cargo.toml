@@ -11,7 +11,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-include = ["/Cargo.toml", "/src/**/*.rs", "/src/generate/fixtures/*", "/models/*", "/NOTICE"]
+include = ["/Cargo.toml", "/src/**/*.rs", "/src/generate/fixtures/*", "/src/scan/wxing/NOTICE", "/models/*", "/NOTICE"]
 
 [features]
 default = ["generate", "scan", "metadata", "charsets"]
@@ -33,9 +33,11 @@ generate = [
     "dep:usvg",
 ]
 # QR code scanning: the detector and super-resolution networks and the decoder.
-scan = ["dep:wxing", "dep:cvlite"]
+scan = ["dep:cvlite"]
 # Scan results carry segments, raw bytes and the sampled module grid.
-metadata = ["wxing?/metadata"]
+metadata = []
+# Timing and counter instrumentation on the decoder's hot paths.
+profiling = []
 # Scanned text in Shift JIS, GB18030 and other non UTF-8 charsets is decoded
 # in Rust. Without it those bytes are read as lossy UTF-8.
 charsets = ["dep:encoding_rs"]
@@ -59,7 +61,6 @@ tiny-skia = { version = "0.11.4", optional = true }
 usvg = { version = "0.45.1", optional = true }
 tsify = { version = "0.5.6", default-features = false, features = ["js"], optional = true }
 wasm-bindgen = { version = "0.2.105", optional = true }
-wxing = { package = "oqr-wxing", path = "../oqr-wxing", version = "0.1.0", optional = true }
 cvlite = { version = "0.1", optional = true }
 encoding_rs = { version = "0.8", optional = true }
 

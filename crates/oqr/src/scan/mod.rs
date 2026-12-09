@@ -9,6 +9,9 @@ mod resize;
 #[cfg(feature = "metadata")]
 mod roles;
 mod scanner;
+// The port keeps parts of the original that this scanner does not call.
+#[allow(dead_code)]
+mod wxing;
 
 pub use models::{Corners, Models};
 #[cfg(feature = "metadata")]
