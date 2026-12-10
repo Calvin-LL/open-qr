@@ -3,11 +3,14 @@ import argparse
 import base64
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import sqlite3
+import struct
 import tempfile
 import urllib.request
+import zlib
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
@@ -76,7 +79,50 @@ def opencv(source, temporary):
             yield case, read(path)
 
 
-SOURCES = {"eu-dcc": (eu_dcc, 488), "opencv": (opencv, 70)}
+BARCELONA_URL = (
+    "https://data.mendeley.com/public-api/datasets/35kj4v96cm/files/"
+    "54b42b94-a729-4f61-9d62-495699c0e67f/file_downloaded?version=2"
+)
+BARCELONA_SHA256 = "01b44d610001bbbd9bf50520be63ab14090b5c4bd59e43f07a7355d83a1240a1"
+
+
+def barcelona(source, temporary):
+    if source is None:
+        source = temporary / "dataset.zip"
+        with urllib.request.urlopen(BARCELONA_URL, timeout=120) as response:
+            url = json.load(response)["url"]
+        download(url, source)
+    digest = hashlib.sha256()
+    with source.open("rb") as file:
+        for block in iter(lambda: file.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != BARCELONA_SHA256:
+        raise ValueError("Expected the published Barcelona v2 dataset.zip (SHA-256 mismatch)")
+    with ZipFile(source) as archive:
+        for info in archive.infolist():
+            if not info.filename.endswith(".png"):
+                continue
+            path = info.filename.removeprefix("tmp/final_dataset/")
+            batch, channel, filename = path.split("/")
+            match = re.fullmatch(r"qr_([0-9]{3})_[0-9]([_a-z0-9-]*)\.png", filename)
+            if not match:
+                raise ValueError(f"Unknown Barcelona image name: {path}")
+            # The plain reference symbols encode the hostname without a URI scheme.
+            text = "color-sensing.com/#" + match[1]
+            case = {"id": "barcelona-" + path[:-4].replace("/", "-"), "group": f"{batch}/{channel}",
+                    "expected": text, "source": path}
+            png = archive.read(info)
+            if path == "batch1/qr/qr_209_6.png":
+                # The v6 scanlines are 41x41, but the published IHDR declares 51x51.
+                # Preserve every IDAT byte and correct only the dimensions and their CRC.
+                header = struct.pack(">II", 41, 41) + png[24:29]
+                crc = zlib.crc32(b"IHDR" + header)
+                png = png[:16] + header + struct.pack(">I", crc) + png[33:]
+                case["correction"] = "PNG header dimensions corrected from 51x51 to 41x41"
+            yield case, png
+
+
+SOURCES = {"eu-dcc": (eu_dcc, 488), "opencv": (opencv, 70), "barcelona": (barcelona, 1_087_310)}
 
 
 def prepare(suite, source):

@@ -70,9 +70,22 @@ export async function* upstreamCases(directory = fileURLToPath(new URL("./fixtur
 }
 
 export const bundledSuites = ["synthetic", "large", "camera", "styled", "negative", "photos", "upstream"];
-export const datasetSuites = ["eu-dcc", "opencv"];
+export const datasetSuites = ["eu-dcc", "opencv", "barcelona"];
 
-function* datasetCases(suite) {
+export function datasetRange(value, suites) {
+  if (value === undefined) return;
+  if (suites.size !== 1 || !datasetSuites.includes([...suites][0])) {
+    throw new Error("--range requires one public dataset suite");
+  }
+  const match = /^(\d+)-(\d+)$/.exec(value);
+  const [first, last] = match ? match.slice(1).map(Number) : [];
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 1 || last < first) {
+    throw new Error("--range expects inclusive image numbers, for example 1-1000");
+  }
+  return { first, last };
+}
+
+function* datasetCases(suite, range) {
   const path = fileURLToPath(new URL(`../datasets/cache/${suite}.sqlite`, import.meta.url));
   let database;
   try {
@@ -81,7 +94,10 @@ function* datasetCases(suite) {
     throw new Error(`Prepare this suite with python3 benchmarks/datasets/prepare.py ${suite}`, { cause });
   }
   try {
-    for (const { metadata, image } of database.prepare("SELECT metadata, image FROM cases ORDER BY rowid").iterate()) {
+    const last = database.prepare("SELECT max(rowid) AS last FROM cases").get().last;
+    if (range && range.last > last) throw new Error(`${suite} has only ${last} images`);
+    const query = database.prepare("SELECT metadata, image FROM cases WHERE rowid BETWEEN ? AND ? ORDER BY rowid");
+    for (const { metadata, image } of query.iterate(range?.first ?? 1, range?.last ?? last)) {
       const bytes = Buffer.from(image.buffer, image.byteOffset, image.byteLength);
       const { width, height, data } = bytes[0] === 0x89 ? PNG.sync.read(bytes) : jpeg.decode(bytes, { useTArray: true });
       yield { ...JSON.parse(metadata), suite,
@@ -92,11 +108,11 @@ function* datasetCases(suite) {
   }
 }
 
-export async function* suiteCases(suites, zxingDirectory) {
+export async function* suiteCases(suites, zxingDirectory, range) {
   for (const suite of suites) {
     if (suite === "photos") yield* photoCases();
     else if (suite === "upstream") yield* upstreamCases(zxingDirectory);
-    else if (datasetSuites.includes(suite)) yield* datasetCases(suite);
+    else if (datasetSuites.includes(suite)) yield* datasetCases(suite, range);
     else if (bundledSuites.includes(suite)) yield* fixtureCases(suite);
     else throw new Error("Unknown suite: " + suite);
   }

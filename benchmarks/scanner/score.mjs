@@ -17,3 +17,13 @@ export function score(texts, { expected, suite }) {
   }
   return texts.length ? "other text" : "miss";
 }
+
+export function accumulateTotals(totals, rows) {
+  for (const { suite, scans } of rows) {
+    const total = totals[suite] ??= { images: 0, hits: {} };
+    total.images++;
+    for (const [name, { status }] of Object.entries(scans)) {
+      total.hits[name] = (total.hits[name] ?? 0) + Number(status === "hit" || status === "clear");
+    }
+  }
+}

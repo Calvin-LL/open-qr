@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { cpus } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { PNG } from "pngjs";
-import { bundledSuites, fixtureCases, suiteCases } from "./corpus.mjs";
+import { bundledSuites, datasetRange, fixtureCases, suiteCases } from "./corpus.mjs";
 import { createDecoders } from "./decoders.mjs";
-import { score } from "./score.mjs";
+import { accumulateTotals, score } from "./score.mjs";
 
 const { values } = parseArgs({ options: {
   "zxing-dir": { type: "string" },
   suite: { type: "string", multiple: true },
   output: { type: "string" },
+  range: { type: "string" },
   images: { type: "string" },
   repeats: { type: "string", default: "3" },
 } });
@@ -22,6 +23,10 @@ assert.ok(Number.isSafeInteger(repeats) && repeats > 0, "--repeats must be a pos
 
 const suites = new Set(values.suite ?? bundledSuites);
 if (values["zxing-dir"]) suites.add("upstream");
+
+const range = datasetRange(values.range, suites);
+const partSize = 1000;
+const split = suites.has("barcelona") && (!range || range.last - range.first + 1 > partSize);
 
 async function measure(scan, frame) {
   // Some readers reuse or transfer the input buffer. Copy outside the timer.
@@ -42,6 +47,11 @@ async function measure(scan, frame) {
 const { readers, close } = await createDecoders();
 const names = Object.keys(readers);
 const rows = [];
+const parts = [];
+const totals = {};
+let imagesScanned = 0;
+const metadata = values.output ? await runMetadata(names) : undefined;
+const partDirectory = split && values.output ? await mkdtemp(values.output + ".parts-") : undefined;
 try {
   const { value: control } = await fixtureCases("synthetic").next();
   for (let i = 0; i < 3; i++) {
@@ -52,7 +62,7 @@ try {
   }
   if (values.images) await mkdir(values.images, { recursive: true });
   let previousGroup;
-  for await (const { frame, ...item } of suiteCases(suites, values["zxing-dir"])) {
+  for await (const { frame, ...item } of suiteCases(suites, values["zxing-dir"], range)) {
     if (previousGroup !== item.group) console.error("Scanning " + item.group);
     previousGroup = item.group;
     if (values.images && item.suite !== "upstream") {
@@ -61,7 +71,7 @@ try {
     const scans = {};
     for (let pass = 0; pass < repeats; pass++) {
       for (let j = 0; j < names.length; j++) {
-        const name = names[(rows.length + pass + j) % names.length];
+        const name = names[(imagesScanned + pass + j) % names.length];
         const { texts, error, ms } = await measure(readers[name], frame);
         const status = error ? "error" : score(texts, item);
         if (pass === 0) scans[name] = { status, texts, error, ms: [] };
@@ -80,9 +90,19 @@ try {
       }
     }
     rows.push({ ...item, width: frame.width, height: frame.height, scans });
+    imagesScanned++;
+    if (split && rows.length === partSize) await finishPart();
   }
 } finally {
   await close();
+}
+
+await finishPart();
+if (split) {
+  console.table(Object.entries(totals).map(([suite, { images, hits }]) => ({ suite, images, ...hits })));
+  if (values.output) {
+    await writeFile(values.output, JSON.stringify({ metadata, parts, totals }, undefined, 2) + "\n");
+  }
 }
 
 function counts(cases, name) {
@@ -90,56 +110,71 @@ function counts(cases, name) {
   return hits.length + "/" + cases.length;
 }
 
-const bySuite = Map.groupBy(rows, row => row.suite);
-const timings = [];
-for (const [suite, cases] of bySuite) {
-  const groups = Map.groupBy(cases, row => row.group);
-  const table = names.map(decoder => {
-    const samples = cases.flatMap(row => row.scans[decoder].ms).sort((a, b) => a - b);
-    const p50ms = +samples[Math.ceil(0.5 * samples.length) - 1].toFixed(2);
-    const p95ms = +samples[Math.ceil(0.95 * samples.length) - 1].toFixed(2);
-    timings.push({ suite, decoder, p50ms, p95ms });
-    return { decoder, ...Object.fromEntries(Array.from(groups, ([group, items]) =>
-      [group, counts(items, decoder)])), p50ms, p95ms };
-  });
-  console.log(suite);
-  console.table(table);
-}
-const summary = names.map(name => {
-  const results = { decoder: name };
+async function finishPart() {
+  if (!rows.length) return;
+  const bySuite = Map.groupBy(rows, row => row.suite);
+  const timings = [];
   for (const [suite, cases] of bySuite) {
-    results[suite === "negative" ? "negativesClear" : suite] = counts(cases, name);
+    const groups = Map.groupBy(cases, row => row.group);
+    const table = names.map(decoder => {
+      const samples = cases.flatMap(row => row.scans[decoder].ms).sort((a, b) => a - b);
+      const p50ms = +samples[Math.ceil(0.5 * samples.length) - 1].toFixed(2);
+      const p95ms = +samples[Math.ceil(0.95 * samples.length) - 1].toFixed(2);
+      timings.push({ suite, decoder, p50ms, p95ms });
+      return { decoder, ...Object.fromEntries(Array.from(groups, ([group, items]) =>
+        [group, counts(items, decoder)])), p50ms, p95ms };
+    });
+    console.log(suite);
+    console.table(table);
   }
-  results.upstream ??= "skipped";
-  results.otherText = rows.filter(row => row.scans[name].status === "other text").length;
-  results.inconsistent = rows.filter(row => row.scans[name].status === "inconsistent").length;
-  results.errors = rows.filter(row => {
-    const scan = row.scans[name];
-    return scan.error || scan.variations?.some(attempt => attempt.error);
-  }).length;
-  const baseline = timings.find(result => result.suite === "synthetic" && result.decoder === name);
-  if (baseline) Object.assign(results, { p50ms: baseline.p50ms, p95ms: baseline.p95ms });
-  return results;
-});
-console.table(summary);
-for (const row of rows) {
-  for (const [name, scan] of Object.entries(row.scans)) {
-    if (scan.error) console.error(name, row.id, scan.error);
-    for (const attempt of scan.variations ?? []) {
-      console.error(name, row.id, "pass", attempt.pass, attempt.error ?? attempt.status, "(first pass:", scan.firstStatus + ")");
+  const summary = names.map(name => {
+    const results = { decoder: name };
+    for (const [suite, cases] of bySuite) {
+      results[suite === "negative" ? "negativesClear" : suite] = counts(cases, name);
+    }
+    results.upstream ??= "skipped";
+    results.otherText = rows.filter(row => row.scans[name].status === "other text").length;
+    results.inconsistent = rows.filter(row => row.scans[name].status === "inconsistent").length;
+    results.errors = rows.filter(row => {
+      const scan = row.scans[name];
+      return scan.error || scan.variations?.some(attempt => attempt.error);
+    }).length;
+    const baseline = timings.find(result => result.suite === "synthetic" && result.decoder === name);
+    if (baseline) Object.assign(results, { p50ms: baseline.p50ms, p95ms: baseline.p95ms });
+    return results;
+  });
+  console.table(summary);
+  for (const row of rows) {
+    for (const [name, scan] of Object.entries(row.scans)) {
+      if (scan.error) console.error(name, row.id, scan.error);
+      for (const attempt of scan.variations ?? []) {
+        console.error(name, row.id, "pass", attempt.pass, attempt.error ?? attempt.status, "(first pass:", scan.firstStatus + ")");
+      }
     }
   }
+  if (summary.some(reader => reader.errors)) process.exitCode = 1;
+  if (split) accumulateTotals(totals, rows);
+  if (values.output) {
+    let file = values.output;
+    if (partDirectory) {
+      const name = String(parts.length + 1).padStart(4, "0") + ".json";
+      file = join(partDirectory, name);
+      parts.push(join(basename(partDirectory), name));
+    }
+    await writeFile(file, JSON.stringify({ metadata, summary, timings, rows }, undefined, 2) + "\n");
+  }
+  rows.length = 0;
 }
-if (values.output) {
+
+async function runMetadata(names) {
   const lock = JSON.parse(await readFile(new URL("package-lock.json", import.meta.url), "utf8"));
   const versions = Object.fromEntries(names.filter(name => name !== "oqr")
     .map(name => [name, lock.packages["node_modules/" + name].version]));
   const wasm = await readFile(new URL("../../packages/js/dist/wasm/oqr_scan_bg.wasm", import.meta.url));
-  const metadata = {
+  return {
     node: process.version, platform: process.platform, arch: process.arch, cpu: cpus()[0].model,
     revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: new URL("../", import.meta.url), encoding: "utf8" }).trim(),
     wasmSHA384: createHash("sha384").update(wasm).digest("hex"), versions, repeats,
+    suites: [...suites], range,
   };
-  await writeFile(values.output, JSON.stringify({ metadata, summary, timings, rows }, undefined, 2) + "\n");
 }
-if (summary.some(reader => reader.errors)) process.exitCode = 1;

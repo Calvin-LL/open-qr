@@ -4,8 +4,8 @@ import { test } from "node:test";
 import QRCode from "qrcode";
 import { Scanner } from "../../packages/js/dist/scan.js";
 import { cameraFrame } from "./camera.mjs";
-import { fixtureCases } from "./corpus.mjs";
-import { score } from "./score.mjs";
+import { datasetRange, fixtureCases } from "./corpus.mjs";
+import { accumulateTotals, score } from "./score.mjs";
 import { tileSize } from "./styled.mjs";
 
 test("the scanner recovers labeled distortions and rejects no-code frames", async () => {
@@ -110,4 +110,21 @@ test("multi-code frames require every labeled occurrence in any order", () => {
   assert.equal(score(["left", "right", "left", "extra"], row), "extra text");
   assert.equal(score(["wrong"], row), "other text");
   assert.equal(score([], row), "miss");
+});
+
+test("dataset ranges use inclusive positive image numbers from one suite", () => {
+  const barcelona = new Set(["barcelona"]);
+  assert.deepEqual(datasetRange("10-10", barcelona), { first: 10, last: 10 });
+  for (const value of ["0-1", "5-1", "1.5-6", "1-9007199254740992"]) {
+    assert.throws(() => datasetRange(value, barcelona), /inclusive image numbers/);
+  }
+  assert.throws(() => datasetRange("1-2", new Set(["barcelona", "opencv"])), /one public dataset/);
+});
+
+test("benchmark totals combine hits and negative controls across report parts", () => {
+  const totals = {};
+  accumulateTotals(totals, [{ suite: "negative", scans: { reader: { status: "clear" } } },
+    { suite: "opencv", scans: { reader: { status: "partial" } } }]);
+  accumulateTotals(totals, [{ suite: "opencv", scans: { reader: { status: "hit" } } }]);
+  assert.deepEqual(totals, { negative: { images: 1, hits: { reader: 1 } }, opencv: { images: 2, hits: { reader: 1 } } });
 });
