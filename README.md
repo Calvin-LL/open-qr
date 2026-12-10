@@ -139,59 +139,66 @@ Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanj
 
 ## Generator benchmark
 
-33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.
+At the same minimum error correction level, oqr tied for the smallest symbol in **6,214 of 6,252 cases (99.4%)**. The benchmark compares 21 configurations of 18 other generators on 1,563 distinct texts at levels L, M, Q and H. Size is the number of modules along one side.
 
-- oqr made the smallest symbol, alone or tied, in **122 of 132** cases.
-- The ten losses have two causes. In nine, qr-image with its `parse_url` option is one version smaller on a URL because it also writes the scheme in upper case (`HTTPS://`), which oqr leaves as written. In one, a Japanese sentence at level L, zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes; oqr matches them with `autoEci`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
-- Every other generator was larger than oqr in at least one case.
-- All 264 oqr symbols were read back correctly by an independent decoder (rxing) as well as by oqr's own scanner.
+| Payload source | Distinct texts | Cases | oqr smallest or tied |
+| --- | ---: | ---: | ---: |
+| Original examples | 33 | 132 | 122 |
+| EU certificate test vectors | 488 | 1,952 | 1,952 |
+| OpenCV fixtures | 42 | 168 | 140 |
+| Barcelona messages | 1,000 | 4,000 | 4,000 |
 
-Modules a side at error correction level M, for the payloads where generators differ most:
+Barcelona's 1,000 messages differ only in the three digits after `color-sensing.com/#`. On the more varied OpenCV texts, a competitor produced a smaller symbol in 28 cases. For example, rxing in compact mode encoded the Cyrillic sentence below in 33 modules per side at level M. oqr used 41 by default and 33 with `autoEci` enabled. [Character encodings and scanner compatibility](#what-oqr-does-not-do-by-default-ecis)
 
-| Payload | **oqr** | qrcode (npm) | qr (npm) | qrcode-generator | fast_qr | qrcode (Rust) | qrcode (Python) | segno |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `tel:+15555550100` | **21** | 21 | 25 | 25 | 25 | 21 | 25 | 25 |
-| `SMSTO:+15555550100:Reply STOP to unsubscribe` | **29** | 29 | 33 | 33 | 33 | 29 | 29 | 33 |
-| `0109506000134352172712311012345ABC2112345678` | **25** | 25 | 29 | 33 | 29 | 25 | 29 | 29 |
-| `otpauth://totp/Example:demo@example.com?s...` | **41** | 41 | 45 | 45 | 45 | 45 | 41 | 45 |
-| `東京都千代田区丸の内一丁目九番一号` | **29** | 33 | 33 | 33 | 33 | 33 | 33 | 29 |
-| `本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024` | **33** | 37 | 37 | 37 | 37 | 37 | 37 | 33 |
+**Symbol width in modules at level M**
 
-Across all 132 cases:
+| Payload | **oqr** | qrcode (npm) | qr (npm) | qrcode-generator | fast_qr | qrcode (Rust) | qrcode (Python) | segno | rxing compact |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `tel:+15555550100` | **21** | 21 | 25 | 25 | 25 | 21 | 25 | 25 | 21 |
+| `SMSTO:+15555550100:Reply STOP to unsubscribe` | **29** | 29 | 33 | 33 | 33 | 29 | 29 | 33 | 29 |
+| `0109506000134352172712311012345ABC2112345678` | **25** | 25 | 29 | 33 | 29 | 25 | 29 | 29 | 25 |
+| `otpauth://totp/Example:demo@example.com?s...` | **41** | 41 | 45 | 45 | 45 | 45 | 41 | 45 | 41 |
+| `東京都千代田区丸の内一丁目九番一号` | **29** | 33 | 33 | 33 | 33 | 33 | 33 | 29 | 29 |
+| `本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024` | **33** | 37 | 37 | 37 | 37 | 37 | 37 | 33 | 33 |
+| EU certificate (1,017 characters) | **101** | 101 | 101 | 121 | 101 | 101 | 101 | 101 | 101 |
+| OpenCV Cyrillic sentence (55 characters) | **41** | 41 | 41 | 41 | 41 | 41 | 41 | 41 | 33 |
+| `color-sensing.com/#000` (Barcelona) | **25** | 25 | 25 | 25 | 25 | 25 | 25 | 25 | 25 |
 
-| Generator | Same size as oqr | Larger | Smaller | Total area against oqr |
-| --- | ---: | ---: | ---: | ---: |
-| **oqr** | | | | **baseline** |
-| oqr, text as given | 124 | 8 | 0 | +0.9% |
-| oqr, single mode | 100 | 32 | 0 | +4.1% |
-| oqr, ECIs on | 131 | 0 | 1 | -0.1% |
-| zxing-wasm 3.1.8 (zxing-cpp) | 123 | 8 | 1 | +0.8% |
-| rxing 0.9.4, `QR_COMPACT` | 123 | 8 | 1 | +0.8% |
-| lean-qr 2.7.4 | 124 | 8 | 0 | +0.9% |
-| qrcode 1.5.4 (npm) | 117 | 15 | 0 | +2.2% |
-| qr_code 2.0.0 (Rust) | 117 | 15 | 0 | +2.2% |
-| qr-image 3.2.0, `parse_url` | 98 | 25 | 9 | +2.4% |
-| qrcode 0.15.0 (Rust) | 115 | 17 | 0 | +2.5% |
-| segno 1.6.6 (Python) | 102 | 29 | 1 | +3.4% |
-| qrcode 8.2 (Python) | 102 | 30 | 0 | +3.9% |
-| fast_qr 0.14.0 (Rust) | 96 | 36 | 0 | +4.8% |
-| qrcodegen 1.8.0 (Rust) | 96 | 36 | 0 | +4.8% |
-| rxing 0.9.4, default | 96 | 36 | 0 | +4.8% |
-| qr 0.7.2 (npm) | 96 | 36 | 0 | +4.8% |
-| uqr 0.1.3 | 96 | 36 | 0 | +4.8% |
-| qr-image 3.2.0 | 96 | 36 | 0 | +4.8% |
-| @zxing/library 0.23.0 | 89 | 43 | 0 | +5.8% |
-| qrcode-generator 2.0.4 | 75 | 57 | 0 | +9.1% |
-| @nuintun/qrcode 5.1.0 | 75 | 57 | 0 | +9.1% |
-| qrcode-svg 1.1.0 | 52 | 80 | 0 | +12.4% |
+**Generator comparisons across all 6,252 cases.** Total area sums the squared symbol widths over the cases both generators encoded. Positive percentages mean the generator used more modules than oqr.
 
-Where the saving comes from:
+| Generator | Same size as oqr | Larger | Smaller | Could not encode | Total area vs. oqr |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **oqr** | 6,252 | 0 | 0 | 0 | **baseline** |
+| oqr, text as given | 6,239 | 13 | 0 | 0 | +0.02% |
+| oqr, single mode | 6,211 | 41 | 0 | 0 | +0.07% |
+| oqr, ECIs on | 6,229 | 0 | 23 | 0 | -0.06% |
+| rxing 0.9.4, `QR_COMPACT` | 6,216 | 13 | 23 | 0 | -0.04% |
+| zxing-wasm 3.1.8 (zxing-cpp) | 6,238 | 13 | 1 | 0 | +0.02% |
+| lean-qr 2.7.4 (npm) | 6,237 | 15 | 0 | 0 | +0.02% |
+| lean-qr 2.7.4, Shift JIS on | 6,237 | 15 | 0 | 0 | +0.02% |
+| qr-image 3.2.0, `parse_url` | 6,203 | 34 | 15 | 0 | +0.04% |
+| qr_code 2.0.0 (Rust) | 6,223 | 29 | 0 | 0 | +0.05% |
+| qrcode 1.5.4 (npm) | 6,223 | 29 | 0 | 0 | +0.05% |
+| segno 1.6.6 (Python) | 6,213 | 38 | 1 | 0 | +0.06% |
+| qrcode 0.15.0 (Rust) | 6,218 | 34 | 0 | 0 | +0.06% |
+| qrcode 8.2 (Python) | 6,207 | 45 | 0 | 0 | +0.07% |
+| fast_qr 0.14.0 (Rust) | 6,201 | 51 | 0 | 0 | +0.08% |
+| qrcodegen 1.8.0 (Rust) | 6,201 | 51 | 0 | 0 | +0.08% |
+| rxing 0.9.4, default | 6,201 | 51 | 0 | 0 | +0.08% |
+| qr 0.7.2 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
+| uqr 0.1.3 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
+| qr-image 3.2.0 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
+| @zxing/library 0.23.0 (npm) | 6,136 | 116 | 0 | 0 | +0.28% |
+| qrcode-generator 2.0.4 (npm) | 4,205 | 2,047 | 0 | 0 | +35.33% |
+| @nuintun/qrcode 5.1.0 (npm) | 4,205 | 2,047 | 0 | 0 | +35.33% |
+| qr.js 0.0.0 (npm) | 4,181 | 2,031 | 0 | 40 | +35.39% |
+| qrcode-svg 1.1.0 (npm) | 3,146 | 3,106 | 0 | 0 | +37.30% |
 
-- **Mixed encoding.** "oqr, single mode" is oqr with mixing turned off, which is what most generators do: it is larger in 32 of 132 cases. Ten of the generators in the table are at or near that mark or beyond it (+3.9% and up), including fast_qr, qrcodegen, qr and qrcode-generator. Mixing gets oqr from there to the "text as given" row.
-- **Upper case hosts.** The last 0.9%, and the only part that changes what a scanner returns. Without it oqr ties the best mixed encoders (lean-qr, zxing-cpp, rxing in compact mode).
-- **Speed.** Text to an SVG string takes a median of about 37 microseconds for a 48 character URL on an Apple M2 Pro, against about 95 for fast_qr and 490 for the qrcode crate. Generators that stop at the module matrix are not comparable to that figure, and the fastest of them (qr on npm) is quicker than oqr's full pipeline.
+Keeping URL hosts exactly as written increased the symbol width in 13 cases. Keeping the text as written and requiring a single encoding mode increased it in 41. Enabling ECIs let oqr produce a smaller symbol in 23 cases.
 
-Per-payload tables, the speed tables, the method and the commands to rerun it are in [benchmarks/generator](benchmarks/generator/RESULTS.md).
+For each case, the benchmark rendered both the default and the text-as-given oqr symbols. The oqr scanner and the independent rxing decoder each recovered the expected text from all **12,504** symbols. The independent rqrr decoder recovered it from 12,432. [Benchmark method and commands](benchmarks/generator/README.md)
+
+The expanded run measured size and readback. In the earlier 33-payload timing run on an Apple M2 Pro, encoding a 48-character URL to SVG took a median of 39.2 microseconds for oqr, 104 for fast_qr and 503 for the Rust qrcode crate. [Timing results](benchmarks/generator/RESULTS.md)
 
 ## Scanner benchmark
 
