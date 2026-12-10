@@ -276,9 +276,50 @@ impl Scanner {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut codes = Vec::new();
+        self.decode_candidates(&mut decode, gray, width, height, &candidates, &mut codes)?;
+
+        // On multi-code frames, densely packed symbols can fall inside the SSD
+        // detector's dilated receptive field and suppress neighboring codes
+        // below the confidence threshold. Erase already-decoded polygons on a
+        // scratch copy and re-detect until no new symbols appear, decoding on
+        // the masked image so already-found codes do not shadow remaining ones.
+        if codes.len() >= 2 {
+            let mut masked = gray.to_vec();
+            let mut masked_count = 0usize;
+            for _ in 0..4 {
+                for code in &codes[masked_count..] {
+                    mask_code_polygon(&mut masked, width, height, &code.corners);
+                }
+                masked_count = codes.len();
+                let next_candidates = self.models.detect(&masked, width, height)?;
+                let fresh: Vec<Corners> = next_candidates
+                    .into_iter()
+                    .filter(|cand| !codes.iter().any(|c| mostly_covered_by(cand, &c.corners)))
+                    .collect();
+                if fresh.is_empty() {
+                    break;
+                }
+                let prev_len = codes.len();
+                self.decode_candidates(&mut decode, &masked, width, height, &fresh, &mut codes)?;
+                if codes.len() == prev_len {
+                    break;
+                }
+            }
+        }
+        Ok(codes)
+    }
+
+    fn decode_candidates(
+        &self,
+        decode: &mut DecodeState,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[Corners],
+        codes: &mut Vec<Code>,
+    ) -> Result<(), String> {
         for candidate in candidates {
-            let (crop_data, cw, ch, crop_x, crop_y) =
-                crop_candidate(gray, width, height, &candidate);
+            let (crop_data, cw, ch, crop_x, crop_y) = crop_candidate(gray, width, height, candidate);
             let crop_pixels = Arc::new(crop_data);
             let mut decoded_candidate = false;
             let mut scaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
@@ -308,7 +349,7 @@ impl Scanner {
                 };
                 let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
                 if let Some(results) = results {
-                    push_results(&mut codes, results, scale, crop_x, crop_y);
+                    push_results(codes, results, scale, crop_x, crop_y);
                     decoded_candidate = true;
                     break;
                 }
@@ -321,7 +362,7 @@ impl Scanner {
                 // homographies that already locked onto the fixed patterns.
                 for (scale, pixels, w, h, grid_cands) in &scaled_crops {
                     if let Some(results) = decode.decode_grayscale(pixels, *w, *h, grid_cands) {
-                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x, crop_y);
                         decoded_candidate = true;
                         break;
                     }
@@ -332,12 +373,12 @@ impl Scanner {
                     let (results, proj_cands) =
                         decode.decode_image_projective(Arc::clone(pixels), *w, *h);
                     if let Some(results) = results {
-                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x, crop_y);
                         decoded_candidate = true;
                         break;
                     }
                     if let Some(results) = decode.decode_grayscale(pixels, *w, *h, &proj_cands) {
-                        push_results(&mut codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x, crop_y);
                         decoded_candidate = true;
                         break;
                     }
@@ -350,7 +391,7 @@ impl Scanner {
                         merged.extend_from_slice(&proj_cands);
                         merged.sort_by(|a, b| b.score.total_cmp(&a.score));
                         if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, &merged) {
-                            push_results(&mut codes, results, *scale, crop_x, crop_y);
+                            push_results(codes, results, *scale, crop_x, crop_y);
                             decoded_candidate = true;
                             break;
                         }
@@ -362,17 +403,17 @@ impl Scanner {
                 // low-contrast or rotated symbols), retry once with a wider,
                 // squared-off crop.
                 if let Some((exp_data, ew, eh, ex, ey)) =
-                    crop_candidate_expanded(gray, width, height, &candidate, cw, ch)
+                    crop_candidate_expanded(gray, width, height, candidate, cw, ch)
                 {
                     let exp_pixels = Arc::new(exp_data);
                     let (results, exp_cands) = decode.decode_image(Arc::clone(&exp_pixels), ew, eh);
                     if let Some(results) = results {
-                        push_results(&mut codes, results, 1.0, ex, ey);
+                        push_results(codes, results, 1.0, ex, ey);
                         decoded_candidate = true;
                     } else if let Some(results) =
                         decode.decode_grayscale(&exp_pixels, ew, eh, &exp_cands)
                     {
-                        push_results(&mut codes, results, 1.0, ex, ey);
+                        push_results(codes, results, 1.0, ex, ey);
                         decoded_candidate = true;
                     }
                 }
@@ -393,16 +434,16 @@ impl Scanner {
                     let py = crop_y - pad as i32;
                     let (results, pad_cands) = decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
                     if let Some(results) = results {
-                        push_results(&mut codes, results, 1.0, px, py);
+                        push_results(codes, results, 1.0, px, py);
                     } else if let Some(results) =
                         decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands)
                     {
-                        push_results(&mut codes, results, 1.0, px, py);
+                        push_results(codes, results, 1.0, px, py);
                     }
                 }
             }
         }
-        Ok(codes)
+        Ok(())
     }
 
     pub fn scan_gray_strided(
@@ -552,9 +593,7 @@ fn push_results(
     let oy = crop_y as f32;
     for (decoded, points) in results {
         let corners: Corners = points.map(|p| (p.x / scale + ox, p.y / scale + oy));
-        let center = corners
-            .iter()
-            .fold((0., 0.), |(x, y), p| (x + p.0 * 0.25, y + p.1 * 0.25));
+        let center = quad_center(&corners);
         if !codes
             .iter()
             .any(|code: &Code| code.decoded.text == decoded.text && contains(&code.corners, center))
@@ -664,6 +703,86 @@ fn crop_candidate(
         data.extend_from_slice(&input[row..row + w]);
     }
     (data, w, h, crop_x, crop_y)
+}
+
+fn quad_bounds(corners: &Corners) -> [f32; 4] {
+    let mut min_x = f32::INFINITY;
+    let mut min_y = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for &(x, y) in corners {
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+    }
+    [min_x, min_y, max_x, max_y]
+}
+
+fn mostly_covered_by(cand: &Corners, decoded: &Corners) -> bool {
+    let a = quad_bounds(cand);
+    let b = quad_bounds(decoded);
+    let ix1 = a[0].max(b[0]);
+    let iy1 = a[1].max(b[1]);
+    let ix2 = a[2].min(b[2]);
+    let iy2 = a[3].min(b[3]);
+    if ix2 <= ix1 || iy2 <= iy1 {
+        return false;
+    }
+    let inter = (ix2 - ix1) * (iy2 - iy1);
+    let area = (a[2] - a[0]) * (a[3] - a[1]);
+    area > 0.0 && inter >= area * 0.6
+}
+
+fn quad_center(corners: &Corners) -> (f32, f32) {
+    corners
+        .iter()
+        .fold((0.0, 0.0), |(x, y), p| (x + p.0 * 0.25, y + p.1 * 0.25))
+}
+
+/// Fills the slightly expanded polygon of an already-decoded code with the
+/// average luminance sampled along its outer perimeter so the detector no
+/// longer sees it on a follow-up pass.
+fn mask_code_polygon(gray: &mut [u8], width: usize, height: usize, corners: &Corners) {
+    let (cx, cy) = quad_center(corners);
+    let expanded: Corners = corners.map(|(x, y)| (cx + (x - cx) * 1.03, cy + (y - cy) * 1.03));
+    let [min_x, min_y, max_x, max_y] = quad_bounds(&expanded);
+    let x0 = (min_x.floor() as isize).clamp(0, width as isize - 1) as usize;
+    let y0 = (min_y.floor() as isize).clamp(0, height as isize - 1) as usize;
+    let x1 = (max_x.ceil() as isize).clamp(0, width as isize - 1) as usize;
+    let y1 = (max_y.ceil() as isize).clamp(0, height as isize - 1) as usize;
+
+    // Fill with the median luminance around the expanded perimeter so the
+    // erased region blends into its quiet zone without leaving a dark box.
+    let mut border_samples = Vec::new();
+    let rx0 = x0.saturating_sub(2);
+    let ry0 = y0.saturating_sub(2);
+    let rx1 = (x1 + 2).min(width - 1);
+    let ry1 = (y1 + 2).min(height - 1);
+    for x in rx0..=rx1 {
+        border_samples.push(gray[ry0 * width + x]);
+        border_samples.push(gray[ry1 * width + x]);
+    }
+    for y in ry0..=ry1 {
+        border_samples.push(gray[y * width + rx0]);
+        border_samples.push(gray[y * width + rx1]);
+    }
+    let fill = if border_samples.is_empty() {
+        180u8
+    } else {
+        border_samples.sort_unstable();
+        border_samples[border_samples.len() / 2]
+    };
+
+    for y in y0..=y1 {
+        let py = y as f32 + 0.5;
+        let row = y * width;
+        for x in x0..=x1 {
+            if contains(&expanded, (x as f32 + 0.5, py)) {
+                gray[row + x] = fill;
+            }
+        }
+    }
 }
 
 // The center is inside a convex quad when every edge has the same winding.
