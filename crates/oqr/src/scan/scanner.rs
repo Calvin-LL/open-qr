@@ -493,11 +493,113 @@ impl Scanner {
         }
         let gray = &mut guard[..pixels];
         rgba_to_gray_into(rgba, gray);
-        self.scan_gray(gray, width, height)
+        let codes = self.scan_gray(gray, width, height)?;
+        if !codes.is_empty() || width < 21 || height < 21 {
+            return Ok(codes);
+        }
+
+        // On chromatic frames where luminance lost contrast (monochromatic
+        // lighting, colored ink on white, or colorized modules), retry on
+        // individual RGB channels and max(R, G, B).
+        let stats = channel_stats(rgba, gray);
+        if stats.max_chroma < 24 {
+            return Ok(codes);
+        }
+
+        let mut order: [(u8, usize); 3] = [
+            (stats.ranges[0], 0),
+            (stats.ranges[1], 1),
+            (stats.ranges[2], 2),
+        ];
+        order.sort_by(|a, b| b.0.cmp(&a.0));
+
+        if width.max(height) <= 180 {
+            let mut decode = self
+                .decode
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut out = Vec::new();
+            // Try max(R, G, B) first when multiple channels carry signal, then
+            // each individual channel from highest to lowest contrast.
+            if stats.max_rgb_range >= 12 {
+                for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
+                    *dst = p[0].max(p[1]).max(p[2]);
+                }
+                decode_small_image(&mut decode, gray, width, height, &mut out);
+                if !out.is_empty() {
+                    return Ok(out);
+                }
+            }
+            for (range, ch) in order {
+                if range < 12 {
+                    continue;
+                }
+                for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
+                    *dst = p[ch];
+                }
+                decode_small_image(&mut decode, gray, width, height, &mut out);
+                if !out.is_empty() {
+                    return Ok(out);
+                }
+            }
+            return Ok(out);
+        }
+
+        let (best_range, best_ch) = order[0];
+        if best_range >= 24 && u32::from(best_range) * 2 > u32::from(stats.gray_range) * 3 {
+            for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
+                *dst = p[best_ch];
+            }
+            return self.scan_gray(gray, width, height);
+        }
+        Ok(codes)
     }
 }
 
-/// Converts RGBA bytes to grayscale matching OpenCV's BGR2GRAY fixed-point formula bit-for-bit.
+struct ChannelStats {
+    max_chroma: u8,
+    gray_range: u8,
+    max_rgb_range: u8,
+    ranges: [u8; 3],
+}
+
+fn channel_stats(rgba: &[u8], gray: &[u8]) -> ChannelStats {
+    let mut mins = [255u8; 3];
+    let mut maxs = [0u8; 3];
+    let mut g_min = 255u8;
+    let mut g_max = 0u8;
+    let mut m_min = 255u8;
+    let mut m_max = 0u8;
+    let mut max_chroma = 0u8;
+    for (p, &y) in rgba.chunks_exact(4).zip(gray) {
+        let (r, g, b) = (p[0], p[1], p[2]);
+        mins[0] = mins[0].min(r);
+        mins[1] = mins[1].min(g);
+        mins[2] = mins[2].min(b);
+        maxs[0] = maxs[0].max(r);
+        maxs[1] = maxs[1].max(g);
+        maxs[2] = maxs[2].max(b);
+        g_min = g_min.min(y);
+        g_max = g_max.max(y);
+        let hi = r.max(g).max(b);
+        let lo = r.min(g).min(b);
+        m_min = m_min.min(hi);
+        m_max = m_max.max(hi);
+        max_chroma = max_chroma.max(hi - lo);
+    }
+    ChannelStats {
+        max_chroma,
+        gray_range: g_max.saturating_sub(g_min),
+        max_rgb_range: m_max.saturating_sub(m_min),
+        ranges: [
+            maxs[0].saturating_sub(mins[0]),
+            maxs[1].saturating_sub(mins[1]),
+            maxs[2].saturating_sub(mins[2]),
+        ],
+    }
+}
+
+/// Converts RGBA bytes to grayscale matching OpenCV's RGB2GRAY fixed-point formula bit-for-bit.
 fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
     let pixels = out.len();
     debug_assert_eq!(rgba.len(), pixels * 4);
@@ -513,7 +615,7 @@ fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
     let i = 0usize;
 
     for (dst, p) in out[i..].iter_mut().zip(rgba[i * 4..].chunks_exact(4)) {
-        *dst = ((3735 * u32::from(p[0]) + 19235 * u32::from(p[1]) + 9798 * u32::from(p[2]) + 16384)
+        *dst = ((9798 * u32::from(p[0]) + 19235 * u32::from(p[1]) + 3735 * u32::from(p[2]) + 16384)
             >> 15) as u8;
     }
 }
@@ -521,7 +623,7 @@ fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 fn rgba_to_gray_simd128(rgba: &[u8], out: &mut [u8]) -> usize {
     use core::arch::wasm32::*;
-    let weights = i16x8(3735, 19235, 9798, 0, 3735, 19235, 9798, 0);
+    let weights = i16x8(9798, 19235, 3735, 0, 9798, 19235, 3735, 0);
     let bias = i32x4_splat(16384);
     let src_ptr = rgba.as_ptr();
     let dst_ptr = out.as_mut_ptr();
@@ -557,9 +659,9 @@ fn rgba_to_gray_simd128(rgba: &[u8], out: &mut [u8]) -> usize {
 #[target_feature(enable = "neon")]
 unsafe fn rgba_to_gray_neon(rgba: &[u8], out: &mut [u8]) -> usize {
     use core::arch::aarch64::*;
-    let wr = vdup_n_u16(3735);
+    let wr = vdup_n_u16(9798);
     let wg = vdup_n_u16(19235);
-    let wb = vdup_n_u16(9798);
+    let wb = vdup_n_u16(3735);
     let bias = vdupq_n_u32(16384);
     let src_ptr = rgba.as_ptr();
     let dst_ptr = out.as_mut_ptr();
@@ -890,9 +992,9 @@ mod tests {
         let want: Vec<u8> = rgba
             .chunks_exact(4)
             .map(|p| {
-                ((3735 * u32::from(p[0])
+                ((9798 * u32::from(p[0])
                     + 19235 * u32::from(p[1])
-                    + 9798 * u32::from(p[2])
+                    + 3735 * u32::from(p[2])
                     + 16384)
                     >> 15) as u8
             })
