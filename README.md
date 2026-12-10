@@ -195,35 +195,35 @@ Per-payload tables, the speed tables, the method and the commands to rerun it ar
 
 ## Scanner benchmark
 
-565 images, each read by oqr, by ten other decoders on npm, and by the readers built into phones: Apple's Vision framework and Google's ML Kit. A hit needs the exact text.
+Thirteen decoders each read 2,991 positive images and four negative controls once. oqr read the exact expected text on **2,077 of 2,991 images (69.4%)**. Apple Vision led on OpenCV (69/70), and `qr` led on the Barcelona print/capture subset (1,050/1,872).
 
-| Decoder | Total (561) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | Median ms |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **492** | **187** | **40** | **62** | **144** | **4** | **55** | 21.1 |
-| Apple Vision (macOS 27.2.1) | 390 | 101 | 38 | 55 | 142 | 1 | 53 | 13.0 \* |
-| qr-scanner-wechat 0.1.3 | 374 | 98 | 38 | 52 | 144 | 1 | 41 | 53.0 |
-| zxing-wasm 3.1.8 | 331 | 101 | 40 | 53 | 84 | 1 | 52 | 0.8 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 314 | 107 | 37 | 53 | 78 | 2 | 37 | 4.4 \* |
-| qr 0.7.2 | 286 | 77 | 36 | 56 | 78 | 0 | 39 | 0.9 |
-| @undecaf/zbar-wasm 0.11.0 | 279 | 63 | 40 | 43 | 90 | 1 | 42 | 3.1 |
-| @nuintun/qrcode 5.1.0 | 265 | 73 | 33 | 29 | 90 | 0 | 40 | 2.4 |
-| qr-scanner 1.4.2 | 229 | 65 | 16 | 33 | 74 | 1 | 40 | 5.6 |
-| jsqr 1.4.0 | 218 | 63 | 16 | 29 | 69 | 1 | 40 | 11.3 |
-| @zxing/library 0.23.0 | 212 | 61 | 15 | 21 | 66 | 0 | 49 | 1.8 |
-| quircs-wasm 0.1.1 | 205 | 89 | 35 | 38 | 12 | 0 | 31 | 9.1 |
-| qrcode-reader 1.0.4 | 157 | 56 | 12 | 23 | 38 | 0 | 28 | 2.7 |
+| Decoder | Total (2,991) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **oqr** | **2,077** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **64** | **1,033** |
+| Apple Vision (macOS 27.2.1) | 1,969 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 |
+| qr 0.7.2 | 1,854 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 |
+| zxing-wasm 3.1.8 | 1,833 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 |
+| qr-scanner-wechat 0.1.3 | 1,781 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 |
+| qr-scanner 1.4.2 | 1,759 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 |
+| @nuintun/qrcode 5.1.0 | 1,752 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 |
+| jsqr 1.4.0 | 1,743 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 |
+| @zxing/library 0.23.0 | 1,695 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 837 | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 |
+| @undecaf/zbar-wasm 0.11.0 | 813 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 |
+| quircs-wasm 0.1.1 | 728 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 |
+| qrcode-reader 1.0.4 | 492 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 |
 
 - **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
 - **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
 - **Camera artifacts:** simulated defocus, motion blur, sensor noise and JPEG compression.
 - **Styled:** codes drawn by oqr's own generator with rounded modules and center logos, with and without a quiet zone. This suite favors scanners that tolerate those styles.
 - **Photos** and the **ZXing set:** real photographs, including the 55 images of ZXing's own test suite.
+- **EU certificates** are 488 distinct public test vectors. **OpenCV** includes curved, close-up and multi-code images. On a multi-code frame, every labeled occurrence must match.
+- **Barcelona** covers all 1,872 published print/capture frames, at their original 37 by 37 pixels. All encode `color-sensing.com/#000` under different conditions, including 72 reference controls. The full Barcelona suite contains 1,087,310 images. [Dataset selection and reproduction commands](benchmarks/datasets/README.md)
 
-\* Apple Vision and ML Kit do not run in Node. They read the same images as PNG files, Vision natively on the same Mac and ML Kit on an Android 17 emulator, so their times are not comparable with the rest, and an emulator is not a phone.
+All thirteen decoders cleared the four negative controls. Errors count as misses. ML Kit rejected eight OpenCV images below its 32-pixel input minimum, and quircs-wasm returned an error on one simulated camera frame. Apple Vision ran natively on macOS 27.2.1 and ML Kit ran on an Android 17 emulator.
 
-None of the thirteen decoders returned text for any of the four images that contain no code. oqr is the most accurate and one of the slower ones: its median is 21 ms on a 480 by 360 frame, where the classical decoders take 1 to 10 ms. It runs a neural detector on every frame, which is what finds the codes the others miss.
-
-The image sets, the scoring rules and the commands to rerun it are in [benchmarks/scanner](benchmarks/scanner/README.md).
+The earlier three-repeat timing run measured oqr at a median of 21.1 ms on the 240 distortion frames. [Timing results](benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## How the scanner works
 
