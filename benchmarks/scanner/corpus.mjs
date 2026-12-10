@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
@@ -65,5 +66,38 @@ export async function* upstreamCases(directory = fileURLToPath(new URL("./fixtur
       yield { id, group, suite: "upstream", expected,
         frame: { width, height, data: new Uint8ClampedArray(data) } };
     }
+  }
+}
+
+export const bundledSuites = ["synthetic", "large", "camera", "styled", "negative", "photos", "upstream"];
+export const datasetSuites = ["eu-dcc"];
+
+function* datasetCases(suite) {
+  const path = fileURLToPath(new URL(`../datasets/cache/${suite}.sqlite`, import.meta.url));
+  let database;
+  try {
+    database = new DatabaseSync(path, { readOnly: true });
+  } catch (cause) {
+    throw new Error(`Prepare this suite with python3 benchmarks/datasets/prepare.py ${suite}`, { cause });
+  }
+  try {
+    for (const { metadata, image } of database.prepare("SELECT metadata, image FROM cases ORDER BY rowid").iterate()) {
+      const bytes = Buffer.from(image.buffer, image.byteOffset, image.byteLength);
+      const { width, height, data } = bytes[0] === 0x89 ? PNG.sync.read(bytes) : jpeg.decode(bytes, { useTArray: true });
+      yield { ...JSON.parse(metadata), suite,
+        frame: { width, height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) } };
+    }
+  } finally {
+    database.close();
+  }
+}
+
+export async function* suiteCases(suites, zxingDirectory) {
+  for (const suite of suites) {
+    if (suite === "photos") yield* photoCases();
+    else if (suite === "upstream") yield* upstreamCases(zxingDirectory);
+    else if (datasetSuites.includes(suite)) yield* datasetCases(suite);
+    else if (bundledSuites.includes(suite)) yield* fixtureCases(suite);
+    else throw new Error("Unknown suite: " + suite);
   }
 }

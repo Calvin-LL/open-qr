@@ -12,9 +12,11 @@ npm run benchmark --prefix benchmarks/scanner -- --output /tmp/qr-results.json
 
 The default run includes the 55 bundled ZXing images. Run just those images with `npm run benchmark --prefix benchmarks/scanner -- --suite upstream`. To use a different copy of the two image sets, pass `--zxing-dir <blackbox-directory>`.
 
-All 565 benchmark inputs are checked in under [fixtures](fixtures/). The five rendered suites store one lossless PNG per case and a `cases.json` listing their order, labels and settings. To rebuild these suites after editing a renderer, run `node benchmarks/scanner/generate-fixtures.mjs` and commit the updated fixtures with the change. Ordinary benchmark runs load the saved files.
+All 565 default benchmark inputs are checked in under [fixtures](fixtures/). The five rendered suites store one lossless PNG per case and a `cases.json` listing their order, labels and settings. To rebuild these suites after editing a renderer, run `node benchmarks/scanner/generate-fixtures.mjs` and commit the updated fixtures with the change. Ordinary benchmark runs load the saved files.
 
 Use `--images /tmp/qr-frames` to export the selected non-ZXing frames as PNGs. The JSON report records the environment, scanner revision and Wasm hash, npm versions, per-image labels, returned texts, errors and individual timings. The benchmark runs offline after installation.
+
+Additional [public datasets](../datasets/README.md) can be prepared once and selected with `--suite` in both the benchmark and the native frame exporter.
 
 ## Apple Vision and ML Kit
 

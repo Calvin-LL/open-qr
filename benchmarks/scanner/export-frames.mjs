@@ -4,21 +4,15 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { PNG } from "pngjs";
-import { fixtureCases, photoCases, upstreamCases } from "./corpus.mjs";
+import { bundledSuites, suiteCases } from "./corpus.mjs";
 
-const { positionals } = parseArgs({ allowPositionals: true });
+const { positionals, values } = parseArgs({ allowPositionals: true, options: { suite: { type: "string", multiple: true } } });
 const [directory] = positionals;
 if (!directory) throw new Error("usage: node export-frames.mjs <directory>");
 
-async function* cases() {
-  for (const suite of ["synthetic", "large", "camera", "styled", "negative"]) yield* fixtureCases(suite);
-  yield* photoCases();
-  yield* upstreamCases();
-}
-
 await mkdir(directory, { recursive: true });
 const manifest = [];
-for await (const { frame, ...item } of cases()) {
+for await (const { frame, ...item } of suiteCases(new Set(values.suite ?? bundledSuites))) {
   const file = String(manifest.length).padStart(4, "0") + ".png";
   await writeFile(join(directory, file), PNG.sync.write(frame));
   manifest.push({ file, id: item.id, suite: item.suite, width: frame.width, height: frame.height });

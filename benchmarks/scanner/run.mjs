@@ -6,7 +6,7 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { PNG } from "pngjs";
-import { fixtureCases, photoCases, upstreamCases } from "./corpus.mjs";
+import { bundledSuites, fixtureCases, suiteCases } from "./corpus.mjs";
 import { createDecoders } from "./decoders.mjs";
 
 const { values } = parseArgs({ options: {
@@ -19,18 +19,8 @@ const { values } = parseArgs({ options: {
 const repeats = Number(values.repeats);
 assert.ok(Number.isSafeInteger(repeats) && repeats > 0, "--repeats must be a positive integer");
 
-const suiteNames = ["synthetic", "large", "camera", "styled", "negative", "photos", "upstream"];
-const suites = new Set(values.suite ?? suiteNames);
+const suites = new Set(values.suite ?? bundledSuites);
 if (values["zxing-dir"]) suites.add("upstream");
-for (const suite of suites) assert.ok(suiteNames.includes(suite), "Unknown suite: " + suite);
-
-async function* cases() {
-  for (const suite of suites) {
-    if (suite === "photos") yield* photoCases();
-    else if (suite === "upstream") yield* upstreamCases(values["zxing-dir"]);
-    else yield* fixtureCases(suite);
-  }
-}
 
 async function measure(scan, frame) {
   // Some readers reuse or transfer the input buffer. Copy outside the timer.
@@ -67,7 +57,7 @@ try {
   }
   if (values.images) await mkdir(values.images, { recursive: true });
   let previousGroup;
-  for await (const { frame, ...item } of cases()) {
+  for await (const { frame, ...item } of suiteCases(suites, values["zxing-dir"])) {
     if (previousGroup !== item.group) console.error("Scanning " + item.group);
     previousGroup = item.group;
     if (values.images && item.suite !== "upstream") {

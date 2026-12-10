@@ -4,7 +4,7 @@
 //   node report.mjs <results.json>
 import { readFile, writeFile } from "node:fs/promises";
 
-const [resultsFile] = process.argv.slice(2);
+const [resultsFile, outputFile] = process.argv.slice(2);
 if (!resultsFile) throw new Error("usage: node report.mjs <results.json>");
 const { metadata, rows } = JSON.parse(await readFile(resultsFile, "utf8"));
 
@@ -15,7 +15,8 @@ const suites = [
   ["styled", "Styled"],
   ["photos", "Photos"],
   ["upstream", "ZXing set"],
-];
+  ["eu-dcc", "EU certificates"],
+].filter(([suite]) => rows.some(row => row.suite === suite));
 const native = metadata.native ?? {};
 
 function read(cases, name) {
@@ -39,6 +40,7 @@ const decoders = Object.keys(rows[0].scans)
   .map(name => ({ name, total: read(positives, name) }))
   .sort((a, b) => b.total - a.total);
 
+const timingRows = bySuite.get("synthetic") ?? rows;
 const header = [
   "Decoder",
   "Total (" + positives.length + ")",
@@ -51,7 +53,7 @@ const lines = decoders.map(({ name, total }) => [
   name === "oqr" ? "**" + total + "**" : total,
   ...suites.map(([suite]) => read(bySuite.get(suite), name)),
   negatives.length - read(negatives, name),
-  median(bySuite.get("synthetic").flatMap(row => row.scans[name].ms)).toFixed(1) + (native[name] ? " \\*" : ""),
+  median(timingRows.flatMap(row => row.scans[name].ms)).toFixed(1) + (native[name] ? " \\*" : ""),
 ]);
 const table = [header, ["---", ...header.slice(1).map(() => "---:")], ...lines]
   .map(cells => "| " + cells.join(" | ") + " |")
@@ -66,7 +68,7 @@ const markdown = [
   "",
   table,
   "",
-  `The total leaves out the ${negatives.length} negative controls, which are the false positives column. The median time is over the ${bySuite.get("synthetic").length} distortion images (480 by 360 pixels) and includes misses.`,
+  `The total leaves out the ${negatives.length} negative controls, which are the false positives column. The median time covers ${timingRows.length} ${bySuite.has("synthetic") ? "distortion images (480 by 360 pixels)" : "images in this run"} and includes misses.`,
   ...(Object.keys(native).length === 0 ? [] : [
     "",
     "\\* These decoders do not run in Node, so they read the same images as PNG files in their own process, and their times are not measured the way the others are:",
@@ -75,4 +77,4 @@ const markdown = [
   ]),
   "",
 ].join("\n");
-await writeFile(new URL("RESULTS.md", import.meta.url), markdown);
+await writeFile(outputFile ?? new URL("RESULTS.md", import.meta.url), markdown);

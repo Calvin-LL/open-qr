@@ -1,0 +1,113 @@
+"""Prepare pinned public QR datasets for the scanner and generator benchmarks."""
+import argparse
+import base64
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+import urllib.request
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / "cache"
+EU_REV = "4a62c8d9a9a57c29b3b83ee6bf2b1e03d4d88e79"
+EU_URL = f"https://codeload.github.com/eu-digital-green-certificates/dgc-testdata/zip/{EU_REV}"
+
+
+def download(url, path):
+    with urllib.request.urlopen(url, timeout=120) as response, path.open("wb") as output:
+        shutil.copyfileobj(response, output, 1024 * 1024)
+
+
+def eu_dcc(source, temporary):
+    if source is None:
+        source = temporary / "dgc-testdata.zip"
+        download(EU_URL, source)
+    seen = set()
+    with ZipFile(source) as archive:
+        prefix = f"dgc-testdata-{EU_REV}/"
+        for name in sorted(archive.namelist()):
+            if not name.startswith(prefix) or not name.lower().endswith(".json"):
+                continue
+            try:
+                row = json.loads(archive.read(name).decode("utf-8-sig"))
+            except ValueError:
+                # Some upstream cases deliberately contain malformed certificate data.
+                continue
+            if not isinstance(row, dict) or row.get("EXPECTEDRESULTS", {}).get("EXPECTEDPICTUREDECODE") is not True:
+                continue
+            text = row.get("PREFIX")
+            if not isinstance(text, str) or not text.startswith("HC1:") or text in seen:
+                continue
+            if not isinstance(row.get("2DCODE"), str):
+                continue
+            png = base64.b64decode(row["2DCODE"])
+            if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                continue
+            seen.add(text)
+            case_id = "eu-dcc-" + hashlib.sha256(text.encode()).hexdigest()[:16]
+            yield {"id": case_id, "group": "EU certificates", "expected": text, "source": name[len(prefix):]}, png
+
+
+SOURCES = {"eu-dcc": (eu_dcc, 488)}
+
+
+def prepare(suite, source):
+    read_cases, expected_count = SOURCES[suite]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CACHE) as directory:
+        temporary = Path(directory)
+        output = temporary / f"{suite}.sqlite"
+        db = sqlite3.connect(output)
+        texts = {}
+        try:
+            db.execute("CREATE TABLE cases (metadata TEXT NOT NULL, image BLOB NOT NULL)")
+            count = 0
+            for case, image in read_cases(source, temporary):
+                db.execute("INSERT INTO cases VALUES (?, ?)", (json.dumps(case, ensure_ascii=False), image))
+                labels = case["expected"]
+                for text in labels if isinstance(labels, list) else [labels]:
+                    if text not in texts:
+                        texts[text] = {"id": suite + "-" + hashlib.sha256(text.encode()).hexdigest()[:16],
+                                       "category": suite, "text": text}
+                count += 1
+            if count != expected_count:
+                raise ValueError(f"{suite}: expected {expected_count} images, found {count}")
+            db.commit()
+        finally:
+            db.close()
+        output.replace(CACHE / output.name)
+        print(f"{suite}: {count:,} images, {len(texts):,} distinct payloads", flush=True)
+        return sorted(texts.values(), key=lambda item: item["id"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suites", nargs="*", help="Datasets to prepare (default: all)")
+    parser.add_argument("--source", type=Path, help="Local pinned source for a single dataset")
+    parser.add_argument("--update-corpus", action="store_true", help="Refresh the selected generator payloads")
+    args = parser.parse_args()
+    suites = args.suites or list(SOURCES)
+    if any(name not in SOURCES for name in suites) or len(set(suites)) != len(suites):
+        parser.error("select distinct suites from " + ", ".join(SOURCES))
+    if args.source and len(suites) != 1:
+        parser.error("--source takes one suite")
+    refreshed = {suite: prepare(suite, args.source) for suite in suites}
+    if args.update_corpus:
+        path = ROOT.parent / "generator/corpus.json"
+        corpus = json.loads(path.read_text(encoding="utf-8"))
+        original = [p for p in corpus["payloads"] if p["category"] not in SOURCES]
+        seen = {p["text"] for p in original}
+        for suite in SOURCES:
+            for payload in refreshed.get(suite, [p for p in corpus["payloads"] if p["category"] == suite]):
+                if payload["text"] not in seen:
+                    original.append(payload)
+                    seen.add(payload["text"])
+        corpus["payloads"] = original
+        path.write_text(json.dumps(corpus, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

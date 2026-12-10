@@ -5,7 +5,7 @@ for the same text and the same minimum error correction level. The question
 is which generator makes the smallest symbol. Speed is measured too, as a
 secondary result.
 
-The latest results are in [RESULTS.md](RESULTS.md), with every number in
+The last published run is in [RESULTS.md](RESULTS.md), with every number in
 [results.json](results.json).
 
 ## What "smaller" means
@@ -50,7 +50,9 @@ own column.
 - `corpus.json`: the payloads. URLs, a Wi-Fi configuration, contact cards,
   `mailto:`, `tel:`, `SMSTO:` and `geo:` actions, numbers, serials, mixed
   text, Japanese text and one payload of about 1 KB. Every domain, name and
-  number is made up.
+  number in the original examples is made up. The corpus also contains the distinct
+  texts from the [public QR datasets](../datasets/README.md). All runners use the
+  expanded corpus. Published results record the payload count at the time of the run.
 - Every library is called through its automatic entry point,
   with only the level set. The exact call for each is
   in the last table of RESULTS.md. Where a library has a documented switch for
