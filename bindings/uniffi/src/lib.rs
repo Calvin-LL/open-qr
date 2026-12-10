@@ -499,11 +499,11 @@ mod tests {
     #[test]
     fn json_input_reaches_every_option() {
         let qr_code = QrCode::from_json(
-            r#"{
+            r##"{
                 "data": {"segments": [{"numeric": "0123456789"}]},
                 "encoding": {"errorCorrectionLevel": "quartile", "autoUpgradeErrorCorrectionLevel": false},
                 "style": {"base": "square", "backgroundPadding": 2, "modules": {"color": "#1d4ed8"}}
-            }"#
+            }"##
             .into(),
         )
         .unwrap();
