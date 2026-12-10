@@ -131,6 +131,23 @@ impl<'a> BitMatrixParser<'a> {
     /// Port of `readCodewords`: removes the data mask, then reads out every
     /// codeword in the standard two-column zigzag order.
     pub fn read_codewords(&mut self) -> ZXResult<Vec<u8>> {
+        self.read_codewords_inner(None).map(|(cw, _)| cw)
+    }
+
+    /// Reads codewords alongside per-codeword minimum module confidence
+    /// (indexed row-major `y * dimension + x`).
+    pub fn read_codewords_with_confidence(
+        &mut self,
+        module_conf: &[f32],
+    ) -> ZXResult<(Vec<u8>, Vec<f32>)> {
+        let (cw, conf) = self.read_codewords_inner(Some(module_conf))?;
+        Ok((cw, conf.unwrap_or_default()))
+    }
+
+    fn read_codewords_inner(
+        &mut self,
+        module_conf: Option<&[f32]>,
+    ) -> ZXResult<(Vec<u8>, Option<Vec<f32>>)> {
         let format_info = self.read_format_information()?;
         let version = self.read_version()?;
         let dimension = self.bits.height();
@@ -139,9 +156,11 @@ impl<'a> BitMatrixParser<'a> {
         let function_pattern = version.build_function_pattern()?;
         let total = version.total_codewords() as usize;
         let mut result = vec![0u8; total];
+        let mut conf_out = module_conf.map(|_| vec![0.0f32; total]);
         let mut reading_up = true;
         let mut result_offset = 0usize;
         let mut current_byte = 0i32;
+        let mut current_min_conf = f32::INFINITY;
         let mut bits_read = 0i32;
 
         let mut x = dimension as i32 - 1;
@@ -163,14 +182,21 @@ impl<'a> BitMatrixParser<'a> {
                         if self.bits.get(xx, y) != 0 {
                             current_byte |= 1;
                         }
+                        if let Some(mc) = module_conf {
+                            current_min_conf = current_min_conf.min(mc[y * dimension + xx]);
+                        }
                         if bits_read == 8 {
                             if result_offset >= total {
                                 return Err(reader("Did not read all codewords"));
                             }
                             result[result_offset] = current_byte as u8;
+                            if let Some(ref mut co) = conf_out {
+                                co[result_offset] = current_min_conf;
+                            }
                             result_offset += 1;
                             bits_read = 0;
                             current_byte = 0;
+                            current_min_conf = f32::INFINITY;
                         }
                     }
                 }
@@ -182,7 +208,7 @@ impl<'a> BitMatrixParser<'a> {
         if result_offset != total {
             return Err(reader("Did not read all codewords"));
         }
-        Ok(result)
+        Ok((result, conf_out))
     }
 
     /// Port of `remask`: reapplies the mask that was removed earlier (the mask

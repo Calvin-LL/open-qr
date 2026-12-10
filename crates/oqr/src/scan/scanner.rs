@@ -249,6 +249,33 @@ impl DecodeState {
         ];
         Some(vec![(r, pts)])
     }
+
+    fn decode_rgba(
+        &mut self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[(f32, f32, f32, GridCandidate)],
+    ) -> Option<Code> {
+        let (mut r, scale, ox, oy) =
+            self.reader
+                .decode_rgba_candidates(rgba, width, height, candidates)?;
+        if r.result_points.len() < 4 {
+            return None;
+        }
+        r.binary_method = -1;
+        let pts = [
+            r.result_points[1],
+            r.result_points[2],
+            r.result_points[3],
+            r.result_points[0],
+        ];
+        let corners: Corners = pts.map(|p| (p.x / scale + ox, p.y / scale + oy));
+        Some(Code {
+            decoded: r,
+            corners,
+        })
+    }
 }
 
 pub struct Scanner {
@@ -267,6 +294,19 @@ impl Scanner {
     }
 
     pub fn scan_gray(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
+        let mut unused = Vec::new();
+        self.scan_gray_inner(gray, width, height, None, &mut unused)
+    }
+
+    fn scan_gray_inner(
+        &self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        save_candidates: Option<bool>,
+        saved: &mut Vec<(f32, f32, f32, GridCandidate)>,
+    ) -> Result<Vec<Code>, String> {
+        let collect = save_candidates.unwrap_or(false);
         let candidates = self.models.detect(gray, width, height)?;
         let mut decode = self
             .decode
@@ -274,7 +314,15 @@ impl Scanner {
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut codes = Vec::new();
         if !candidates.is_empty() {
-            self.decode_candidates(&mut decode, gray, width, height, &candidates, &mut codes)?;
+            self.decode_candidates(
+                &mut decode,
+                gray,
+                width,
+                height,
+                &candidates,
+                &mut codes,
+                if collect { Some(saved) } else { None },
+            )?;
         }
 
         // On small frames (for example module-resolution symbols with 1-2 px per
@@ -283,7 +331,14 @@ impl Scanner {
         // integer-upscale with nearest-neighbor sampling, pad a quiet zone, and
         // run the classical + grayscale decoders directly without the neural net.
         if codes.is_empty() && width >= 21 && height >= 21 && width.max(height) <= 180 {
-            decode_small_image(&mut decode, gray, width, height, &mut codes);
+            decode_small_image(
+                &mut decode,
+                gray,
+                width,
+                height,
+                &mut codes,
+                if collect { Some(saved) } else { None },
+            );
         }
 
         // On multi-code frames, densely packed symbols can fall inside the SSD
@@ -308,7 +363,15 @@ impl Scanner {
                     break;
                 }
                 let prev_len = codes.len();
-                self.decode_candidates(&mut decode, &masked, width, height, &fresh, &mut codes)?;
+                self.decode_candidates(
+                    &mut decode,
+                    &masked,
+                    width,
+                    height,
+                    &fresh,
+                    &mut codes,
+                    None,
+                )?;
                 if codes.len() == prev_len {
                     break;
                 }
@@ -317,6 +380,7 @@ impl Scanner {
         Ok(codes)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn decode_candidates(
         &self,
         decode: &mut DecodeState,
@@ -325,6 +389,7 @@ impl Scanner {
         height: usize,
         candidates: &[Corners],
         codes: &mut Vec<Code>,
+        mut saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
     ) -> Result<(), String> {
         for candidate in candidates {
             let (crop_data, cw, ch, crop_x, crop_y) = crop_candidate(gray, width, height, candidate);
@@ -443,10 +508,25 @@ impl Scanner {
                     let (results, pad_cands) = decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
                     if let Some(results) = results {
                         push_results(codes, results, 1.0, px, py);
+                        decoded_candidate = true;
                     } else if let Some(results) =
                         decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands)
                     {
                         push_results(codes, results, 1.0, px, py);
+                        decoded_candidate = true;
+                    } else if let Some(ref mut out_saved) = saved {
+                        for c in pad_cands {
+                            out_saved.push((1.0, px as f32, py as f32, c));
+                        }
+                    }
+                }
+            }
+            if !decoded_candidate {
+                if let Some(ref mut out_saved) = saved {
+                    for (scale, _, _, _, grid_cands) in scaled_crops {
+                        for c in grid_cands {
+                            out_saved.push((scale, crop_x as f32, crop_y as f32, c));
+                        }
                     }
                 }
             }
@@ -493,17 +573,30 @@ impl Scanner {
         }
         let gray = &mut guard[..pixels];
         rgba_to_gray_into(rgba, gray);
-        let codes = self.scan_gray(gray, width, height)?;
+        let mut saved_cands = Vec::new();
+        let codes = self.scan_gray_inner(gray, width, height, Some(true), &mut saved_cands)?;
         if !codes.is_empty() || width < 21 || height < 21 {
             return Ok(codes);
         }
 
         // On chromatic frames where luminance lost contrast (monochromatic
-        // lighting, colored ink on white, or colorized modules), retry on
-        // individual RGB channels and max(R, G, B).
+        // lighting, colored ink on white, or colorized modules), first resample
+        // any already-located homographies directly from continuous RGBA across
+        // Y, R, G, B and RGB finder-color distance confidence.
         let stats = channel_stats(rgba, gray);
         if stats.max_chroma < 24 {
             return Ok(codes);
+        }
+
+        if !saved_cands.is_empty() {
+            saved_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+            let mut decode = self
+                .decode
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(code) = decode.decode_rgba(rgba, width, height, &saved_cands) {
+                return Ok(vec![code]);
+            }
         }
 
         let mut order: [(u8, usize); 3] = [
@@ -514,35 +607,83 @@ impl Scanner {
         order.sort_by(|a, b| b.0.cmp(&a.0));
 
         if width.max(height) <= 180 {
+            let (best_range, best_ch) = order[0];
+            if best_range >= 12 && best_range > stats.gray_range {
+                for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
+                    *dst = p[best_ch];
+                }
+                let mut ch_cands = Vec::new();
+                let ch_codes = self.scan_gray_inner(gray, width, height, Some(true), &mut ch_cands)?;
+                if !ch_codes.is_empty() {
+                    return Ok(ch_codes);
+                }
+                if !ch_cands.is_empty() {
+                    ch_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                    let mut decode = self
+                        .decode
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if let Some(code) = decode.decode_rgba(rgba, width, height, &ch_cands) {
+                        return Ok(vec![code]);
+                    }
+                }
+            }
             let mut decode = self
                 .decode
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             let mut out = Vec::new();
-            // Try max(R, G, B) first when multiple channels carry signal, then
-            // each individual channel from highest to lowest contrast.
-            if stats.max_rgb_range >= 12 {
+            let mut extra_cands = Vec::new();
+            // Try max(R, G, B) when luminance found no homography or lost
+            // contrast (for example pure red/blue lighting), and try the
+            // highest-contrast individual channel if max(R, G, B) also found none.
+            if (saved_cands.is_empty() || stats.max_rgb_range > stats.gray_range.saturating_add(24))
+                && stats.max_rgb_range >= 12
+            {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[0].max(p[1]).max(p[2]);
                 }
-                decode_small_image(&mut decode, gray, width, height, &mut out);
+                decode_small_image(
+                    &mut decode,
+                    gray,
+                    width,
+                    height,
+                    &mut out,
+                    Some(&mut extra_cands),
+                );
                 if !out.is_empty() {
                     return Ok(out);
                 }
-            }
-            for (range, ch) in order {
-                if range < 12 {
-                    continue;
+                if !extra_cands.is_empty() {
+                    extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                    if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
+                        return Ok(vec![code]);
+                    }
                 }
+            }
+            if extra_cands.is_empty() && saved_cands.is_empty() && best_range >= 12 {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
-                    *dst = p[ch];
+                    *dst = p[best_ch];
                 }
-                decode_small_image(&mut decode, gray, width, height, &mut out);
+                decode_small_image(
+                    &mut decode,
+                    gray,
+                    width,
+                    height,
+                    &mut out,
+                    Some(&mut extra_cands),
+                );
                 if !out.is_empty() {
                     return Ok(out);
                 }
+                if !extra_cands.is_empty() {
+                    extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                    if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
+                        return Ok(vec![code]);
+                    }
+                }
             }
-            return Ok(out);
+            return Ok(codes);
         }
 
         let (best_range, best_ch) = order[0];
@@ -550,7 +691,21 @@ impl Scanner {
             for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                 *dst = p[best_ch];
             }
-            return self.scan_gray(gray, width, height);
+            let mut extra_cands = Vec::new();
+            let codes = self.scan_gray_inner(gray, width, height, Some(true), &mut extra_cands)?;
+            if !codes.is_empty() {
+                return Ok(codes);
+            }
+            if !extra_cands.is_empty() {
+                extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                let mut decode = self
+                    .decode
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
+                    return Ok(vec![code]);
+                }
+            }
         }
         Ok(codes)
     }
@@ -729,6 +884,7 @@ fn decode_small_image(
     width: usize,
     height: usize,
     codes: &mut Vec<Code>,
+    saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
 ) {
     let min_v = *gray.iter().min().unwrap_or(&0);
     let max_v = *gray.iter().max().unwrap_or(&255);
@@ -781,6 +937,12 @@ fn decode_small_image(
             {
                 codes.push(Code { decoded, corners });
             }
+        }
+    } else if let Some(out_saved) = saved {
+        let scale = factor as f32;
+        let offset = -(pad as f32) / scale;
+        for c in cands {
+            out_saved.push((scale, offset, offset, c));
         }
     }
 }

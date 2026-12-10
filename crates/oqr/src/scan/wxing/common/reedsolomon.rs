@@ -296,6 +296,188 @@ impl ReedSolomonDecoder {
         Ok(())
     }
 
+    /// Corrects both known erasures (indices in `0..received.len()`) and
+    /// unknown errors in place. Requires at least `min_margin` spare syndrome
+    /// bytes (`2 * num_errors + erasures.len() + min_margin <= two_s`) and
+    /// verifies that all syndromes vanish after correction so erasure decoding
+    /// cannot hallucinate codewords on unrecoverable blocks.
+    pub fn decode_with_erasures(
+        &self,
+        received: &mut [i32],
+        two_s: i32,
+        erasures: &[usize],
+        min_margin: usize,
+    ) -> ZXResult<()> {
+        if erasures.is_empty() {
+            return self.decode(received, two_s);
+        }
+        if two_s <= 0 {
+            return Err(reed_solomon("Invalid EC length"));
+        }
+        let two_s_u = two_s as usize;
+        let s = erasures.len();
+        if s + min_margin > two_s_u {
+            return Err(reed_solomon("Too many erasures for required margin"));
+        }
+        let field = &self.field;
+        let n = received.len();
+        let poly = GfPoly::new(received.to_vec());
+
+        // Ascending syndrome polynomial S(z) = sum_{i=0}^{two_s-1} S_i z^i.
+        let mut syn = vec![0i32; two_s_u];
+        let mut no_error = true;
+        for (i, slot) in syn.iter_mut().enumerate() {
+            let eval = poly.evaluate_at(field, field.exp(i as i32 + field.generator_base()));
+            *slot = eval;
+            if eval != 0 {
+                no_error = false;
+            }
+        }
+        if no_error {
+            return Ok(());
+        }
+
+        // Build erasure locator Lambda(z) = prod (1 + X_k z) in ascending order.
+        let mut lambda = vec![1i32];
+        let mut era_locs = Vec::with_capacity(s);
+        for &pos in erasures {
+            if pos >= n {
+                return Err(reed_solomon("Erasure position out of bounds"));
+            }
+            let power = (n - 1 - pos) as i32;
+            if power >= (field.size() - 1) as i32 {
+                return Err(reed_solomon("Erasure power out of field range"));
+            }
+            let xk = field.exp(power);
+            if era_locs.contains(&xk) {
+                return Err(reed_solomon("Duplicate erasure position"));
+            }
+            era_locs.push(xk);
+            lambda = poly_mul_asc(field, &lambda, &[1, xk]);
+        }
+
+        // Forney modified syndrome Xi(z) = S(z) * Lambda(z) mod z^{two_s}.
+        let mut xi = poly_mul_asc(field, &syn, &lambda);
+        xi.truncate(two_s_u);
+        poly_trim_asc(&mut xi);
+
+        // Extended Euclidean algorithm on (z^{two_s}, Xi(z)), stopping when
+        // deg(r) < floor((two_s + s) / 2).
+        let mut r_last = vec![0i32; two_s_u + 1];
+        r_last[two_s_u] = 1;
+        let mut r = xi;
+        let mut t_last = vec![0i32];
+        let mut t = vec![1i32];
+        let r_limit = (two_s_u + s) / 2;
+
+        while !(r.len() == 1 && r[0] == 0) && (r.len() - 1) >= r_limit {
+            let r_prev = r_last;
+            let t_prev = t_last;
+            r_last = r;
+            t_last = t;
+            if r_last.len() == 1 && r_last[0] == 0 {
+                return Err(reed_solomon("r_{i-1} was zero"));
+            }
+            r = r_prev;
+            let d_last = r_last.len() - 1;
+            let inv_lead = field.inverse(r_last[d_last])?;
+            let mut q = vec![0i32; r.len()];
+            while !(r.len() == 1 && r[0] == 0) && (r.len() - 1) >= d_last {
+                let diff = (r.len() - 1) - d_last;
+                let scale = field.multiply(*r.last().unwrap(), inv_lead);
+                q[diff] = GenericGF::add_or_subtract(q[diff], scale);
+                for (i, &rl) in r_last.iter().enumerate() {
+                    r[i + diff] = GenericGF::add_or_subtract(r[i + diff], field.multiply(rl, scale));
+                }
+                poly_trim_asc(&mut r);
+            }
+            poly_trim_asc(&mut q);
+            let qt = poly_mul_asc(field, &q, &t_last);
+            let max_len = qt.len().max(t_prev.len());
+            t = vec![0i32; max_len];
+            for (i, &v) in qt.iter().enumerate() {
+                t[i] = GenericGF::add_or_subtract(t[i], v);
+            }
+            for (i, &v) in t_prev.iter().enumerate() {
+                t[i] = GenericGF::add_or_subtract(t[i], v);
+            }
+            poly_trim_asc(&mut t);
+        }
+
+        if t[0] == 0 {
+            return Err(reed_solomon("sigmaTilde(0) was zero"));
+        }
+        let inv0 = field.inverse(t[0])?;
+        for c in &mut t {
+            *c = field.multiply(*c, inv0);
+        }
+        for c in &mut r {
+            *c = field.multiply(*c, inv0);
+        }
+
+        let num_errors = t.len() - 1;
+        if 2 * num_errors + s + min_margin > two_s_u {
+            return Err(reed_solomon("Exceeded error+erasure margin"));
+        }
+
+        // Chien search for roots of error locator t(z) within codeword bounds.
+        let mut all_locs = era_locs;
+        let mut found_errors = 0usize;
+        if num_errors > 0 {
+            for pos in 0..n {
+                let x = field.exp((n - 1 - pos) as i32);
+                let x_inv = field.inverse(x)?;
+                if poly_eval_asc(field, &t, x_inv) == 0 {
+                    if !all_locs.contains(&x) {
+                        all_locs.push(x);
+                    }
+                    found_errors += 1;
+                }
+            }
+            if found_errors != num_errors {
+                return Err(reed_solomon("Error locator roots outside codeword"));
+            }
+        }
+
+        // Combined locator Psi(z) = Lambda(z) * t(z) and its formal derivative
+        // Psi'(z) over GF(2^m) (even powers vanish, odd powers shift down by 1).
+        let psi = poly_mul_asc(field, &lambda, &t);
+        let mut psi_prime = vec![0i32; psi.len().saturating_sub(1).max(1)];
+        for i in (1..psi.len()).step_by(2) {
+            psi_prime[i - 1] = psi[i];
+        }
+
+        let mut corrected = received.to_vec();
+        for &xk in &all_locs {
+            let xk_inv = field.inverse(xk)?;
+            let num = poly_eval_asc(field, &r, xk_inv);
+            let den = poly_eval_asc(field, &psi_prime, xk_inv);
+            if den == 0 {
+                return Err(reed_solomon("Forney denominator was zero"));
+            }
+            let mut mag = field.multiply(num, field.inverse(den)?);
+            if field.generator_base() == 0 {
+                mag = field.multiply(mag, xk);
+            }
+            let position = n as i32 - 1 - field.log(xk)?;
+            if position < 0 || position as usize >= n {
+                return Err(reed_solomon("Bad error/erasure location"));
+            }
+            corrected[position as usize] =
+                GenericGF::add_or_subtract(corrected[position as usize], mag);
+        }
+
+        // Verify all syndromes vanish on the corrected block.
+        let check_poly = GfPoly::new(corrected.clone());
+        for i in 0..two_s {
+            if check_poly.evaluate_at(field, field.exp(i + field.generator_base())) != 0 {
+                return Err(reed_solomon("Corrected block failed syndrome check"));
+            }
+        }
+        received.copy_from_slice(&corrected);
+        Ok(())
+    }
+
     fn run_euclidean_algorithm(
         &self,
         a: GfPoly,
@@ -413,5 +595,117 @@ impl ReedSolomonDecoder {
             }
         }
         Ok(result)
+    }
+}
+
+fn poly_trim_asc(p: &mut Vec<i32>) {
+    while p.len() > 1 && *p.last().unwrap() == 0 {
+        p.pop();
+    }
+}
+
+fn poly_mul_asc(field: &GenericGF, a: &[i32], b: &[i32]) -> Vec<i32> {
+    let mut out = vec![0i32; a.len() + b.len() - 1];
+    for (i, &ac) in a.iter().enumerate() {
+        if ac == 0 {
+            continue;
+        }
+        for (j, &bc) in b.iter().enumerate() {
+            out[i + j] = GenericGF::add_or_subtract(out[i + j], field.multiply(ac, bc));
+        }
+    }
+    poly_trim_asc(&mut out);
+    out
+}
+
+fn poly_eval_asc(field: &GenericGF, poly: &[i32], x: i32) -> i32 {
+    let mut acc = 0i32;
+    for &c in poly.iter().rev() {
+        acc = GenericGF::add_or_subtract(field.multiply(acc, x), c);
+    }
+    acc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encode_rs_block(field: &GenericGF, data: &[i32], ec_len: usize) -> Vec<i32> {
+        let mut generator = vec![1i32];
+        for i in 0..ec_len {
+            // Multiply by (x + alpha^i) in descending order.
+            let root = field.exp(i as i32 + field.generator_base());
+            let mut next = vec![0i32; generator.len() + 1];
+            for (k, &c) in generator.iter().enumerate() {
+                next[k] ^= c;
+                next[k + 1] ^= field.multiply(c, root);
+            }
+            generator = next;
+        }
+        let mut buf = vec![0i32; data.len() + ec_len];
+        buf[..data.len()].copy_from_slice(data);
+        for i in 0..data.len() {
+            let coef = buf[i];
+            if coef == 0 {
+                continue;
+            }
+            for (j, &g) in generator.iter().enumerate() {
+                buf[i + j] ^= field.multiply(coef, g);
+            }
+        }
+        let mut out = Vec::with_capacity(data.len() + ec_len);
+        out.extend_from_slice(data);
+        out.extend_from_slice(&buf[data.len()..]);
+        out
+    }
+
+    #[test]
+    fn decode_with_erasures_recovers_beyond_half_distance() {
+        let field = GenericGF::qr_code_field_256();
+        let decoder = ReedSolomonDecoder::new(GenericGF::qr_code_field_256());
+        let data: Vec<i32> = (0..11).map(|i| (i * 19 + 7) & 0xff).collect();
+        let ec_len = 22;
+        let codeword = encode_rs_block(&field, &data, ec_len);
+
+        // 18 known erasures exceed standard RS (max 11 errors), but fit 18 + 4 <= 22.
+        let mut corrupted = codeword.clone();
+        let erasures: Vec<usize> = (0..18).map(|i| (i * 2) % codeword.len()).collect();
+        for (k, &pos) in erasures.iter().enumerate() {
+            corrupted[pos] ^= ((k * 37 + 13) & 0xff) as i32 | 1;
+        }
+        assert!(decoder.decode(&mut corrupted.clone(), ec_len as i32).is_err());
+        decoder
+            .decode_with_erasures(&mut corrupted, ec_len as i32, &erasures, 4)
+            .unwrap();
+        assert_eq!(corrupted, codeword);
+
+        // 10 known erasures + 4 unknown errors: 2*4 + 10 + 4 == 22.
+        let mut mixed = codeword.clone();
+        let era_10: Vec<usize> = (0..10).collect();
+        for &pos in &era_10 {
+            mixed[pos] ^= 0x5a;
+        }
+        for pos in [15, 20, 25, 30] {
+            mixed[pos] ^= 0xa5;
+        }
+        assert!(decoder.decode(&mut mixed.clone(), ec_len as i32).is_err());
+        decoder
+            .decode_with_erasures(&mut mixed, ec_len as i32, &era_10, 4)
+            .unwrap();
+        assert_eq!(mixed, codeword);
+
+        // 10 erasures + 5 unknown errors violate min_margin=4 (2*5 + 10 + 4 = 24 > 22).
+        let mut over = mixed.clone();
+        for &pos in &era_10 {
+            over[pos] ^= 0x33;
+        }
+        for pos in [15, 20, 25, 30, 32] {
+            over[pos] ^= 0x77;
+        }
+        assert!(
+            decoder
+                .decode_with_erasures(&mut over, ec_len as i32, &era_10, 4)
+                .is_err()
+        );
     }
 }

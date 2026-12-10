@@ -10,7 +10,8 @@
 use crate::scan::wxing::binarizer::Binarizer;
 use crate::scan::wxing::common::bitmatrix::BitMatrix;
 use crate::scan::wxing::common::grayscale_sampler::{
-    sample_luminance_grid, threshold_luminance_grids,
+    sample_luminance_grid, sample_rgb_grids_soft, threshold_luminance_grids,
+    threshold_luminance_grids_soft,
 };
 use crate::scan::wxing::common::nonplanar_sampler::{affine_for_dimension, fit_nonplanar};
 use crate::scan::wxing::common::perspective_transform::PerspectiveTransform;
@@ -221,6 +222,65 @@ impl QRCodeReader {
                         return Some(result);
                     }
                 }
+            }
+        }
+        // Soft-decision fallback: finder-calibrated skewed thresholds +
+        // per-block combining + errors-and-erasures RS decoding on the top
+        // homography (or top 2 when the first has modest confidence).
+        let soft_limit = if candidates.first().is_some_and(|c| c.score >= 0.70) {
+            1
+        } else {
+            2
+        };
+        for c in candidates.iter().take(soft_limit) {
+            let dim = c.dimension as usize;
+            let Some(lum) =
+                sample_luminance_grid(gray, width, height, c.inverted, dim, &c.transform, 0.0, 0.0)
+            else {
+                continue;
+            };
+            let soft_grids = threshold_luminance_grids_soft(&lum, dim);
+            if let Some((decoder_result, idx)) = self.decoder.decode_soft_grids(&soft_grids) {
+                return Some(self.finish_decoded_result(
+                    decoder_result,
+                    &soft_grids[idx].0,
+                    c.points.to_vec(),
+                ));
+            }
+        }
+        None
+    }
+
+    /// Resamples saved high-confidence homographies directly from continuous
+    /// RGBA pixels across Y, R, G, B channels and RGB finder-color distance
+    /// confidence, decoding with per-block combining and RS erasures.
+    pub fn decode_rgba_candidates(
+        &mut self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[(f32, f32, f32, GridCandidate)],
+    ) -> Option<(DecodeResult, f32, f32, f32)> {
+        for &(scale, ox, oy, ref c) in candidates.iter().take(3) {
+            let dim = c.dimension as usize;
+            let soft_grids = sample_rgb_grids_soft(
+                rgba,
+                width,
+                height,
+                c.inverted,
+                dim,
+                &c.transform,
+                scale,
+                ox,
+                oy,
+            );
+            if let Some((decoder_result, idx)) = self.decoder.decode_soft_grids(&soft_grids) {
+                let res = self.finish_decoded_result(
+                    decoder_result,
+                    &soft_grids[idx].0,
+                    c.points.to_vec(),
+                );
+                return Some((res, scale, ox, oy));
             }
         }
         None
@@ -599,12 +659,10 @@ impl QRCodeReader {
     pub(crate) fn decode_sampled_bits(
         &mut self,
         mut bits: BitMatrix,
-        mut points: Vec<ResultPoint>,
+        points: Vec<ResultPoint>,
     ) -> Option<DecodeResult> {
         #[cfg(feature = "metadata")]
-        let dimension = bits.width();
-        #[cfg(feature = "metadata")]
-        let sampled = bits.as_slice().to_vec();
+        let snapshot = BitMatrix::from_bits(bits.width(), bits.height(), bits.as_slice()).ok()?;
         let decoder_result = match self.decoder.decode(&mut bits) {
             Ok(r) => r,
             Err(_) => {
@@ -613,6 +671,19 @@ impl QRCodeReader {
                 return None;
             }
         };
+        #[cfg(feature = "metadata")]
+        let bits_for_meta = &snapshot;
+        #[cfg(not(feature = "metadata"))]
+        let bits_for_meta = &bits;
+        Some(self.finish_decoded_result(decoder_result, bits_for_meta, points))
+    }
+
+    fn finish_decoded_result(
+        &mut self,
+        decoder_result: crate::scan::wxing::result::DecoderResult,
+        sampled_bits: &BitMatrix,
+        mut points: Vec<ResultPoint>,
+    ) -> DecodeResult {
         // For a mirrored code, swap the bottom-left and top-right corners back
         if let Some(meta) = decoder_result.other {
             if meta.mirrored && points.len() >= 3 {
@@ -624,6 +695,8 @@ impl QRCodeReader {
 
         #[cfg(feature = "metadata")]
         let packed = {
+            let dimension = sampled_bits.width();
+            let sampled = sampled_bits.as_slice();
             let mirrored = decoder_result.other.is_some_and(|meta| meta.mirrored);
             let mut packed = vec![0; sampled.len().div_ceil(8)];
             for (index, &bit) in sampled.iter().enumerate() {
@@ -638,14 +711,15 @@ impl QRCodeReader {
             }
             packed
         };
+        #[cfg(not(feature = "metadata"))]
+        let _ = sampled_bits;
         self.set_succ_fix(&points);
-        let result = DecodeResult::from_grid(
+        DecodeResult::from_grid(
             decoder_result,
             points,
             #[cfg(feature = "metadata")]
             packed,
-        );
-        Some(result)
+        )
     }
 
     fn set_decoder_fix(&mut self, possible_fix: f32, border: &[ResultPoint]) {

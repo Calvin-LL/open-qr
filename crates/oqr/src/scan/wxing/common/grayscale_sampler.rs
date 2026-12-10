@@ -203,3 +203,319 @@ pub fn threshold_luminance_grids(lum: &[f32], d: usize) -> Vec<BitMatrix> {
     }
     grids
 }
+
+/// Computes the median dark and light values across the three 7x7 finder
+/// patterns in a sampled `d x d` module grid.
+fn finder_medians(vals: &[f32], d: usize) -> Option<(f32, f32)> {
+    if d < 21 || vals.len() != d * d {
+        return None;
+    }
+    let mut dark = Vec::with_capacity(99);
+    let mut light = Vec::with_capacity(48);
+    for &(fx, fy) in &[(0usize, 0usize), (d - 7, 0), (0, d - 7)] {
+        for dy in 0..7 {
+            let row = (fy + dy) * d + fx;
+            for dx in 0..7 {
+                let is_border = dx == 0 || dx == 6 || dy == 0 || dy == 6;
+                let is_center = (2..=4).contains(&dx) && (2..=4).contains(&dy);
+                let v = vals[row + dx];
+                if is_border || is_center {
+                    dark.push(v);
+                } else {
+                    light.push(v);
+                }
+            }
+        }
+    }
+    dark.sort_by(|a, b| a.total_cmp(b));
+    light.sort_by(|a, b| a.total_cmp(b));
+    Some((dark[dark.len() / 2], light[light.len() / 2]))
+}
+
+/// Estimates representative dark and light module values from the three
+/// 7x7 finder patterns in a sampled `d x d` module grid, requiring at least
+/// 3 levels of contrast.
+pub fn finder_dark_light(vals: &[f32], d: usize) -> Option<(f32, f32)> {
+    let (dark_med, light_med) = finder_medians(vals, d)?;
+    if (light_med - dark_med).abs() >= 3.0 {
+        Some((dark_med, light_med))
+    } else {
+        None
+    }
+}
+
+/// Builds thresholded `(BitMatrix, module_confidence)` grids from a sampled
+/// module plane using local contrast and finder-calibrated skewed thresholds.
+pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, Vec<f32>)> {
+    let mut min_v = f32::INFINITY;
+    let mut max_v = f32::NEG_INFINITY;
+    for &v in lum {
+        if v < min_v {
+            min_v = v;
+        }
+        if v > max_v {
+            max_v = v;
+        }
+    }
+    let full_range = max_v - min_v;
+    if full_range < 3.0 {
+        return Vec::new();
+    }
+
+    let (dark_ref, light_ref) = finder_dark_light(lum, d).unwrap_or((min_v, max_v));
+    let ref_range = light_ref - dark_ref;
+
+    let mut grids = Vec::with_capacity(10);
+
+    // Local adaptive threshold with margin confidence (handles uneven lighting).
+    let integ = build_integral(lum, d);
+    let lo = min_v + 0.15 * full_range;
+    let hi = max_v - 0.15 * full_range;
+    if let Ok(mut bits) = BitMatrix::square(d) {
+        let mut conf = vec![0.0f32; d * d];
+        for y in 0..d {
+            let row = y * d;
+            for x in 0..d {
+                let v = lum[row + x];
+                let t = box_mean(&integ, d, x, y, 4).clamp(lo, hi);
+                if v < t {
+                    bits.set(x, y);
+                }
+                conf[row + x] = (v - t).abs();
+            }
+        }
+        grids.push((bits, conf));
+    }
+
+    // Finder-calibrated skewed global thresholds (handles asymmetric color
+    // darkening/lightening, glare, and washed-out modules).
+    const SKEW_FRACS: [f32; 9] = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88, 0.06, 0.94];
+    if ref_range.abs() >= 3.0 {
+        let dark_below = ref_range > 0.0;
+        for &frac in &SKEW_FRACS {
+            let t = dark_ref + frac * ref_range;
+            let Ok(mut bits) = BitMatrix::square(d) else {
+                continue;
+            };
+            let mut conf = vec![0.0f32; d * d];
+            for y in 0..d {
+                let row = y * d;
+                for x in 0..d {
+                    let v = lum[row + x];
+                    if if dark_below { v < t } else { v > t } {
+                        bits.set(x, y);
+                    }
+                    conf[row + x] = (v - t).abs();
+                }
+            }
+            grids.push((bits, conf));
+        }
+    }
+    grids
+}
+
+#[inline]
+fn bilinear_sample_rgba(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    fx: f32,
+    fy: f32,
+) -> [f32; 3] {
+    let x = (fx - 0.5).clamp(0.0, (width - 1) as f32);
+    let y = (fy - 0.5).clamp(0.0, (height - 1) as f32);
+    let x0 = x.floor() as usize;
+    let y0 = y.floor() as usize;
+    let x1 = (x0 + 1).min(width - 1);
+    let y1 = (y0 + 1).min(height - 1);
+    let tx = x - x0 as f32;
+    let ty = y - y0 as f32;
+    let i00 = (y0 * width + x0) * 4;
+    let i10 = (y0 * width + x1) * 4;
+    let i01 = (y1 * width + x0) * 4;
+    let i11 = (y1 * width + x1) * 4;
+    let mut out = [0.0f32; 3];
+    for c in 0..3 {
+        let v00 = rgba[i00 + c] as f32;
+        let v10 = rgba[i10 + c] as f32;
+        let v01 = rgba[i01 + c] as f32;
+        let v11 = rgba[i11 + c] as f32;
+        let top = v00 + (v10 - v00) * tx;
+        let bot = v01 + (v11 - v01) * tx;
+        out[c] = top + (bot - top) * ty;
+    }
+    out
+}
+
+/// Samples continuous RGB values at every module center of a saved candidate
+/// homography and builds soft `(BitMatrix, module_confidence)` grids across
+/// Y, R, G, B and RGB finder-color distance confidence.
+#[allow(clippy::too_many_arguments)]
+pub fn sample_rgb_grids_soft(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    inverted: bool,
+    dimension: usize,
+    transform: &PerspectiveTransform,
+    scale: f32,
+    offset_x: f32,
+    offset_y: f32,
+) -> Vec<(BitMatrix, Vec<f32>)> {
+    if width < 2 || height < 2 || dimension < 21 || scale <= 0.0 {
+        return Vec::new();
+    }
+    let n = dimension * dimension;
+    let mut ch_r = vec![0.0f32; n];
+    let mut ch_g = vec![0.0f32; n];
+    let mut ch_b = vec![0.0f32; n];
+    let mut ch_y = vec![0.0f32; n];
+    let mut points = vec![0.0f32; dimension << 1];
+    let inv_scale = 1.0 / scale;
+
+    for y in 0..dimension {
+        let y_val = y as f32 + 0.5;
+        for x in 0..dimension {
+            points[x << 1] = x as f32 + 0.5;
+            points[(x << 1) + 1] = y_val;
+        }
+        transform.transform_points(&mut points);
+        let row = y * dimension;
+        for x in 0..dimension {
+            let ox = points[x << 1] * inv_scale + offset_x;
+            let oy = points[(x << 1) + 1] * inv_scale + offset_y;
+            let mut rgb = bilinear_sample_rgba(rgba, width, height, ox, oy);
+            if inverted {
+                rgb = [255.0 - rgb[0], 255.0 - rgb[1], 255.0 - rgb[2]];
+            }
+            ch_r[row + x] = rgb[0];
+            ch_g[row + x] = rgb[1];
+            ch_b[row + x] = rgb[2];
+            ch_y[row + x] = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+        }
+    }
+
+    let mut grids = Vec::new();
+    let planes: [&[f32]; 4] = [&ch_y, &ch_r, &ch_g, &ch_b];
+    const SKEW_FRACS: [f32; 9] = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88, 0.06, 0.94];
+    for plane in planes {
+        let Some((dark_ref, light_ref)) = finder_dark_light(plane, dimension) else {
+            continue;
+        };
+        let range = light_ref - dark_ref;
+        let dark_below = range > 0.0;
+
+        // Local adaptive and mild unsharp / deconvolved views on each channel
+        // (matching `threshold_luminance_grids`, so chromatic channels get the
+        // same optical-deblurring and uneven-lighting recovery as grayscale).
+        let mut pmin = f32::INFINITY;
+        let mut pmax = f32::NEG_INFINITY;
+        for &v in plane {
+            pmin = pmin.min(v);
+            pmax = pmax.max(v);
+        }
+        let prange = pmax - pmin;
+        if prange >= 3.0 {
+            let integ = build_integral(plane, dimension);
+            let lo = pmin + 0.15 * prange;
+            let hi = pmax - 0.15 * prange;
+            for &(blur_kind, alpha, th_r) in &[(0u8, 0.0f32, 4usize), (1, 1.2, 4), (1, 2.5, 4)] {
+                let Ok(mut bits) = BitMatrix::square(dimension) else {
+                    continue;
+                };
+                let mut conf = vec![0.0f32; n];
+                for y in 0..dimension {
+                    let row = y * dimension;
+                    for x in 0..dimension {
+                        let v = plane[row + x];
+                        let val = if blur_kind == 0 {
+                            v
+                        } else {
+                            v + alpha * (v - gaussian_3x3(plane, dimension, x, y))
+                        };
+                        let t = box_mean(&integ, dimension, x, y, th_r).clamp(lo, hi);
+                        if if dark_below { val < t } else { val > t } {
+                            bits.set(x, y);
+                        }
+                        conf[row + x] = (val - t).abs();
+                    }
+                }
+                grids.push((bits, conf));
+            }
+        }
+
+        for &frac in &SKEW_FRACS {
+            let t = dark_ref + frac * range;
+            let Ok(mut bits) = BitMatrix::square(dimension) else {
+                continue;
+            };
+            let mut conf = vec![0.0f32; n];
+            for idx in 0..n {
+                let v = plane[idx];
+                if if dark_below { v < t } else { v > t } {
+                    bits.set(idx % dimension, idx / dimension);
+                }
+                conf[idx] = (v - t).abs();
+            }
+            grids.push((bits, conf));
+        }
+    }
+
+    // Color-distance confidence relative to finder dark/light reference RGB:
+    // modules painted with an off-axis color sit far from both clean references
+    // and get prioritized as RS erasures.
+    if let (Some((rd, rl)), Some((gd, gl)), Some((bd, bl))) = (
+        finder_medians(&ch_r, dimension),
+        finder_medians(&ch_g, dimension),
+        finder_medians(&ch_b, dimension),
+    ) {
+        let dv = [rl - rd, gl - gd, bl - bd];
+        let len = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
+        if len >= 4.0 {
+            let mut dist_conf = vec![0.0f32; n];
+            let mut nearest_bits = BitMatrix::square(dimension).ok();
+            for idx in 0..n {
+                let d0 = ((ch_r[idx] - rd).powi(2)
+                    + (ch_g[idx] - gd).powi(2)
+                    + (ch_b[idx] - bd).powi(2))
+                .sqrt();
+                let d1 = ((ch_r[idx] - rl).powi(2)
+                    + (ch_g[idx] - gl).powi(2)
+                    + (ch_b[idx] - bl).powi(2))
+                .sqrt();
+                dist_conf[idx] = -d0.min(d1) / len;
+                if d0 < d1 {
+                    if let Some(ref mut nb) = nearest_bits {
+                        nb.set(idx % dimension, idx / dimension);
+                    }
+                }
+            }
+            if let Some(nb) = nearest_bits {
+                grids.push((nb, dist_conf.clone()));
+            }
+            // Pair Y/R/G/B midpoint and skewed grids with RGB distance confidence.
+            for plane in planes {
+                let Some((dark_ref, light_ref)) = finder_dark_light(plane, dimension) else {
+                    continue;
+                };
+                let range = light_ref - dark_ref;
+                let dark_below = range > 0.0;
+                for &frac in &[0.5f32, 0.3, 0.7] {
+                    let t = dark_ref + frac * range;
+                    let Ok(mut bits) = BitMatrix::square(dimension) else {
+                        continue;
+                    };
+                    for idx in 0..n {
+                        let v = plane[idx];
+                        if if dark_below { v < t } else { v > t } {
+                            bits.set(idx % dimension, idx / dimension);
+                        }
+                    }
+                    grids.push((bits, dist_conf.clone()));
+                }
+            }
+        }
+    }
+
+    grids
+}
