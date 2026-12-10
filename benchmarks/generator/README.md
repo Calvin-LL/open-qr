@@ -107,8 +107,8 @@ npm run report        # writes results.json and RESULTS.md
 
 `npm run bench` runs those three steps in order.
 
-The Python libraries are optional. `report.mjs` includes them when
-`out/python.json` exists:
+The Python libraries are optional. The report includes `out/python.json` when
+it covers the current corpus at all four levels. To refresh it:
 
 ```sh
 python3 -m venv .venv
@@ -118,7 +118,7 @@ npm run report
 ```
 
 Pass `--no-timing` to any runner (`run.mjs`, `run.py`, or the Rust binary
-after `--`) to get the sizes in a few seconds without the speed numbers.
+after `--`) to collect sizes without the speed measurements.
 
 ## Files
 

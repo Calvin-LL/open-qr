@@ -323,15 +323,31 @@ function countLosses(summaries) {
 
 function main() {
   const corpus = readJson("./corpus.json");
-  const runs = [readJson("./out/rust.json"), readJson("./out/js.json"), readOptionalJson("./out/python.json")].filter(
-    (run) => run !== undefined,
-  );
+  const payloads = corpus.payloads;
+  const cases = payloads.flatMap((payload) => LEVELS.map((level) => ({ payload, level })));
+  const keys = cases.map(({ payload, level }) => caseKey(payload.id, level));
+  const runs = [];
+  for (const name of ["rust", "js", "python"]) {
+    const path = `./out/${name}.json`;
+    const run = name === "python" ? readOptionalJson(path) : readJson(path);
+    if (!run) continue;
+    const measurements = indexResults(run.results);
+    const complete = run.libraries.every(({ id }) => {
+      const entries = measurements.get(id);
+      return entries?.size === keys.length && keys.every((key) => entries.has(key));
+    });
+    if (complete) {
+      runs.push(run);
+    } else if (name === "python") {
+      console.warn("Skipping Python results from a different corpus. Rerun run.py to include Python.");
+    } else {
+      throw new Error(`Results in ${path} do not cover the current corpus. Rerun npm run bench:${name}.`);
+    }
+  }
   const rust = runs[0];
   const libraries = runs.flatMap((run) => run.libraries);
   const results = runs.flatMap((run) => run.results);
   const index = indexResults(results);
-  const payloads = corpus.payloads;
-  const cases = payloads.flatMap((payload) => LEVELS.map((level) => ({ payload, level })));
   // oqr with options changed is not another generator: it gets rows in the
   // summary and stays out of the headline counts
   const others = libraries.filter((library) => !library.id.startsWith(OQR));
