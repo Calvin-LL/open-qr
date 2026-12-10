@@ -16,6 +16,7 @@ const suites = [
   ["photos", "Photos"],
   ["upstream", "ZXing set"],
   ["eu-dcc", "EU certificates"],
+  ["opencv", "OpenCV"],
 ].filter(([suite]) => rows.some(row => row.suite === suite));
 const native = metadata.native ?? {};
 

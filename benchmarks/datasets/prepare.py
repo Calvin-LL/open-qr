@@ -13,6 +13,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
 EU_REV = "4a62c8d9a9a57c29b3b83ee6bf2b1e03d4d88e79"
+OPENCV_REV = "0727b96905fadb9a4dc586d0b31124738c0956fa"
 EU_URL = f"https://codeload.github.com/eu-digital-green-certificates/dgc-testdata/zip/{EU_REV}"
 
 
@@ -51,7 +52,31 @@ def eu_dcc(source, temporary):
             yield {"id": case_id, "group": "EU certificates", "expected": text, "source": name[len(prefix):]}, png
 
 
-SOURCES = {"eu-dcc": (eu_dcc, 488)}
+def opencv(source, temporary):
+    root_url = f"https://raw.githubusercontent.com/opencv/opencv_extra/{OPENCV_REV}/testdata/cv/qrcode/"
+
+    def read(path):
+        if source is not None:
+            return (source / path).read_bytes()
+        with urllib.request.urlopen(root_url + path, timeout=120) as response:
+            return response.read()
+
+    for group in ("", "curved", "close", "monitor", "multiple", "encode"):
+        directory = group + "/" if group else ""
+        manifest = json.loads(read(directory + "dataset_config.json"))
+        for row in next(iter(manifest.values())):
+            path = directory + row["image_name"]
+            case = {"id": "opencv-" + path.rsplit(".", 1)[0].replace("/", "-"),
+                    "group": group or "single", "source": path, "expected": row["info"]}
+            if "x" in row:
+                xs, ys = row["x"], row["y"]
+                if not isinstance(row["info"], list):
+                    xs, ys = [xs], [ys]
+                case["corners"] = [list(zip(x, y)) for x, y in zip(xs, ys)]
+            yield case, read(path)
+
+
+SOURCES = {"eu-dcc": (eu_dcc, 488), "opencv": (opencv, 70)}
 
 
 def prepare(suite, source):

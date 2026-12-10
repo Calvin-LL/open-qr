@@ -8,6 +8,7 @@ import { isDeepStrictEqual, parseArgs } from "node:util";
 import { PNG } from "pngjs";
 import { bundledSuites, fixtureCases, suiteCases } from "./corpus.mjs";
 import { createDecoders } from "./decoders.mjs";
+import { score } from "./score.mjs";
 
 const { values } = parseArgs({ options: {
   "zxing-dir": { type: "string" },
@@ -36,12 +37,6 @@ async function measure(scan, frame) {
   const ms = performance.now() - start;
   if (!error) assert.ok(Array.isArray(texts) && texts.every(text => typeof text === "string"));
   return { texts, error, ms };
-}
-
-function score(texts, { expected, suite }) {
-  if (expected === undefined) return texts.length ? "false positive" : "clear";
-  if (texts.includes(expected)) return suite !== "upstream" && texts.length > 1 ? "extra text" : "hit";
-  return texts.length ? "other text" : "miss";
 }
 
 const { readers, close } = await createDecoders();

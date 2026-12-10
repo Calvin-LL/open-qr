@@ -5,18 +5,13 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { score } from "./score.mjs";
 
 const [resultsFile, frames, name, scansFile, label, note] = process.argv.slice(2);
 assert.ok(note, "usage: node add-native.mjs <results.json> <frames> <name> <scans.json> <label> <note>");
 
 async function readJson(file) {
   return JSON.parse(await readFile(file, "utf8"));
-}
-
-function score(texts, { expected, suite }) {
-  if (expected === undefined) return texts.length ? "false positive" : "clear";
-  if (texts.includes(expected)) return suite !== "upstream" && texts.length > 1 ? "extra text" : "hit";
-  return texts.length ? "other text" : "miss";
 }
 
 const results = await readJson(resultsFile);

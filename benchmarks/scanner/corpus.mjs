@@ -70,7 +70,7 @@ export async function* upstreamCases(directory = fileURLToPath(new URL("./fixtur
 }
 
 export const bundledSuites = ["synthetic", "large", "camera", "styled", "negative", "photos", "upstream"];
-export const datasetSuites = ["eu-dcc"];
+export const datasetSuites = ["eu-dcc", "opencv"];
 
 function* datasetCases(suite) {
   const path = fileURLToPath(new URL(`../datasets/cache/${suite}.sqlite`, import.meta.url));

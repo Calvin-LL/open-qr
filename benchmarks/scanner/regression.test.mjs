@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Scanner } from "../../packages/js/dist/scan.js";
 import { cameraFrame } from "./camera.mjs";
 import { fixtureCases } from "./corpus.mjs";
+import { score } from "./score.mjs";
 import { tileSize } from "./styled.mjs";
 
 test("the scanner recovers labeled distortions and rejects no-code frames", async () => {
@@ -99,4 +100,14 @@ test("qr.rs quiet-zone pairs preserve the symbol and colored logos stay centered
     assert.equal(colored > 0, logo === "color");
     assert.deepEqual((scanner.scan(padded)).map(code => code.text), ["https://example.org/ticket/73"]);
   }
+});
+
+test("multi-code frames require every labeled occurrence in any order", () => {
+  const row = { suite: "opencv", expected: ["left", "right", "left"] };
+  assert.equal(score(["right", "left", "left"], row), "hit");
+  assert.equal(score(["left", "right"], row), "partial");
+  assert.equal(score(["right", "left", "wrong"], row), "partial");
+  assert.equal(score(["left", "right", "left", "extra"], row), "extra text");
+  assert.equal(score(["wrong"], row), "other text");
+  assert.equal(score([], row), "miss");
 });
