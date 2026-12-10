@@ -5,7 +5,7 @@
 
 use oqr::generate::{
     EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
-    ShiftJis, Style,
+    Style,
 };
 use oqr::scan::Scanner;
 use serde::{Deserialize, Serialize};
@@ -190,17 +190,16 @@ fn oqr_preserve(text: &str, level: char) -> Option<Symbol> {
 fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
     let mut input = oqr_input(text, level, false);
     input.encoding.segmentation = Segmentation::Uniform;
-    input.encoding.shift_jis = ShiftJis::Never;
     let qr_code = QrCode::new(&input, None).ok()?;
     black_box(qr_code.svg());
     Some(oqr_symbol(&qr_code))
 }
 
-/// oqr's defaults plus Shift JIS bytes behind an ECI, which is off by
-/// default because many readers ignore the ECI.
-fn oqr_shift_jis(text: &str, level: char) -> Option<Symbol> {
+/// oqr's defaults plus Byte segments in whichever ECI charset makes the
+/// symbol smaller, which is off by default because many readers ignore ECIs.
+fn oqr_auto_eci(text: &str, level: char) -> Option<Symbol> {
     let mut input = oqr_input(text, level, true);
-    input.encoding.shift_jis = ShiftJis::WhenSmaller;
+    input.encoding.auto_eci = true;
     let qr_code = QrCode::new(&input, None).ok()?;
     black_box(qr_code.svg());
     Some(oqr_symbol(&qr_code))
@@ -345,18 +344,18 @@ const LIBRARIES: [Library; 10] = [
         svg: Some(oqr_preserve),
     },
     Library {
-        id: "oqr-shift-jis",
-        name: "oqr, Shift JIS on",
+        id: "oqr-auto-eci",
+        name: "oqr, ECIs on",
         package: "oqr",
-        mode: "as oqr, with ShiftJis::WhenSmaller: short Japanese runs as Shift JIS bytes behind an ECI when that makes the symbol smaller",
+        mode: "as oqr, with autoEci: Byte segments in another charset than UTF-8, declared by an ECI, when that makes the symbol smaller",
         encode: None,
-        svg: Some(oqr_shift_jis),
+        svg: Some(oqr_auto_eci),
     },
     Library {
         id: "oqr-single-mode",
         name: "oqr, single mode",
         package: "oqr",
-        mode: "as oqr with the text as given, but Segmentation::Uniform and ShiftJis::Never: one segment in the densest mode that holds every character, the baseline for what mixed encoding saves",
+        mode: "as oqr with the text as given, but Segmentation::Uniform: one segment in the densest mode that holds every character, the baseline for what mixed encoding saves",
         encode: None,
         svg: Some(oqr_single_mode),
     },

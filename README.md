@@ -133,7 +133,7 @@ A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shif
 | Another charset behind its ECI | 6 of 11 at best (the ISO-8859 family, Shift JIS, Big5), down to 2 of 11 (GB18030) |
 | Another charset with no ECI | 0 of 11 for most, 5 of 11 at best |
 
-jsQR, qr-scanner, quirc and qr-scanner-wechat ignore the ECI and decode the bytes as something else, and qrcode-reader fails outright. So no ECI is in the search by default. For Japanese text where every module counts and the reader is known, `shiftJis: "when-smaller"` (`ShiftJis::WhenSmaller`) writes short Japanese runs as Shift JIS bytes behind an ECI, only when the code comes out a version smaller or gains an error correction level.
+jsQR, qr-scanner, quirc and qr-scanner-wechat ignore the ECI and decode the bytes as something else, and qrcode-reader fails outright. So no ECI is in the search by default. Where every module counts and the reader is known, `autoEci: true` (`auto_eci` in Rust) adds them to the search: the ISO 8859 family, Windows-1250, 1251, 1252 and 1256, code page 437, Shift JIS, GB2312 and UTF-16. A charset is used only when the code comes out a version smaller or gains an error correction level, and the code then declares it with its ECI.
 
 Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanji or kana takes 13 bits where UTF-8 takes 24. It is not universal either. In the same test a code in Kanji mode alone was read by 7 of the 11 decoders, and one mixing Kanji mode with UTF-8 bytes by 5. When a code has to work in every reader, `kanjiMode: "never"` (`KanjiMode::Never`) writes Japanese text as UTF-8 bytes, which 10 of the 11 read, at the cost of a larger code.
 
@@ -142,7 +142,7 @@ Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanj
 33 realistic payloads (URLs, Wi-Fi and contact cards, order numbers, serials, Japanese text, a 1 KB paragraph) at all four error correction levels make 132 cases. Each was encoded by oqr and by 21 configurations of 18 other generators in Rust, JavaScript and Python. Smaller means a lower version at the same minimum error correction level.
 
 - oqr made the smallest symbol, alone or tied, in **122 of 132** cases.
-- The ten losses have two causes. In nine, qr-image with its `parse_url` option is one version smaller on a URL because it also writes the scheme in upper case (`HTTPS://`), which oqr leaves as written. In one, a Japanese sentence at level L, zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes; oqr matches them with `ShiftJis::WhenSmaller`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
+- The ten losses have two causes. In nine, qr-image with its `parse_url` option is one version smaller on a URL because it also writes the scheme in upper case (`HTTPS://`), which oqr leaves as written. In one, a Japanese sentence at level L, zxing-cpp, rxing in compact mode and segno are one version smaller by writing Shift JIS bytes; oqr matches them with `autoEci`, which is off by default because many readers get such codes wrong (see [ECIs](#what-oqr-does-not-do-by-default-ecis)).
 - Every other generator was larger than oqr in at least one case.
 - All 264 oqr symbols were read back correctly by an independent decoder (rxing) as well as by oqr's own scanner.
 
@@ -164,7 +164,7 @@ Across all 132 cases:
 | **oqr** | | | | **baseline** |
 | oqr, text as given | 124 | 8 | 0 | +0.9% |
 | oqr, single mode | 100 | 32 | 0 | +4.1% |
-| oqr, Shift JIS on | 131 | 0 | 1 | -0.1% |
+| oqr, ECIs on | 131 | 0 | 1 | -0.1% |
 | zxing-wasm 3.1.8 (zxing-cpp) | 123 | 8 | 1 | +0.8% |
 | rxing 0.9.4, `QR_COMPACT` | 123 | 8 | 1 | +0.8% |
 | lean-qr 2.7.4 | 124 | 8 | 0 | +0.9% |

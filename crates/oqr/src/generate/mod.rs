@@ -4,6 +4,7 @@
 mod bit_buffer;
 pub mod canvas;
 mod data_mode;
+mod eci;
 pub mod error_correction;
 mod format_info;
 mod gb2312;
@@ -25,7 +26,7 @@ pub use error_correction::ErrorCorrectionLevel;
 pub use image_data::ImageData;
 pub use input::{
     EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, InputSegment, KanjiMode, Segmentation,
-    ShiftJis, StructuredAppend, Style, StyleBase, StyleInput, SvgOptions,
+    StructuredAppend, Style, StyleBase, StyleInput, SvgOptions,
 };
 pub use mask::MaskPattern;
 pub use qr_code::{

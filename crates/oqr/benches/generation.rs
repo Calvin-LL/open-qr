@@ -32,7 +32,7 @@ fn generate(content: &str, neighbor_style: ModuleRectNeighborStyle) -> QrCode {
                 mask_pattern: None,
                 segmentation: Segmentation::Optimal,
                 auto_capitalize_domain: false,
-                shift_jis: oqr::generate::ShiftJis::Never,
+                auto_eci: false,
                 kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {
@@ -75,7 +75,7 @@ fn generate_with_image(content: &str, image: &ImageData) -> QrCode {
                 mask_pattern: None,
                 segmentation: Segmentation::Optimal,
                 auto_capitalize_domain: false,
-                shift_jis: oqr::generate::ShiftJis::Never,
+                auto_eci: false,
                 kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {

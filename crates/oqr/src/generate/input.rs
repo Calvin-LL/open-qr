@@ -201,26 +201,6 @@ pub enum KanjiMode {
     Never,
 }
 
-/// Which charset the Byte segments of `InputData::Text` are written in.
-/// Kanji mode already takes 13 bits a character, but switching into it costs
-/// a header, so a few kanji or kana between other text are cheaper as
-/// bytes: two each in Shift JIS where UTF-8 takes three.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "kebab-case")]
-pub enum ShiftJis {
-    /// Always UTF-8, with no ECI. The default, because many readers ignore
-    /// ECIs and show Shift JIS bytes as garbage.
-    #[default]
-    Never,
-    /// Shift JIS when it pays off: the code drops to a smaller version, or
-    /// stays the same size and gains an error correction level. The symbol
-    /// then declares Shift JIS with an ECI, which a reader has to support
-    /// to show the text right. Needs `Segmentation::Optimal`.
-    WhenSmaller,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
@@ -246,8 +226,16 @@ pub struct EncodingOptions {
     /// takes 8. The scheme, path, query and fragment are never changed. Off,
     /// the text is always encoded exactly as given.
     pub auto_capitalize_domain: bool,
-    /// Whether Japanese text may go in Shift JIS bytes.
-    pub shift_jis: ShiftJis,
+    /// Write the Byte segments of `InputData::Text` in another charset than
+    /// UTF-8 when that pays off: the code drops to a smaller version, or
+    /// stays the same size and gains an error correction level. Shift JIS
+    /// and GB2312 take two bytes a character where UTF-8 takes three, and
+    /// the ISO 8859 and Windows code pages one where UTF-8 takes two. The
+    /// code then declares the charset with an ECI.
+    ///
+    /// Off by default, because many readers ignore ECIs and show such text
+    /// as garbage. Needs `Segmentation::Optimal`.
+    pub auto_eci: bool,
     /// Whether text may go in Kanji mode.
     pub kanji_mode: KanjiMode,
 }
@@ -261,7 +249,7 @@ impl Default for EncodingOptions {
             mask_pattern: None,
             segmentation: Segmentation::Optimal,
             auto_capitalize_domain: true,
-            shift_jis: ShiftJis::Never,
+            auto_eci: false,
             kanji_mode: KanjiMode::Auto,
         }
     }

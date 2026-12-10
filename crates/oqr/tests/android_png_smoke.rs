@@ -29,7 +29,7 @@ fn android_config_round_trips() {
                 mask_pattern: None,
                 segmentation: Segmentation::Optimal,
                 auto_capitalize_domain: false,
-                shift_jis: oqr::generate::ShiftJis::Never,
+                auto_eci: false,
                 kanji_mode: oqr::generate::KanjiMode::Auto,
             },
             style: Style {

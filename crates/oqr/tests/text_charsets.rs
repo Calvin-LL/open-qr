@@ -1,19 +1,19 @@
-//! Japanese text goes in Shift JIS bytes only when the code gets smaller or
-//! sturdier for it.
+//! Text goes in a charset behind an ECI only when asked for, and only when
+//! the code gets smaller or sturdier for it.
 
 use oqr::generate::{
     EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, KanjiMode, QrCode,
-    ShiftJis, Version,
+    Version,
 };
 use oqr::scan::Scanner;
 
-fn generate(text: &str, shift_jis: ShiftJis) -> QrCode {
+fn generate(text: &str, auto_eci: bool) -> QrCode {
     QrCode::new(
         &GenerateQrCodeInput {
             encoding: EncodingOptions {
                 error_correction_level: ErrorCorrectionLevel::L,
                 auto_upgrade_error_correction_level: false,
-                shift_jis,
+                auto_eci,
                 ..EncodingOptions::default()
             },
             ..GenerateQrCodeInput::new(InputData::text(text))
@@ -57,8 +57,8 @@ fn read(qr_code: &QrCode) -> [String; 2] {
 #[test]
 fn a_few_kanji_between_other_text_take_two_bytes_each() {
     let text = "本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024";
-    let utf8 = generate(text, ShiftJis::Never);
-    let smallest = generate(text, ShiftJis::WhenSmaller);
+    let utf8 = generate(text, false);
+    let smallest = generate(text, true);
     assert_eq!(utf8.version(), Version::V4);
     assert_eq!(smallest.version(), Version::V3);
     assert!(modes(&smallest).contains(&"eci".to_owned()));
@@ -69,15 +69,15 @@ fn a_few_kanji_between_other_text_take_two_bytes_each() {
 }
 
 #[test]
-fn utf8_when_shift_jis_gains_nothing() {
+fn utf8_when_no_charset_gains_anything() {
     for text in [
         "plain ASCII text",
         "漢字とかな",
         "emoji 🙂 and 漢字 cannot both be Shift JIS",
         "café",
     ] {
-        let utf8 = generate(text, ShiftJis::Never);
-        let smallest = generate(text, ShiftJis::WhenSmaller);
+        let utf8 = generate(text, false);
+        let smallest = generate(text, true);
         assert_eq!(utf8.svg(), smallest.svg(), "{text}");
     }
 }
@@ -85,11 +85,53 @@ fn utf8_when_shift_jis_gains_nothing() {
 #[test]
 fn half_width_katakana_and_ascii_take_one_byte_each() {
     let text = "ｶﾀｶﾅ abc ｶﾀｶﾅ abc ｶﾀｶﾅ abc ｶﾀｶﾅ abc ｶﾀｶﾅ";
-    let utf8 = generate(text, ShiftJis::Never);
-    let smallest = generate(text, ShiftJis::WhenSmaller);
+    let utf8 = generate(text, false);
+    let smallest = generate(text, true);
     assert!(smallest.version() < utf8.version());
     for read in read(&smallest) {
         assert_eq!(read, text);
+    }
+}
+
+/// The ECI assignment numbers in the code.
+fn ecis(qr_code: &QrCode) -> Vec<u64> {
+    serde_json::to_value(qr_code).unwrap()["segments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|segment| segment["mode"] == "eci")
+        .map(|segment| segment["data"].as_str().unwrap().parse().unwrap())
+        .collect()
+}
+
+#[test]
+fn every_charset_is_picked_for_text_it_suits_and_reads_back() {
+    // text that only fits the one charset, long enough for the saving to
+    // drop a version, and the ECI it should come with
+    let cases = [
+        ("àéèùâêîôûçëïü ÀÉÈÙ déjà señor niño año mañana façade", 3),
+        ("Zażółć gęślą jaźń ŁÓDŹ Škoda Dvořák čřžýáíé ěščřž ůú", 4),
+        ("ĉĝĥĵŝŭ ĈĜĤĴŜŬ eĥoŝanĝo ĉiuĵaŭde ĉĝĥĵŝŭ ĈĜĤĴŜŬ", 5),
+        ("Привет, мир! Москва, Санкт-Петербург, Новосибирск", 7),
+        ("مرحبا بالعالم، القاهرة، الرياض، بغداد، دمشق", 8),
+        ("Καλημέρα κόσμε, Αθήνα, Θεσσαλονίκη, Πάτρα, Ηράκλειο", 9),
+        ("שלום עולם, ירושלים, תל אביב, חיפה, באר שבע", 10),
+        ("İstanbul, güneş, şeker, ağaç, çiçek, ığdır, Åse, São", 11),
+        ("สวัสดีชาวโลก กรุงเทพมหานคร เชียงใหม่ ภูเก็ต", 13),
+        ("本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024", 20),
+        ("Prix: 12,50 € chez Œuvre, „Zitat“, déjà vu, façade", 23),
+        ("你好 world 北京 2026 上海 abc 广州 xyz 深圳 q", 29),
+        ("안녕하세요세계서울부산대구인천광주대전울산", 25),
+    ];
+    for (text, eci) in cases {
+        let utf8 = generate(text, false);
+        let smallest = generate(text, true);
+        assert!(ecis(&utf8).is_empty(), "{text}");
+        assert_eq!(ecis(&smallest), [eci], "{text}");
+        assert!(smallest.version() < utf8.version(), "{text}");
+        for read in read(&smallest) {
+            assert_eq!(read, text, "ECI {eci}");
+        }
     }
 }
 

@@ -2,7 +2,7 @@
 
 use crate::generate::{
     data_mode::{CharacterCountIndicatorBitLengthVersionRange, DataMode},
-    sjis::shift_jis_bytes,
+    eci::EciCharset,
 };
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -11,9 +11,9 @@ use std::{cmp::Ordering, collections::BinaryHeap};
 pub enum ByteCharset {
     /// What readers assume when a symbol says nothing else.
     Utf8,
-    /// Two bytes for a kanji or kana where UTF-8 takes three. Readers only
-    /// know about it from an ECI before the first Byte segment.
-    ShiftJis,
+    /// A charset that holds the text in fewer bytes than UTF-8. Readers
+    /// only know about it from an ECI before the first Byte segment.
+    Eci(&'static EciCharset),
 }
 
 /// How text may be written, beyond Numeric, Alphanumeric and Byte mode.
@@ -168,7 +168,7 @@ impl SegmentedText {
     /// `segment_optimally` with the modes and the Byte charset `encoding`
     /// asks for. `None` when the text has a character that neither the
     /// charset nor another mode can encode. The search does not count the ECI that declares
-    /// Shift JIS, so the caller compares the finished symbols instead.
+    /// the charset, so the caller compares the finished symbols instead.
     pub fn segment_optimally_in(
         data: &str,
         version_range: &CharacterCountIndicatorBitLengthVersionRange,
@@ -183,7 +183,7 @@ impl SegmentedText {
             let mut mask = encoding.modes_mask(c, fnc1);
             let byte_len = match encoding.byte_charset {
                 ByteCharset::Utf8 => c.len_utf8() as u16,
-                ByteCharset::ShiftJis => match shift_jis_bytes(c) {
+                ByteCharset::Eci(charset) => match charset.encode(c) {
                     Some((_, len)) => len as u16,
                     None => {
                         mask &= !BYTE_MODE_BIT;

@@ -5,11 +5,12 @@ use crate::generate::{
         PixelCanvas, Rectangle, ShapeCanvas, ShapeType, Vertex, color::Color,
     },
     data_mode::CharacterCountIndicatorBitLengthVersionRange,
+    eci::CHARSETS,
     error_correction::ErrorCorrectionLevel,
     format_info::{format_info_coordinates, format_info_encoded_bits},
     image_data::{BlockedPixelsScratch, ImageData},
     input::{
-        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, KanjiMode, Segmentation, ShiftJis,
+        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, KanjiMode, Segmentation,
         StructuredAppend,
     },
     mask::{MASK_PATTERN_TABLE, MaskPattern},
@@ -874,7 +875,7 @@ pub(crate) struct QrEncoding {
 impl QrEncoding {
     /// Encodes the data as given, unless a rewrite the options allow comes
     /// out better: a web address with its host in upper case,
-    /// Byte segments in Shift JIS, or both.
+    /// Byte segments in a charset an ECI declares, or both.
     pub(crate) fn new(
         data: &InputData,
         fnc1: Option<Fnc1>,
@@ -894,16 +895,25 @@ impl QrEncoding {
             .then(|| with_uppercase_host(text))
             .flatten()
             .map(InputData::Text);
-        let shift_jis = options.shift_jis == ShiftJis::WhenSmaller
-            && options.segmentation == Segmentation::Optimal
-            && !text.is_ascii();
+        // a charset is worth an ECI only if it holds some character that
+        // UTF-8 needs more than one byte for
+        let charsets = CHARSETS.iter().filter(|charset| {
+            options.auto_eci
+                && options.segmentation == Segmentation::Optimal
+                && text
+                    .chars()
+                    .any(|ch| !ch.is_ascii() && charset.encode(ch).is_some())
+        });
         // from the fewest changes to the most, so that a tie keeps the
         // symbol closest to what was asked for
-        let rewrites = [
-            (upper.as_ref(), ByteCharset::Utf8),
-            (shift_jis.then_some(data), ByteCharset::ShiftJis),
-            (upper.as_ref().filter(|_| shift_jis), ByteCharset::ShiftJis),
-        ];
+        let rewrites = std::iter::once((upper.as_ref(), ByteCharset::Utf8)).chain(
+            charsets.flat_map(|charset| {
+                [
+                    (Some(data), ByteCharset::Eci(charset)),
+                    (upper.as_ref(), ByteCharset::Eci(charset)),
+                ]
+            }),
+        );
         for (data, byte_charset) in rewrites {
             if let Some(data) = data
                 && let Ok(rewrite) = encode(data, byte_charset)
@@ -2725,7 +2735,7 @@ mod tests {
                         mask_pattern: None,
                         segmentation: Segmentation::Optimal,
                         auto_capitalize_domain: false,
-                        shift_jis: crate::generate::input::ShiftJis::Never,
+                        auto_eci: false,
                         kanji_mode: crate::generate::input::KanjiMode::Auto,
                     },
                     style: Style {
@@ -2843,7 +2853,7 @@ mod tests {
                             mask_pattern: None,
                             segmentation: Segmentation::Optimal,
                             auto_capitalize_domain: false,
-                            shift_jis: crate::generate::input::ShiftJis::Never,
+                            auto_eci: false,
                             kanji_mode: crate::generate::input::KanjiMode::Auto,
                         },
                         style: Style {
@@ -2931,7 +2941,7 @@ mod tests {
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
                     auto_capitalize_domain: false,
-                    shift_jis: crate::generate::input::ShiftJis::Never,
+                    auto_eci: false,
                     kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
                 style: Style {
@@ -3008,7 +3018,7 @@ mod tests {
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
                     auto_capitalize_domain: false,
-                    shift_jis: crate::generate::input::ShiftJis::Never,
+                    auto_eci: false,
                     kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
                 style: Style {
@@ -3118,7 +3128,7 @@ mod tests {
         structured_append: None,
         encoding: EncodingOptions {
             auto_capitalize_domain: false,
-            shift_jis: crate::generate::input::ShiftJis::Never,
+            auto_eci: false,
             kanji_mode: crate::generate::input::KanjiMode::Auto,
             min_version: Version::try_from(version_number).unwrap(),
             error_correction_level: ErrorCorrectionLevel::VARIANTS[error_correction_level_number],
