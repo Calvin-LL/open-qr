@@ -37,7 +37,7 @@ each:
   passed in. oqr only does this when it makes the symbol a version smaller or
   gains an error correction level at the same version, and it never touches
   the path, query or fragment.
-- **oqr, text as given** sets `url_case: UrlCase::Preserve`, the opt-out. The
+- **oqr, text as given** sets `auto_capitalize_domain: false`, the opt-out. The
   symbol holds exactly the text passed in, and only the segmentation search is
   left.
 

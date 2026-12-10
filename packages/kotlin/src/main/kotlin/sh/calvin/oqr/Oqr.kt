@@ -733,9 +733,9 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_oqr_ffi_checksum_method_qrcode_error_correction(
+    external fun uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level(
     ): Int
-    external fun uniffi_oqr_ffi_checksum_method_qrcode_mask(
+    external fun uniffi_oqr_ffi_checksum_method_qrcode_mask_pattern(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_module_count(
     ): Int
@@ -788,9 +788,9 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_oqr_ffi_fn_constructor_qrcode_new(`text`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_oqr_ffi_fn_method_qrcode_error_correction(`ptr`: Long,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_method_qrcode_error_correction_level(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_oqr_ffi_fn_method_qrcode_mask(`ptr`: Long,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_method_qrcode_mask_pattern(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_oqr_ffi_fn_method_qrcode_module_count(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Int
@@ -929,10 +929,10 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_error_correction() and 0xFFFF) != 34117) {
+    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level() and 0xFFFF) != 60139) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_mask() and 0xFFFF) != 29824) {
+    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_mask_pattern() and 0xFFFF) != 35118) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_module_count() and 0xFFFF) != 44797) {
@@ -1399,12 +1399,12 @@ public interface QrCodeInterface {
      * The level the code ended up with, which is higher than the one asked
      * for when the version had room to spare.
      */
-    fun `errorCorrection`(): ErrorCorrection
+    fun `errorCorrectionLevel`(): ErrorCorrectionLevel
     
     /**
      * The mask pattern, 0 to 7.
      */
-    fun `mask`(): kotlin.UByte
+    fun `maskPattern`(): kotlin.UByte
     
     /**
      * Number of modules along one side of the code, without the quiet zone.
@@ -1555,11 +1555,11 @@ open class QrCode: Disposable, AutoCloseable, QrCodeInterface
     /**
      * The level the code ended up with, which is higher than the one asked
      * for when the version had room to spare.
-     */override fun `errorCorrection`(): ErrorCorrection {
-            return FfiConverterTypeErrorCorrection.lift(
+     */override fun `errorCorrectionLevel`(): ErrorCorrectionLevel {
+            return FfiConverterTypeErrorCorrectionLevel.lift(
     callWithHandle {
     uniffiRustCall() { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_error_correction(
+    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_error_correction_level(
         it,
         _status)
 }
@@ -1571,11 +1571,11 @@ open class QrCode: Disposable, AutoCloseable, QrCodeInterface
     
     /**
      * The mask pattern, 0 to 7.
-     */override fun `mask`(): kotlin.UByte {
+     */override fun `maskPattern`(): kotlin.UByte {
             return FfiConverterUByte.lift(
     callWithHandle {
     uniffiRustCall() { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_mask(
+    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_mask_pattern(
         it,
         _status)
 }
@@ -2098,13 +2098,13 @@ data class QrOptions (
     /**
      * The lowest level the code may have. Left out, it is `Low`.
      */
-    var `errorCorrection`: ErrorCorrection? = null 
+    var `errorCorrectionLevel`: ErrorCorrectionLevel? = null 
     , 
     /**
      * Raise the error correction level as far as the chosen version has
      * room for.
      */
-    var `boostErrorCorrection`: kotlin.Boolean = true 
+    var `autoUpgradeErrorCorrectionLevel`: kotlin.Boolean = true 
     , 
     /**
      * The smallest version to use, 1 to 40. Larger ones are used when the
@@ -2116,12 +2116,14 @@ data class QrOptions (
      * The mask pattern, 0 to 7. Left out, the one with the lowest penalty
      * score is used.
      */
-    var `mask`: kotlin.UByte? = null 
+    var `maskPattern`: kotlin.UByte? = null 
     , 
     /**
-     * Left out, it is `Smallest`.
+     * Write the host of an `http` or `https` URL in upper case when that
+     * makes the code smaller or leaves room for a higher error correction
+     * level. The scheme, path, query and fragment are never changed.
      */
-    var `urlCase`: UrlCase? = null 
+    var `autoCapitalizeDomain`: kotlin.Boolean = true 
     , 
     /**
      * Left out, it is `Rounded`.
@@ -2132,7 +2134,7 @@ data class QrOptions (
      * Modules of background around the code. Left out, the style's own
      * padding is kept.
      */
-    var `quietZone`: kotlin.Float? = null 
+    var `backgroundPadding`: kotlin.Float? = null 
     
 ){
     
@@ -2149,34 +2151,34 @@ data class QrOptions (
 public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
     override fun read(buf: ByteBuffer): QrOptions {
         return QrOptions(
-            FfiConverterOptionalTypeErrorCorrection.read(buf),
+            FfiConverterOptionalTypeErrorCorrectionLevel.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterOptionalUByte.read(buf),
-            FfiConverterOptionalTypeUrlCase.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterOptionalTypeStyle.read(buf),
             FfiConverterOptionalFloat.read(buf),
         )
     }
 
     override fun allocationSize(value: QrOptions) = (
-            FfiConverterOptionalTypeErrorCorrection.allocationSize(value.`errorCorrection`) +
-            FfiConverterBoolean.allocationSize(value.`boostErrorCorrection`) +
+            FfiConverterOptionalTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
+            FfiConverterBoolean.allocationSize(value.`autoUpgradeErrorCorrectionLevel`) +
             FfiConverterUByte.allocationSize(value.`minVersion`) +
-            FfiConverterOptionalUByte.allocationSize(value.`mask`) +
-            FfiConverterOptionalTypeUrlCase.allocationSize(value.`urlCase`) +
+            FfiConverterOptionalUByte.allocationSize(value.`maskPattern`) +
+            FfiConverterBoolean.allocationSize(value.`autoCapitalizeDomain`) +
             FfiConverterOptionalTypeStyle.allocationSize(value.`style`) +
-            FfiConverterOptionalFloat.allocationSize(value.`quietZone`)
+            FfiConverterOptionalFloat.allocationSize(value.`backgroundPadding`)
     )
 
     override fun write(value: QrOptions, buf: ByteBuffer) {
-            FfiConverterOptionalTypeErrorCorrection.write(value.`errorCorrection`, buf)
-            FfiConverterBoolean.write(value.`boostErrorCorrection`, buf)
+            FfiConverterOptionalTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
+            FfiConverterBoolean.write(value.`autoUpgradeErrorCorrectionLevel`, buf)
             FfiConverterUByte.write(value.`minVersion`, buf)
-            FfiConverterOptionalUByte.write(value.`mask`, buf)
-            FfiConverterOptionalTypeUrlCase.write(value.`urlCase`, buf)
+            FfiConverterOptionalUByte.write(value.`maskPattern`, buf)
+            FfiConverterBoolean.write(value.`autoCapitalizeDomain`, buf)
             FfiConverterOptionalTypeStyle.write(value.`style`, buf)
-            FfiConverterOptionalFloat.write(value.`quietZone`, buf)
+            FfiConverterOptionalFloat.write(value.`backgroundPadding`, buf)
     }
 }
 
@@ -2214,7 +2216,7 @@ data class ScannedCode (
      */
     var `mask`: kotlin.UByte
     , 
-    var `errorCorrection`: ErrorCorrection
+    var `errorCorrectionLevel`: ErrorCorrectionLevel
     , 
     /**
      * Set when the code is one part of a message split over several codes.
@@ -2241,7 +2243,7 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterSequenceTypePoint.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterUByte.read(buf),
-            FfiConverterTypeErrorCorrection.read(buf),
+            FfiConverterTypeErrorCorrectionLevel.read(buf),
             FfiConverterOptionalTypeStructuredAppend.read(buf),
         )
     }
@@ -2252,7 +2254,7 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterSequenceTypePoint.allocationSize(value.`corners`) +
             FfiConverterUByte.allocationSize(value.`version`) +
             FfiConverterUByte.allocationSize(value.`mask`) +
-            FfiConverterTypeErrorCorrection.allocationSize(value.`errorCorrection`) +
+            FfiConverterTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
             FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`)
     )
 
@@ -2262,7 +2264,7 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterSequenceTypePoint.write(value.`corners`, buf)
             FfiConverterUByte.write(value.`version`, buf)
             FfiConverterUByte.write(value.`mask`, buf)
-            FfiConverterTypeErrorCorrection.write(value.`errorCorrection`, buf)
+            FfiConverterTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
             FfiConverterOptionalTypeStructuredAppend.write(value.`structuredAppend`, buf)
     }
 }
@@ -2329,7 +2331,7 @@ public object FfiConverterTypeStructuredAppend: FfiConverterRustBuffer<Structure
  * How much damage a code survives.
  */
 
-enum class ErrorCorrection {
+enum class ErrorCorrectionLevel {
     
     /**
      * 7% of the codewords can be restored.
@@ -2358,16 +2360,16 @@ enum class ErrorCorrection {
 /**
  * @suppress
  */
-public object FfiConverterTypeErrorCorrection: FfiConverterRustBuffer<ErrorCorrection> {
+public object FfiConverterTypeErrorCorrectionLevel: FfiConverterRustBuffer<ErrorCorrectionLevel> {
     override fun read(buf: ByteBuffer) = try {
-        ErrorCorrection.values()[buf.getInt() - 1]
+        ErrorCorrectionLevel.values()[buf.getInt() - 1]
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
 
-    override fun allocationSize(value: ErrorCorrection) = 4UL
+    override fun allocationSize(value: ErrorCorrectionLevel) = 4UL
 
-    override fun write(value: ErrorCorrection, buf: ByteBuffer) {
+    override fun write(value: ErrorCorrectionLevel, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -2500,53 +2502,6 @@ public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
 
 
 
-/**
- * What happens to the case of the host of an `http` or `https`
- * URL. Both parts are case insensitive, and in upper case they take fewer
- * bits.
- */
-
-enum class UrlCase {
-    
-    /**
-     * Write them in upper case when that makes the code smaller or leaves
-     * room for a higher error correction level. The path, query and
-     * fragment are never changed.
-     */
-    SMALLEST,
-    /**
-     * Always encode the text exactly as given.
-     */
-    PRESERVE;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeUrlCase: FfiConverterRustBuffer<UrlCase> {
-    override fun read(buf: ByteBuffer) = try {
-        UrlCase.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: UrlCase) = 4UL
-
-    override fun write(value: UrlCase, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
 
 /**
  * @suppress
@@ -2647,28 +2602,28 @@ public object FfiConverterOptionalTypeStructuredAppend: FfiConverterRustBuffer<S
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeErrorCorrection: FfiConverterRustBuffer<ErrorCorrection?> {
-    override fun read(buf: ByteBuffer): ErrorCorrection? {
+public object FfiConverterOptionalTypeErrorCorrectionLevel: FfiConverterRustBuffer<ErrorCorrectionLevel?> {
+    override fun read(buf: ByteBuffer): ErrorCorrectionLevel? {
         if (buf.get().toInt() == 0) {
             return null
         }
-        return FfiConverterTypeErrorCorrection.read(buf)
+        return FfiConverterTypeErrorCorrectionLevel.read(buf)
     }
 
-    override fun allocationSize(value: ErrorCorrection?): ULong {
+    override fun allocationSize(value: ErrorCorrectionLevel?): ULong {
         if (value == null) {
             return 1UL
         } else {
-            return 1UL + FfiConverterTypeErrorCorrection.allocationSize(value)
+            return 1UL + FfiConverterTypeErrorCorrectionLevel.allocationSize(value)
         }
     }
 
-    override fun write(value: ErrorCorrection?, buf: ByteBuffer) {
+    override fun write(value: ErrorCorrectionLevel?, buf: ByteBuffer) {
         if (value == null) {
             buf.put(0)
         } else {
             buf.put(1)
-            FfiConverterTypeErrorCorrection.write(value, buf)
+            FfiConverterTypeErrorCorrectionLevel.write(value, buf)
         }
     }
 }
@@ -2701,38 +2656,6 @@ public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
         } else {
             buf.put(1)
             FfiConverterTypeStyle.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeUrlCase: FfiConverterRustBuffer<UrlCase?> {
-    override fun read(buf: ByteBuffer): UrlCase? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeUrlCase.read(buf)
-    }
-
-    override fun allocationSize(value: UrlCase?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeUrlCase.allocationSize(value)
-        }
-    }
-
-    override fun write(value: UrlCase?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeUrlCase.write(value, buf)
         }
     }
 }

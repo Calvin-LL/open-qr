@@ -34,7 +34,7 @@ pub enum OqrError {
 
 /// How much damage a code survives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum ErrorCorrection {
+pub enum ErrorCorrectionLevel {
     /// 7% of the codewords can be restored.
     Low,
     /// 15% of the codewords can be restored.
@@ -45,46 +45,24 @@ pub enum ErrorCorrection {
     High,
 }
 
-impl From<ErrorCorrection> for generate::ErrorCorrectionLevel {
-    fn from(level: ErrorCorrection) -> Self {
+impl From<ErrorCorrectionLevel> for generate::ErrorCorrectionLevel {
+    fn from(level: ErrorCorrectionLevel) -> Self {
         match level {
-            ErrorCorrection::Low => Self::L,
-            ErrorCorrection::Medium => Self::M,
-            ErrorCorrection::Quartile => Self::Q,
-            ErrorCorrection::High => Self::H,
+            ErrorCorrectionLevel::Low => Self::L,
+            ErrorCorrectionLevel::Medium => Self::M,
+            ErrorCorrectionLevel::Quartile => Self::Q,
+            ErrorCorrectionLevel::High => Self::H,
         }
     }
 }
 
-impl From<generate::ErrorCorrectionLevel> for ErrorCorrection {
+impl From<generate::ErrorCorrectionLevel> for ErrorCorrectionLevel {
     fn from(level: generate::ErrorCorrectionLevel) -> Self {
         match level {
             generate::ErrorCorrectionLevel::L => Self::Low,
             generate::ErrorCorrectionLevel::M => Self::Medium,
             generate::ErrorCorrectionLevel::Q => Self::Quartile,
             generate::ErrorCorrectionLevel::H => Self::High,
-        }
-    }
-}
-
-/// What happens to the case of the host of an `http` or `https`
-/// URL. Both parts are case insensitive, and in upper case they take fewer
-/// bits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum UrlCase {
-    /// Write them in upper case when that makes the code smaller or leaves
-    /// room for a higher error correction level. The path, query and
-    /// fragment are never changed.
-    Smallest,
-    /// Always encode the text exactly as given.
-    Preserve,
-}
-
-impl From<UrlCase> for generate::UrlCase {
-    fn from(url_case: UrlCase) -> Self {
-        match url_case {
-            UrlCase::Smallest => Self::Smallest,
-            UrlCase::Preserve => Self::Preserve,
         }
     }
 }
@@ -116,11 +94,11 @@ impl From<Style> for generate::Style {
 pub struct QrOptions {
     /// The lowest level the code may have. Left out, it is `Low`.
     #[uniffi(default = None)]
-    pub error_correction: Option<ErrorCorrection>,
+    pub error_correction_level: Option<ErrorCorrectionLevel>,
     /// Raise the error correction level as far as the chosen version has
     /// room for.
     #[uniffi(default = true)]
-    pub boost_error_correction: bool,
+    pub auto_upgrade_error_correction_level: bool,
     /// The smallest version to use, 1 to 40. Larger ones are used when the
     /// data needs the room.
     #[uniffi(default = 1)]
@@ -128,29 +106,31 @@ pub struct QrOptions {
     /// The mask pattern, 0 to 7. Left out, the one with the lowest penalty
     /// score is used.
     #[uniffi(default = None)]
-    pub mask: Option<u8>,
-    /// Left out, it is `Smallest`.
-    #[uniffi(default = None)]
-    pub url_case: Option<UrlCase>,
+    pub mask_pattern: Option<u8>,
+    /// Write the host of an `http` or `https` URL in upper case when that
+    /// makes the code smaller or leaves room for a higher error correction
+    /// level. The scheme, path, query and fragment are never changed.
+    #[uniffi(default = true)]
+    pub auto_capitalize_domain: bool,
     /// Left out, it is `Rounded`.
     #[uniffi(default = None)]
     pub style: Option<Style>,
     /// Modules of background around the code. Left out, the style's own
     /// padding is kept.
     #[uniffi(default = None)]
-    pub quiet_zone: Option<f32>,
+    pub background_padding: Option<f32>,
 }
 
 impl Default for QrOptions {
     fn default() -> Self {
         Self {
-            error_correction: None,
-            boost_error_correction: true,
+            error_correction_level: None,
+            auto_upgrade_error_correction_level: true,
             min_version: 1,
-            mask: None,
-            url_case: None,
+            mask_pattern: None,
+            auto_capitalize_domain: true,
             style: None,
-            quiet_zone: None,
+            background_padding: None,
         }
     }
 }
@@ -161,24 +141,27 @@ impl QrOptions {
 
         input.encoding.min_version =
             Version::try_from(self.min_version).map_err(OqrError::InvalidArgument)?;
-        input.encoding.error_correction_level =
-            self.error_correction.unwrap_or(ErrorCorrection::Low).into();
-        input.encoding.auto_upgrade_error_correction_level = self.boost_error_correction;
+        input.encoding.error_correction_level = self
+            .error_correction_level
+            .unwrap_or(ErrorCorrectionLevel::Low)
+            .into();
+        input.encoding.auto_upgrade_error_correction_level =
+            self.auto_upgrade_error_correction_level;
         input.encoding.mask_pattern = self
-            .mask
+            .mask_pattern
             .map(MaskPattern::try_from)
             .transpose()
             .map_err(OqrError::InvalidArgument)?;
-        input.encoding.url_case = self.url_case.unwrap_or(UrlCase::Smallest).into();
+        input.encoding.auto_capitalize_domain = self.auto_capitalize_domain;
 
         input.style = self.style.unwrap_or(Style::Rounded).into();
-        if let Some(quiet_zone) = self.quiet_zone {
-            if !quiet_zone.is_finite() || quiet_zone < 0.0 {
+        if let Some(background_padding) = self.background_padding {
+            if !background_padding.is_finite() || background_padding < 0.0 {
                 return Err(OqrError::InvalidArgument(format!(
-                    "The quiet zone must be zero or more modules, not {quiet_zone}"
+                    "The background padding must be zero or more modules, not {background_padding}"
                 )));
             }
-            input.style.background_padding = quiet_zone;
+            input.style.background_padding = background_padding;
         }
         Ok(input)
     }
@@ -247,12 +230,12 @@ impl QrCode {
 
     /// The level the code ended up with, which is higher than the one asked
     /// for when the version had room to spare.
-    pub fn error_correction(&self) -> ErrorCorrection {
+    pub fn error_correction_level(&self) -> ErrorCorrectionLevel {
         self.inner.error_correction_level().into()
     }
 
     /// The mask pattern, 0 to 7.
-    pub fn mask(&self) -> u8 {
+    pub fn mask_pattern(&self) -> u8 {
         self.inner.mask_pattern().into()
     }
 
@@ -297,18 +280,18 @@ pub struct ScannedCode {
     pub version: u8,
     /// The mask pattern, 0 to 7.
     pub mask: u8,
-    pub error_correction: ErrorCorrection,
+    pub error_correction_level: ErrorCorrectionLevel,
     /// Set when the code is one part of a message split over several codes.
     pub structured_append: Option<StructuredAppend>,
 }
 
 impl From<scan::Code> for ScannedCode {
     fn from(code: scan::Code) -> Self {
-        let error_correction = match code.error_correction_level() {
-            "L" => ErrorCorrection::Low,
-            "Q" => ErrorCorrection::Quartile,
-            "H" => ErrorCorrection::High,
-            _ => ErrorCorrection::Medium,
+        let error_correction_level = match code.error_correction_level() {
+            "L" => ErrorCorrectionLevel::Low,
+            "Q" => ErrorCorrectionLevel::Quartile,
+            "H" => ErrorCorrectionLevel::High,
+            _ => ErrorCorrectionLevel::Medium,
         };
         Self {
             text: code.text(),
@@ -316,7 +299,7 @@ impl From<scan::Code> for ScannedCode {
             corners: code.corners.iter().map(|&(x, y)| Point { x, y }).collect(),
             version: code.version(),
             mask: code.mask(),
-            error_correction,
+            error_correction_level,
             structured_append: code.structured_append().map(|part| StructuredAppend {
                 index: part.index,
                 total: part.total,
@@ -431,7 +414,7 @@ mod tests {
         let qr_code = QrCode::new("hello from oqr".into(), QrOptions::default()).unwrap();
         assert_eq!(qr_code.version(), 1);
         assert_eq!(qr_code.module_count(), 21);
-        assert!(qr_code.mask() < 8);
+        assert!(qr_code.mask_pattern() < 8);
         assert!(qr_code.svg().starts_with("<svg"));
 
         let scanner = Scanner::new().unwrap();
@@ -442,8 +425,11 @@ mod tests {
         assert_eq!(code.bytes, b"hello from oqr");
         assert_eq!(code.corners.len(), 4);
         assert_eq!(code.version, qr_code.version());
-        assert_eq!(code.mask, qr_code.mask());
-        assert_eq!(code.error_correction, qr_code.error_correction());
+        assert_eq!(code.mask, qr_code.mask_pattern());
+        assert_eq!(
+            code.error_correction_level,
+            qr_code.error_correction_level()
+        );
         assert_eq!(code.structured_append, None);
     }
 
@@ -452,19 +438,19 @@ mod tests {
         let qr_code = QrCode::new(
             "https://example.com/menu".into(),
             QrOptions {
-                error_correction: Some(ErrorCorrection::High),
-                boost_error_correction: false,
+                error_correction_level: Some(ErrorCorrectionLevel::High),
+                auto_upgrade_error_correction_level: false,
                 min_version: 5,
-                mask: Some(3),
-                url_case: Some(UrlCase::Preserve),
+                mask_pattern: Some(3),
+                auto_capitalize_domain: false,
                 style: Some(Style::Rounded),
-                quiet_zone: Some(4.0),
+                background_padding: Some(4.0),
             },
         )
         .unwrap();
         assert_eq!(qr_code.version(), 5);
-        assert_eq!(qr_code.error_correction(), ErrorCorrection::High);
-        assert_eq!(qr_code.mask(), 3);
+        assert_eq!(qr_code.error_correction_level(), ErrorCorrectionLevel::High);
+        assert_eq!(qr_code.mask_pattern(), 3);
 
         let scanner = Scanner::new().unwrap();
         let codes = scanner.scan_rgba(rgba(&qr_code, 600), 600, 600).unwrap();
@@ -507,7 +493,10 @@ mod tests {
             .into(),
         )
         .unwrap();
-        assert_eq!(qr_code.error_correction(), ErrorCorrection::Quartile);
+        assert_eq!(
+            qr_code.error_correction_level(),
+            ErrorCorrectionLevel::Quartile
+        );
         assert!(qr_code.svg().to_lowercase().contains("1d4ed8"));
 
         let png = qr_code.png(256).unwrap();
@@ -525,11 +514,11 @@ mod tests {
             ..QrOptions::default()
         })));
         assert!(invalid(with(QrOptions {
-            mask: Some(8),
+            mask_pattern: Some(8),
             ..QrOptions::default()
         })));
         assert!(invalid(with(QrOptions {
-            quiet_zone: Some(f32::NAN),
+            background_padding: Some(f32::NAN),
             ..QrOptions::default()
         })));
         assert!(invalid(QrCode::from_json("{}".into())));

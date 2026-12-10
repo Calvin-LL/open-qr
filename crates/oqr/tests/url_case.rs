@@ -2,7 +2,7 @@
 //! gets smaller or sturdier for it.
 
 use oqr::generate::{
-    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, UrlCase, Version,
+    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Version,
 };
 use oqr::scan::Scanner;
 
@@ -33,7 +33,7 @@ fn read(qr_code: &QrCode) -> String {
 
 fn preserve() -> EncodingOptions {
     EncodingOptions {
-        url_case: UrlCase::Preserve,
+        auto_capitalize_domain: false,
         ..EncodingOptions::default()
     }
 }
@@ -52,14 +52,14 @@ fn upper_case_when_the_code_gets_smaller() {
 #[test]
 fn upper_case_when_the_same_size_gains_error_correction() {
     let text = "https://example.com/a";
-    let pinned = |url_case| EncodingOptions {
+    let pinned = |auto_capitalize_domain| EncodingOptions {
         min_version: Version::V2,
         error_correction_level: ErrorCorrectionLevel::L,
-        url_case,
+        auto_capitalize_domain,
         ..EncodingOptions::default()
     };
-    let as_given = generate(text, pinned(UrlCase::Preserve));
-    let smallest = generate(text, pinned(UrlCase::Smallest));
+    let as_given = generate(text, pinned(false));
+    let smallest = generate(text, pinned(true));
     assert_eq!(as_given.version(), smallest.version());
     assert!(smallest.error_correction_level() > as_given.error_correction_level());
     assert_eq!(read(&smallest), "https://EXAMPLE.COM/a");

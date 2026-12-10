@@ -10,7 +10,7 @@ use crate::generate::{
     image_data::{BlockedPixelsScratch, ImageData},
     input::{
         EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, KanjiMode, Segmentation, ShiftJis,
-        StructuredAppend, UrlCase,
+        StructuredAppend,
     },
     mask::{MASK_PATTERN_TABLE, MaskPattern},
     segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments, TextEncoding},
@@ -889,7 +889,8 @@ impl QrEncoding {
             return best;
         };
 
-        let upper = (options.url_case == UrlCase::Smallest)
+        let upper = options
+            .auto_capitalize_domain
             .then(|| with_uppercase_host(text))
             .flatten()
             .map(InputData::Text);
@@ -2690,7 +2691,7 @@ mod tests {
                         auto_upgrade_error_correction_level: true,
                         mask_pattern: None,
                         segmentation: Segmentation::Optimal,
-                        url_case: crate::generate::input::UrlCase::Preserve,
+                        auto_capitalize_domain: false,
                         ..EncodingOptions::default()
                     },
                     style: Style {
@@ -2723,7 +2724,7 @@ mod tests {
                         auto_upgrade_error_correction_level: true,
                         mask_pattern: None,
                         segmentation: Segmentation::Optimal,
-                        url_case: crate::generate::input::UrlCase::Preserve,
+                        auto_capitalize_domain: false,
                         shift_jis: crate::generate::input::ShiftJis::Never,
                         kanji_mode: crate::generate::input::KanjiMode::Auto,
                     },
@@ -2779,7 +2780,7 @@ mod tests {
                         auto_upgrade_error_correction_level: true,
                         mask_pattern: None,
                         segmentation: Segmentation::Optimal,
-                        url_case: crate::generate::input::UrlCase::Preserve,
+                        auto_capitalize_domain: false,
                         ..EncodingOptions::default()
                     },
                     style: Style {
@@ -2841,7 +2842,7 @@ mod tests {
                             auto_upgrade_error_correction_level: true,
                             mask_pattern: None,
                             segmentation: Segmentation::Optimal,
-                            url_case: crate::generate::input::UrlCase::Preserve,
+                            auto_capitalize_domain: false,
                             shift_jis: crate::generate::input::ShiftJis::Never,
                             kanji_mode: crate::generate::input::KanjiMode::Auto,
                         },
@@ -2929,7 +2930,7 @@ mod tests {
                     auto_upgrade_error_correction_level: true,
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
-                    url_case: crate::generate::input::UrlCase::Preserve,
+                    auto_capitalize_domain: false,
                     shift_jis: crate::generate::input::ShiftJis::Never,
                     kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
@@ -3006,7 +3007,7 @@ mod tests {
                     auto_upgrade_error_correction_level: true,
                     mask_pattern: None,
                     segmentation: Segmentation::Optimal,
-                    url_case: crate::generate::input::UrlCase::Preserve,
+                    auto_capitalize_domain: false,
                     shift_jis: crate::generate::input::ShiftJis::Never,
                     kanji_mode: crate::generate::input::KanjiMode::Auto,
                 },
@@ -3116,7 +3117,7 @@ mod tests {
         fnc1: None,
         structured_append: None,
         encoding: EncodingOptions {
-            url_case: crate::generate::input::UrlCase::Preserve,
+            auto_capitalize_domain: false,
             shift_jis: crate::generate::input::ShiftJis::Never,
             kanji_mode: crate::generate::input::KanjiMode::Auto,
             min_version: Version::try_from(version_number).unwrap(),

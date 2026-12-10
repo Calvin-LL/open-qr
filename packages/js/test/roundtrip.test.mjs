@@ -25,7 +25,7 @@ test("a web address goes in upper case when the code gets smaller", () => {
   const smallest = generateQrCode({ data: { text: "https://example.com" } });
   const asGiven = generateQrCode({
     data: { text: "https://example.com" },
-    encoding: { urlCase: "preserve" },
+    encoding: { autoCapitalizeDomain: false },
   });
   assert.equal(smallest.version, 1);
   assert.equal(asGiven.version, 2);

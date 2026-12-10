@@ -16,7 +16,7 @@ svg = qr_code.svg()
 png = qr_code.png(512)  # bytes of a 512 by 512 PNG
 
 open("menu.png", "wb").write(png)
-print(qr_code.version(), qr_code.error_correction(), qr_code.module_count())
+print(qr_code.version(), qr_code.error_correction_level(), qr_code.module_count())
 ```
 
 Every option has a default, so pass only the ones you want to change:
@@ -25,22 +25,22 @@ Every option has a default, so pass only the ones you want to change:
 qr_code = oqr.QrCode(
     "https://example.com/menu",
     oqr.QrOptions(
-        error_correction=oqr.ErrorCorrection.HIGH,
+        error_correction_level=oqr.ErrorCorrectionLevel.HIGH,
         style=oqr.Style.SQUARE,
-        quiet_zone=2,
+        background_padding=2,
     ),
 )
 ```
 
 | Option                   | Default    | Meaning                                                          |
 | ------------------------ | ---------- | ---------------------------------------------------------------- |
-| `error_correction`       | `LOW`      | The lowest level the code may have                               |
-| `boost_error_correction` | `True`     | Raise the level as far as the chosen version has room for        |
+| `error_correction_level`       | `LOW`      | The lowest level the code may have                               |
+| `auto_upgrade_error_correction_level` | `True`     | Raise the level as far as the chosen version has room for        |
 | `min_version`            | `1`        | The smallest version to use, 1 to 40                             |
-| `mask`                   | best score | The mask pattern, 0 to 7                                         |
-| `url_case`               | `SMALLEST` | Upper case the host of a URL when that saves room     |
+| `mask_pattern`               | best score | The mask pattern, 0 to 7                                         |
+| `auto_capitalize_domain` | `True` | Upper case the host of a URL when that saves room |
 | `style`                  | `ROUNDED`  | `ROUNDED` or `SQUARE`                                            |
-| `quiet_zone`             | the style's | Modules of background around the code                            |
+| `background_padding`             | the style's | Modules of background around the code                            |
 
 `oqr.QrCode.from_bytes(b"...")` encodes arbitrary bytes. `oqr.QrCode.from_json(...)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append):
 
@@ -77,7 +77,7 @@ gray = Image.open("photo.jpg").convert("L")
 codes = scanner.scan_gray(gray.tobytes(), gray.width, gray.height, gray.width)
 ```
 
-Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction` and `structured_append`.
+Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction_level` and `structured_append`.
 
 ## Errors
 

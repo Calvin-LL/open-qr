@@ -434,7 +434,7 @@ function main() {
     `${payloads.length} payloads at ${LEVELS.length} error correction levels make ${cases.length} cases, each encoded by oqr and by ${others.length} configurations of other generators. A symbol is smaller when it has a lower version, which means fewer modules along each side.`,
     "",
     `- oqr with its defaults made the smallest symbol, alone or tied, in **${smallestOrTied} of ${cases.length}** cases, and was smaller than every other generator in ${strictlySmallest} of them.`,
-    `- oqr with the text encoded exactly as given (\`UrlCase::Preserve\`) was the smallest or tied in ${preserveSmallestOrTied} of ${cases.length} cases.`,
+    `- oqr with the text encoded exactly as given (\`autoCapitalizeDomain\` off) was the smallest or tied in ${preserveSmallestOrTied} of ${cases.length} cases.`,
     `- ${largerSomewhere} of the ${others.length} other configurations made a larger symbol than oqr in at least one case.`,
     oqrLosses.length === 0
       ? "- No other generator made a smaller symbol than oqr in any case."

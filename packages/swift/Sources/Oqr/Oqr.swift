@@ -632,12 +632,12 @@ public protocol QrCodeProtocol: AnyObject, Sendable {
      * The level the code ended up with, which is higher than the one asked
      * for when the version had room to spare.
      */
-    func errorCorrection()  -> ErrorCorrection
+    func errorCorrectionLevel()  -> ErrorCorrectionLevel
     
     /**
      * The mask pattern, 0 to 7.
      */
-    func mask()  -> UInt8
+    func maskPattern()  -> UInt8
     
     /**
      * Number of modules along one side of the code, without the quiet zone.
@@ -764,10 +764,10 @@ public static func fromJson(inputJson: String)throws  -> QrCode  {
      * The level the code ended up with, which is higher than the one asked
      * for when the version had room to spare.
      */
-open func errorCorrection() -> ErrorCorrection  {
-    return try!  FfiConverterTypeErrorCorrection_lift(try! rustCall() {
+open func errorCorrectionLevel() -> ErrorCorrectionLevel  {
+    return try!  FfiConverterTypeErrorCorrectionLevel_lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_oqr_ffi_fn_method_qrcode_error_correction(
+    uniffi_oqr_ffi_fn_method_qrcode_error_correction_level(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -776,10 +776,10 @@ open func errorCorrection() -> ErrorCorrection  {
     /**
      * The mask pattern, 0 to 7.
      */
-open func mask() -> UInt8  {
+open func maskPattern() -> UInt8  {
     return try!  FfiConverterUInt8.lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_oqr_ffi_fn_method_qrcode_mask(
+    uniffi_oqr_ffi_fn_method_qrcode_mask_pattern(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -1120,12 +1120,12 @@ public struct QrOptions: Equatable, Hashable {
     /**
      * The lowest level the code may have. Left out, it is `Low`.
      */
-    public var errorCorrection: ErrorCorrection?
+    public var errorCorrectionLevel: ErrorCorrectionLevel?
     /**
      * Raise the error correction level as far as the chosen version has
      * room for.
      */
-    public var boostErrorCorrection: Bool
+    public var autoUpgradeErrorCorrectionLevel: Bool
     /**
      * The smallest version to use, 1 to 40. Larger ones are used when the
      * data needs the room.
@@ -1135,11 +1135,13 @@ public struct QrOptions: Equatable, Hashable {
      * The mask pattern, 0 to 7. Left out, the one with the lowest penalty
      * score is used.
      */
-    public var mask: UInt8?
+    public var maskPattern: UInt8?
     /**
-     * Left out, it is `Smallest`.
+     * Write the host of an `http` or `https` URL in upper case when that
+     * makes the code smaller or leaves room for a higher error correction
+     * level. The scheme, path, query and fragment are never changed.
      */
-    public var urlCase: UrlCase?
+    public var autoCapitalizeDomain: Bool
     /**
      * Left out, it is `Rounded`.
      */
@@ -1148,18 +1150,18 @@ public struct QrOptions: Equatable, Hashable {
      * Modules of background around the code. Left out, the style's own
      * padding is kept.
      */
-    public var quietZone: Float?
+    public var backgroundPadding: Float?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
          * The lowest level the code may have. Left out, it is `Low`.
-         */errorCorrection: ErrorCorrection? = nil, 
+         */errorCorrectionLevel: ErrorCorrectionLevel? = nil, 
         /**
          * Raise the error correction level as far as the chosen version has
          * room for.
-         */boostErrorCorrection: Bool = true, 
+         */autoUpgradeErrorCorrectionLevel: Bool = true, 
         /**
          * The smallest version to use, 1 to 40. Larger ones are used when the
          * data needs the room.
@@ -1167,24 +1169,26 @@ public struct QrOptions: Equatable, Hashable {
         /**
          * The mask pattern, 0 to 7. Left out, the one with the lowest penalty
          * score is used.
-         */mask: UInt8? = nil, 
+         */maskPattern: UInt8? = nil, 
         /**
-         * Left out, it is `Smallest`.
-         */urlCase: UrlCase? = nil, 
+         * Write the host of an `http` or `https` URL in upper case when that
+         * makes the code smaller or leaves room for a higher error correction
+         * level. The scheme, path, query and fragment are never changed.
+         */autoCapitalizeDomain: Bool = true, 
         /**
          * Left out, it is `Rounded`.
          */style: Style? = nil, 
         /**
          * Modules of background around the code. Left out, the style's own
          * padding is kept.
-         */quietZone: Float? = nil) {
-        self.errorCorrection = errorCorrection
-        self.boostErrorCorrection = boostErrorCorrection
+         */backgroundPadding: Float? = nil) {
+        self.errorCorrectionLevel = errorCorrectionLevel
+        self.autoUpgradeErrorCorrectionLevel = autoUpgradeErrorCorrectionLevel
         self.minVersion = minVersion
-        self.mask = mask
-        self.urlCase = urlCase
+        self.maskPattern = maskPattern
+        self.autoCapitalizeDomain = autoCapitalizeDomain
         self.style = style
-        self.quietZone = quietZone
+        self.backgroundPadding = backgroundPadding
     }
 
     
@@ -1203,24 +1207,24 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrOptions {
         return
             try QrOptions(
-                errorCorrection: FfiConverterOptionTypeErrorCorrection.read(from: &buf), 
-                boostErrorCorrection: FfiConverterBool.read(from: &buf), 
+                errorCorrectionLevel: FfiConverterOptionTypeErrorCorrectionLevel.read(from: &buf), 
+                autoUpgradeErrorCorrectionLevel: FfiConverterBool.read(from: &buf), 
                 minVersion: FfiConverterUInt8.read(from: &buf), 
-                mask: FfiConverterOptionUInt8.read(from: &buf), 
-                urlCase: FfiConverterOptionTypeUrlCase.read(from: &buf), 
+                maskPattern: FfiConverterOptionUInt8.read(from: &buf), 
+                autoCapitalizeDomain: FfiConverterBool.read(from: &buf), 
                 style: FfiConverterOptionTypeStyle.read(from: &buf), 
-                quietZone: FfiConverterOptionFloat.read(from: &buf)
+                backgroundPadding: FfiConverterOptionFloat.read(from: &buf)
         )
     }
 
     public static func write(_ value: QrOptions, into buf: inout [UInt8]) {
-        FfiConverterOptionTypeErrorCorrection.write(value.errorCorrection, into: &buf)
-        FfiConverterBool.write(value.boostErrorCorrection, into: &buf)
+        FfiConverterOptionTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
+        FfiConverterBool.write(value.autoUpgradeErrorCorrectionLevel, into: &buf)
         FfiConverterUInt8.write(value.minVersion, into: &buf)
-        FfiConverterOptionUInt8.write(value.mask, into: &buf)
-        FfiConverterOptionTypeUrlCase.write(value.urlCase, into: &buf)
+        FfiConverterOptionUInt8.write(value.maskPattern, into: &buf)
+        FfiConverterBool.write(value.autoCapitalizeDomain, into: &buf)
         FfiConverterOptionTypeStyle.write(value.style, into: &buf)
-        FfiConverterOptionFloat.write(value.quietZone, into: &buf)
+        FfiConverterOptionFloat.write(value.backgroundPadding, into: &buf)
     }
 }
 
@@ -1267,7 +1271,7 @@ public struct ScannedCode: Equatable, Hashable {
      * The mask pattern, 0 to 7.
      */
     public var mask: UInt8
-    public var errorCorrection: ErrorCorrection
+    public var errorCorrectionLevel: ErrorCorrectionLevel
     /**
      * Set when the code is one part of a message split over several codes.
      */
@@ -1293,7 +1297,7 @@ public struct ScannedCode: Equatable, Hashable {
          */version: UInt8, 
         /**
          * The mask pattern, 0 to 7.
-         */mask: UInt8, errorCorrection: ErrorCorrection, 
+         */mask: UInt8, errorCorrectionLevel: ErrorCorrectionLevel, 
         /**
          * Set when the code is one part of a message split over several codes.
          */structuredAppend: StructuredAppend?) {
@@ -1302,7 +1306,7 @@ public struct ScannedCode: Equatable, Hashable {
         self.corners = corners
         self.version = version
         self.mask = mask
-        self.errorCorrection = errorCorrection
+        self.errorCorrectionLevel = errorCorrectionLevel
         self.structuredAppend = structuredAppend
     }
 
@@ -1327,7 +1331,7 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
                 corners: FfiConverterSequenceTypePoint.read(from: &buf), 
                 version: FfiConverterUInt8.read(from: &buf), 
                 mask: FfiConverterUInt8.read(from: &buf), 
-                errorCorrection: FfiConverterTypeErrorCorrection.read(from: &buf), 
+                errorCorrectionLevel: FfiConverterTypeErrorCorrectionLevel.read(from: &buf), 
                 structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf)
         )
     }
@@ -1338,7 +1342,7 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
         FfiConverterSequenceTypePoint.write(value.corners, into: &buf)
         FfiConverterUInt8.write(value.version, into: &buf)
         FfiConverterUInt8.write(value.mask, into: &buf)
-        FfiConverterTypeErrorCorrection.write(value.errorCorrection, into: &buf)
+        FfiConverterTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
         FfiConverterOptionTypeStructuredAppend.write(value.structuredAppend, into: &buf)
     }
 }
@@ -1444,7 +1448,7 @@ public func FfiConverterTypeStructuredAppend_lift(_ buf: RustBuffer) throws -> S
  * How much damage a code survives.
  */
 
-public enum ErrorCorrection: Equatable, Hashable {
+public enum ErrorCorrectionLevel: Equatable, Hashable {
     
     /**
      * 7% of the codewords can be restored.
@@ -1470,16 +1474,16 @@ public enum ErrorCorrection: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension ErrorCorrection: Sendable {}
+extension ErrorCorrectionLevel: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeErrorCorrection: FfiConverterRustBuffer {
-    typealias SwiftType = ErrorCorrection
+public struct FfiConverterTypeErrorCorrectionLevel: FfiConverterRustBuffer {
+    typealias SwiftType = ErrorCorrectionLevel
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ErrorCorrection {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ErrorCorrectionLevel {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
@@ -1495,7 +1499,7 @@ public struct FfiConverterTypeErrorCorrection: FfiConverterRustBuffer {
         }
     }
 
-    public static func write(_ value: ErrorCorrection, into buf: inout [UInt8]) {
+    public static func write(_ value: ErrorCorrectionLevel, into buf: inout [UInt8]) {
         switch value {
         
         
@@ -1522,15 +1526,15 @@ public struct FfiConverterTypeErrorCorrection: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeErrorCorrection_lift(_ buf: RustBuffer) throws -> ErrorCorrection {
-    return try FfiConverterTypeErrorCorrection.lift(buf)
+public func FfiConverterTypeErrorCorrectionLevel_lift(_ buf: RustBuffer) throws -> ErrorCorrectionLevel {
+    return try FfiConverterTypeErrorCorrectionLevel.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-@Sendable public func FfiConverterTypeErrorCorrection_lower(_ value: ErrorCorrection) -> RustBuffer {
-    return FfiConverterTypeErrorCorrection.lower(value)
+@Sendable public func FfiConverterTypeErrorCorrectionLevel_lower(_ value: ErrorCorrectionLevel) -> RustBuffer {
+    return FfiConverterTypeErrorCorrectionLevel.lower(value)
 }
 
 
@@ -1726,85 +1730,6 @@ public func FfiConverterTypeStyle_lift(_ buf: RustBuffer) throws -> Style {
 }
 
 
-
-/**
- * What happens to the case of the host of an `http` or `https`
- * URL. Both parts are case insensitive, and in upper case they take fewer
- * bits.
- */
-
-public enum UrlCase: Equatable, Hashable {
-    
-    /**
-     * Write them in upper case when that makes the code smaller or leaves
-     * room for a higher error correction level. The path, query and
-     * fragment are never changed.
-     */
-    case smallest
-    /**
-     * Always encode the text exactly as given.
-     */
-    case preserve
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension UrlCase: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeUrlCase: FfiConverterRustBuffer {
-    typealias SwiftType = UrlCase
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UrlCase {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .smallest
-        
-        case 2: return .preserve
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: UrlCase, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .smallest:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .preserve:
-            writeInt(&buf, Int32(2))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeUrlCase_lift(_ buf: RustBuffer) throws -> UrlCase {
-    return try FfiConverterTypeUrlCase.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeUrlCase_lower(_ value: UrlCase) -> RustBuffer {
-    return FfiConverterTypeUrlCase.lower(value)
-}
-
-
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -1880,8 +1805,8 @@ fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeErrorCorrection: FfiConverterRustBuffer {
-    typealias SwiftType = ErrorCorrection?
+fileprivate struct FfiConverterOptionTypeErrorCorrectionLevel: FfiConverterRustBuffer {
+    typealias SwiftType = ErrorCorrectionLevel?
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         guard let value = value else {
@@ -1889,13 +1814,13 @@ fileprivate struct FfiConverterOptionTypeErrorCorrection: FfiConverterRustBuffer
             return
         }
         writeInt(&buf, Int8(1))
-        FfiConverterTypeErrorCorrection.write(value, into: &buf)
+        FfiConverterTypeErrorCorrectionLevel.write(value, into: &buf)
     }
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
-        case 1: return try FfiConverterTypeErrorCorrection.read(from: &buf)
+        case 1: return try FfiConverterTypeErrorCorrectionLevel.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -1920,30 +1845,6 @@ fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeStyle.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeUrlCase: FfiConverterRustBuffer {
-    typealias SwiftType = UrlCase?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeUrlCase.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeUrlCase.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -2014,10 +1915,10 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_oqr_ffi_checksum_method_qrcode_error_correction() != 34117) {
+    if (uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level() != 60139) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_method_qrcode_mask() != 29824) {
+    if (uniffi_oqr_ffi_checksum_method_qrcode_mask_pattern() != 35118) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_module_count() != 44797) {

@@ -5,7 +5,7 @@
 
 use oqr::generate::{
     EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
-    ShiftJis, Style, UrlCase,
+    ShiftJis, Style,
 };
 use oqr::scan::Scanner;
 use serde::{Deserialize, Serialize};
@@ -151,12 +151,12 @@ fn oqr_level_name(level: ErrorCorrectionLevel) -> char {
     }
 }
 
-fn oqr_input(text: &str, level: char, url_case: UrlCase) -> GenerateQrCodeInput {
+fn oqr_input(text: &str, level: char, auto_capitalize_domain: bool) -> GenerateQrCodeInput {
     GenerateQrCodeInput {
         encoding: EncodingOptions {
             error_correction_level: oqr_level(level),
             auto_upgrade_error_correction_level: true,
-            url_case,
+            auto_capitalize_domain,
             ..EncodingOptions::default()
         },
         // the other generators draw plain squares, so oqr is timed drawing
@@ -174,13 +174,13 @@ fn oqr_symbol(qr_code: &QrCode) -> Symbol {
 }
 
 fn oqr_default(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&oqr_input(text, level, UrlCase::Smallest), None).ok()?;
+    let qr_code = QrCode::new(&oqr_input(text, level, true), None).ok()?;
     black_box(qr_code.svg());
     Some(oqr_symbol(&qr_code))
 }
 
 fn oqr_preserve(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&oqr_input(text, level, UrlCase::Preserve), None).ok()?;
+    let qr_code = QrCode::new(&oqr_input(text, level, false), None).ok()?;
     black_box(qr_code.svg());
     Some(oqr_symbol(&qr_code))
 }
@@ -188,7 +188,7 @@ fn oqr_preserve(text: &str, level: char) -> Option<Symbol> {
 /// What a generator with no mixed encoding makes: the whole text in the one
 /// densest mode that holds every character, exactly as given.
 fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
-    let mut input = oqr_input(text, level, UrlCase::Preserve);
+    let mut input = oqr_input(text, level, false);
     input.encoding.segmentation = Segmentation::Uniform;
     input.encoding.shift_jis = ShiftJis::Never;
     let qr_code = QrCode::new(&input, None).ok()?;
@@ -199,7 +199,7 @@ fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
 /// oqr's defaults plus Shift JIS bytes behind an ECI, which is off by
 /// default because many readers ignore the ECI.
 fn oqr_shift_jis(text: &str, level: char) -> Option<Symbol> {
-    let mut input = oqr_input(text, level, UrlCase::Smallest);
+    let mut input = oqr_input(text, level, true);
     input.encoding.shift_jis = ShiftJis::WhenSmaller;
     let qr_code = QrCode::new(&input, None).ok()?;
     black_box(qr_code.svg());
@@ -332,7 +332,7 @@ const LIBRARIES: [Library; 10] = [
         id: "oqr",
         name: "oqr",
         package: "oqr",
-        mode: "defaults: optimal mixed-mode segmentation, UrlCase::Smallest, level raised when the version has room",
+        mode: "defaults: optimal mixed-mode segmentation, autoCapitalizeDomain on, level raised when the version has room",
         encode: None,
         svg: Some(oqr_default),
     },
@@ -340,7 +340,7 @@ const LIBRARIES: [Library; 10] = [
         id: "oqr-preserve",
         name: "oqr, text as given",
         package: "oqr",
-        mode: "as oqr, with UrlCase::Preserve so every character is encoded as given",
+        mode: "as oqr, with autoCapitalizeDomain off so every character is encoded as given",
         encode: None,
         svg: Some(oqr_preserve),
     },
@@ -526,9 +526,13 @@ fn verify<'a>(
     payload: &'a Payload,
     level: char,
     library: &'static str,
-    url_case: UrlCase,
+    auto_capitalize_domain: bool,
 ) -> Option<Verification<'a>> {
-    let qr_code = QrCode::new(&oqr_input(&payload.text, level, url_case), None).ok()?;
+    let qr_code = QrCode::new(
+        &oqr_input(&payload.text, level, auto_capitalize_domain),
+        None,
+    )
+    .ok()?;
     // 4 modules of quiet zone on each side
     let size = (qr_code.module_count() as u32 + 8) * DECODE_SCALE;
     let pixmap = qr_code.to_pixmap(Some(size));
@@ -548,10 +552,9 @@ fn verify<'a>(
 
     // Upper case is only allowed in the default column, and only as the
     // host of a URL. Anything else must come back as given.
-    let uppercased = match url_case {
-        UrlCase::Smallest => uppercase_host(&payload.text),
-        UrlCase::Preserve => None,
-    };
+    let uppercased = auto_capitalize_domain
+        .then(|| uppercase_host(&payload.text))
+        .flatten();
     let rxing = decode_with_rxing(&luma, size);
     let url_uppercased = uppercased.as_ref().is_some_and(|upper| {
         *upper != payload.text
@@ -640,11 +643,14 @@ fn main() {
     let mut verification = Vec::new();
     for payload in &corpus.payloads {
         for level in LEVELS {
-            for (library, url_case) in [
-                ("oqr", UrlCase::Smallest),
-                ("oqr-preserve", UrlCase::Preserve),
-            ] {
-                verification.extend(verify(&scanner, payload, level, library, url_case));
+            for (library, auto_capitalize_domain) in [("oqr", true), ("oqr-preserve", false)] {
+                verification.extend(verify(
+                    &scanner,
+                    payload,
+                    level,
+                    library,
+                    auto_capitalize_domain,
+                ));
             }
         }
         eprintln!("verified {}", payload.id);

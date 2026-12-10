@@ -66,7 +66,7 @@ def test_defaults() -> None:
     assert qr_code.svg().startswith("<svg")
     assert qr_code.version() == 1
     assert qr_code.module_count() == 21
-    assert 0 <= qr_code.mask() < 8
+    assert 0 <= qr_code.mask_pattern() < 8
 
 
 def test_text_round_trips_through_rgba(scanner: oqr.Scanner) -> None:
@@ -81,8 +81,8 @@ def test_text_round_trips_through_rgba(scanner: oqr.Scanner) -> None:
     assert code.bytes == b"hello from python"
     assert len(code.corners) == 4
     assert code.version == qr_code.version()
-    assert code.mask == qr_code.mask()
-    assert code.error_correction == qr_code.error_correction()
+    assert code.mask == qr_code.mask_pattern()
+    assert code.error_correction_level == qr_code.error_correction_level()
     assert code.structured_append is None
 
 
@@ -90,18 +90,18 @@ def test_options(scanner: oqr.Scanner) -> None:
     qr_code = oqr.QrCode(
         "https://example.com/menu",
         oqr.QrOptions(
-            error_correction=oqr.ErrorCorrection.HIGH,
-            boost_error_correction=False,
+            error_correction_level=oqr.ErrorCorrectionLevel.HIGH,
+            auto_upgrade_error_correction_level=False,
             min_version=5,
-            mask=3,
-            url_case=oqr.UrlCase.PRESERVE,
+            mask_pattern=3,
+            auto_capitalize_domain=False,
             style=oqr.Style.ROUNDED,
-            quiet_zone=4,
+            background_padding=4,
         ),
     )
     assert qr_code.version() == 5
-    assert qr_code.error_correction() == oqr.ErrorCorrection.HIGH
-    assert qr_code.mask() == 3
+    assert qr_code.error_correction_level() == oqr.ErrorCorrectionLevel.HIGH
+    assert qr_code.mask_pattern() == 3
 
     pixels, width, height = decode_rgba_png(qr_code.png(600))
     assert scanner.scan_rgba(pixels, width, height)[0].text == "https://example.com/menu"
@@ -124,7 +124,7 @@ def test_json_input() -> None:
     qr_code = oqr.QrCode.from_json(
         '{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}'
     )
-    assert qr_code.error_correction() == oqr.ErrorCorrection.HIGH
+    assert qr_code.error_correction_level() == oqr.ErrorCorrectionLevel.HIGH
 
 
 def test_errors(scanner: oqr.Scanner) -> None:

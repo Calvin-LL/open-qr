@@ -35,7 +35,7 @@ class RoundTripTest {
             assertTrue(qrCode.svg().startsWith("<svg"))
             assertEquals(1.toUByte(), qrCode.version())
             assertEquals(21.toUByte(), qrCode.moduleCount())
-            assertTrue(qrCode.mask() < 8u)
+            assertTrue(qrCode.maskPattern() < 8u)
         }
     }
 
@@ -52,8 +52,8 @@ class RoundTripTest {
         assertArrayEquals("hello from kotlin".toByteArray(), code.bytes)
         assertEquals(4, code.corners.size)
         assertEquals(qrCode.version(), code.version)
-        assertEquals(qrCode.mask(), code.mask)
-        assertEquals(qrCode.errorCorrection(), code.errorCorrection)
+        assertEquals(qrCode.maskPattern(), code.mask)
+        assertEquals(qrCode.errorCorrectionLevel(), code.errorCorrectionLevel)
         assertNull(code.structuredAppend)
     }
 
@@ -63,18 +63,18 @@ class RoundTripTest {
             QrCode(
                 "https://example.com/menu",
                 QrOptions(
-                    errorCorrection = ErrorCorrection.HIGH,
-                    boostErrorCorrection = false,
+                    errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
+                    autoUpgradeErrorCorrectionLevel = false,
                     minVersion = 5u,
-                    mask = 3u,
-                    urlCase = UrlCase.PRESERVE,
+                    maskPattern = 3u,
+                    autoCapitalizeDomain = false,
                     style = Style.ROUNDED,
-                    quietZone = 4f,
+                    backgroundPadding = 4f,
                 ),
             )
         assertEquals(5.toUByte(), qrCode.version())
-        assertEquals(ErrorCorrection.HIGH, qrCode.errorCorrection())
-        assertEquals(3.toUByte(), qrCode.mask())
+        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel())
+        assertEquals(3.toUByte(), qrCode.maskPattern())
 
         val image = rgba(qrCode.png(600u))
         val codes = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
@@ -104,7 +104,7 @@ class RoundTripTest {
             QrCode.fromJson(
                 """{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}"""
             )
-        assertEquals(ErrorCorrection.HIGH, qrCode.errorCorrection())
+        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel())
     }
 
     @Test

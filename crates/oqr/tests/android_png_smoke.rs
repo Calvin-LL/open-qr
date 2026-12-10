@@ -28,7 +28,7 @@ fn android_config_round_trips() {
                 auto_upgrade_error_correction_level: true,
                 mask_pattern: None,
                 segmentation: Segmentation::Optimal,
-                url_case: oqr::generate::UrlCase::Preserve,
+                auto_capitalize_domain: false,
                 shift_jis: oqr::generate::ShiftJis::Never,
                 kanji_mode: oqr::generate::KanjiMode::Auto,
             },

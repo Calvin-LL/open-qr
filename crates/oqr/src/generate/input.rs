@@ -185,25 +185,6 @@ pub enum Segmentation {
     Uniform,
 }
 
-/// What happens to the case of the host of an `http` or `https` URL given
-/// as `InputData::Text`. The host is case insensitive, and in upper case it
-/// fits the Alphanumeric mode, which takes 5.5 bits a character where Byte
-/// mode takes 8. The scheme is left as written.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "kebab-case")]
-pub enum UrlCase {
-    /// Write it in upper case, but only when that pays off: the code
-    /// drops to a smaller version, or stays the same size and gains an error
-    /// correction level. Otherwise the text is encoded as given. The path,
-    /// query and fragment are never changed.
-    #[default]
-    Smallest,
-    /// Always encode the text exactly as given.
-    Preserve,
-}
-
 /// Whether `InputData::Text` and `InputSegment::Text` may use Kanji mode,
 /// which holds a kanji or kana in 13 bits where UTF-8 bytes take 24.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -257,8 +238,14 @@ pub struct EncodingOptions {
     pub mask_pattern: Option<MaskPattern>,
     /// How `Text` is split into segments.
     pub segmentation: Segmentation,
-    /// Whether the host of a web address may change case.
-    pub url_case: UrlCase,
+    /// Write the host of an `http` or `https` URL given as `InputData::Text`
+    /// in upper case when that pays off: the code drops to a smaller
+    /// version, or stays the same size and gains an error correction level.
+    /// The host is case insensitive, and in upper case it fits the
+    /// Alphanumeric mode, which takes 5.5 bits a character where Byte mode
+    /// takes 8. The scheme, path, query and fragment are never changed. Off,
+    /// the text is always encoded exactly as given.
+    pub auto_capitalize_domain: bool,
     /// Whether Japanese text may go in Shift JIS bytes.
     pub shift_jis: ShiftJis,
     /// Whether text may go in Kanji mode.
@@ -273,7 +260,7 @@ impl Default for EncodingOptions {
             auto_upgrade_error_correction_level: true,
             mask_pattern: None,
             segmentation: Segmentation::Optimal,
-            url_case: UrlCase::Smallest,
+            auto_capitalize_domain: true,
             shift_jis: ShiftJis::Never,
             kanji_mode: KanjiMode::Auto,
         }

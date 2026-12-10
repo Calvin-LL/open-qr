@@ -31,7 +31,7 @@ final class RoundTripTests: XCTestCase {
         XCTAssertTrue(qrCode.svg().hasPrefix("<svg"))
         XCTAssertEqual(qrCode.version(), 1)
         XCTAssertEqual(qrCode.moduleCount(), 21)
-        XCTAssertLessThan(qrCode.mask(), 8)
+        XCTAssertLessThan(qrCode.maskPattern(), 8)
     }
 
     func testTextRoundTripsThroughRgba() throws {
@@ -47,8 +47,8 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(code.bytes, Data("hello from swift".utf8))
         XCTAssertEqual(code.corners.count, 4)
         XCTAssertEqual(code.version, qrCode.version())
-        XCTAssertEqual(code.mask, qrCode.mask())
-        XCTAssertEqual(code.errorCorrection, qrCode.errorCorrection())
+        XCTAssertEqual(code.mask, qrCode.maskPattern())
+        XCTAssertEqual(code.errorCorrectionLevel, qrCode.errorCorrectionLevel())
         XCTAssertNil(code.structuredAppend)
     }
 
@@ -56,17 +56,17 @@ final class RoundTripTests: XCTestCase {
         let qrCode = try QrCode(
             text: "https://example.com/menu",
             options: QrOptions(
-                errorCorrection: .high,
-                boostErrorCorrection: false,
+                errorCorrectionLevel: .high,
+                autoUpgradeErrorCorrectionLevel: false,
                 minVersion: 5,
-                mask: 3,
-                urlCase: .preserve,
+                maskPattern: 3,
+                autoCapitalizeDomain: false,
                 style: .rounded,
-                quietZone: 4
+                backgroundPadding: 4
             ))
         XCTAssertEqual(qrCode.version(), 5)
-        XCTAssertEqual(qrCode.errorCorrection(), .high)
-        XCTAssertEqual(qrCode.mask(), 3)
+        XCTAssertEqual(qrCode.errorCorrectionLevel(), .high)
+        XCTAssertEqual(qrCode.maskPattern(), 3)
 
         let image = try rgba(png: qrCode.png(size: 600))
         let codes = try QrScanner().scanRgba(
@@ -94,7 +94,7 @@ final class RoundTripTests: XCTestCase {
     func testJsonInput() throws {
         let qrCode = try QrCode.fromJson(
             inputJson: #"{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}"#)
-        XCTAssertEqual(qrCode.errorCorrection(), .high)
+        XCTAssertEqual(qrCode.errorCorrectionLevel(), .high)
     }
 
     func testErrors() throws {
