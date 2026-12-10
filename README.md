@@ -202,11 +202,11 @@ The expanded run measured size and readback. In the earlier 33-payload timing ru
 
 ## Scanner benchmark
 
-Thirteen decoders each read 2,991 positive images and four negative controls once. oqr read the exact expected text on **2,077 of 2,991 images (69.4%)**. Apple Vision led on OpenCV (69/70), and `qr` led on the Barcelona print/capture subset (1,050/1,872).
+Thirteen decoders each read 2,991 positive images and four negative controls once. At scanner revision `cff4bf3`, oqr returned the exact expected text on **2,415 of 2,991 images (80.7%)**, including 70 of 70 OpenCV images and 1,365 of 1,872 Barcelona print/capture images.
 
 | Decoder | Total (2,991) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **2,077** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **64** | **1,033** |
+| **oqr** | **2,415** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,365** |
 | Apple Vision (macOS 27.2.1) | 1,969 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 |
 | qr 0.7.2 | 1,854 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 |
 | zxing-wasm 3.1.8 | 1,833 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 |
@@ -228,7 +228,7 @@ Thirteen decoders each read 2,991 positive images and four negative controls onc
 - **EU certificates** are 488 distinct public test vectors. **OpenCV** includes curved, close-up and multi-code images. On a multi-code frame, every labeled occurrence must match.
 - **Barcelona** covers all 1,872 published print/capture frames, at their original 37 by 37 pixels. All encode `color-sensing.com/#000` under different conditions, including 72 reference controls. The full Barcelona suite contains 1,087,310 images. [Dataset selection and reproduction commands](benchmarks/datasets/README.md)
 
-All thirteen decoders cleared the four negative controls. Errors count as misses. ML Kit rejected eight OpenCV images below its 32-pixel input minimum, and quircs-wasm returned an error on one simulated camera frame. Apple Vision ran natively on macOS 27.2.1 and ML Kit ran on an Android 17 emulator.
+All thirteen decoders cleared the four negative controls. Errors count as misses. ML Kit rejected eight OpenCV images below its 32-pixel input minimum, and quircs-wasm returned an error on one simulated camera frame. The Apple Vision and ML Kit rows use earlier measurements on the same images from macOS 27.2.1 and an Android 17 emulator, respectively.
 
 The earlier three-repeat timing run measured oqr at a median of 21.1 ms on the 240 distortion frames. [Timing results](benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
