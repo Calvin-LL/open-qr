@@ -47,6 +47,17 @@ val qrCode = QrCode(
 
 `QrCode.fromBytes(bytes)` encodes arbitrary bytes. `QrCode.fromJson(json)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append).
 
+A style in JSON starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes:
+
+```kotlin
+// the default rounded style, with blue modules
+QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"modules": {"color": "#1d4ed8"}}}""")
+// a plain square code with one rounded corner on each finder
+QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"base": "square", "finderOuter": {"topLeftRadius": 2.8}}}""")
+```
+
+The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
+
 ## Scan camera frames
 
 Make one `Scanner` and reuse it for every frame. It is safe to share between threads. The Y plane of a CameraX `YUV_420_888` frame is already a grayscale image, so it goes to `scanGray` with the plane's row stride and no color conversion:

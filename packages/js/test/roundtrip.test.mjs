@@ -44,3 +44,14 @@ test("both halves are also on the package root", async () => {
   assert.equal(generate.generateQrCode, generateQrCode);
   assert.equal(scan.Scanner, Scanner);
 });
+
+test("a style names a base and only what it changes", () => {
+  const data = { text: "oqr" };
+  const svg = (style) => generateQrCode({ data, style }).svg;
+  assert.equal(svg(undefined), svg({}));
+  assert.equal(svg({ base: "rounded" }), svg({}));
+  assert.notEqual(svg({ base: "square" }), svg({}));
+  assert.ok(svg({ modules: { color: "#1d4ed8" } }).toLowerCase().includes("1d4ed8"));
+  assert.notEqual(svg({ base: "square", finderOuter: { topLeftRadius: 2 } }), svg({ base: "square" }));
+  assert.throws(() => svg({ base: "wavy" }));
+});

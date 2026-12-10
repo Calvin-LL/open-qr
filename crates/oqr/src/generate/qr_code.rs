@@ -226,6 +226,85 @@ impl ShapeStylingInput {
     }
 }
 
+/// The fields of a `ShapeStylingInput` to change. A field left out keeps
+/// the value of the style being changed.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShapeStylingOverrides {
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub color: Option<Color>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub top_left_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub top_right_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub bottom_right_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub bottom_left_radius: Option<f32>,
+}
+
+impl ShapeStylingInput {
+    /// This styling with the fields `overrides` names replaced.
+    pub fn with(&self, overrides: &ShapeStylingOverrides) -> Self {
+        Self::new(
+            overrides
+                .color
+                .clone()
+                .unwrap_or_else(|| self.color.clone()),
+            overrides.top_left_radius.unwrap_or(self.top_left_radius),
+            overrides.top_right_radius.unwrap_or(self.top_right_radius),
+            overrides
+                .bottom_right_radius
+                .unwrap_or(self.bottom_right_radius),
+            overrides
+                .bottom_left_radius
+                .unwrap_or(self.bottom_left_radius),
+        )
+    }
+}
+
+/// The fields of a `ShapeStylingInputWithRotation` to change. A field left
+/// out keeps the value of the style being changed.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[serde(rename_all = "camelCase", default)]
+pub struct ShapeStylingWithRotationOverrides {
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub color: Option<Color>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub top_left_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub top_right_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub bottom_right_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub bottom_left_radius: Option<f32>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub rotate: Option<bool>,
+}
+
+impl ShapeStylingInputWithRotation {
+    /// This styling with the fields `overrides` names replaced.
+    pub fn with(&self, overrides: &ShapeStylingWithRotationOverrides) -> Self {
+        Self::new(
+            overrides
+                .color
+                .clone()
+                .unwrap_or_else(|| self.color.clone()),
+            overrides.top_left_radius.unwrap_or(self.top_left_radius),
+            overrides.top_right_radius.unwrap_or(self.top_right_radius),
+            overrides
+                .bottom_right_radius
+                .unwrap_or(self.bottom_right_radius),
+            overrides
+                .bottom_left_radius
+                .unwrap_or(self.bottom_left_radius),
+            overrides.rotate.unwrap_or(self.rotate),
+        )
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]

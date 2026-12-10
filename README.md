@@ -99,6 +99,18 @@ let codes = try QrScanner().scanRgba(pixels: data, width: 400, height: 400)
 
 Every binding starts from the defaults of the [calvin.sh QR tool](https://calvin.sh/tools/qr): rounded finders and modules on a rounded white background, error correction level L raised as far as the version has room for, and the host of a web address in upper case when that helps. For a plain code with square modules and a full quiet zone, pass `Style::square()` in Rust or `style: Style.SQUARE` in Kotlin, Swift and Python.
 
+To change part of a style, name a base and only what differs. Every part (finders, alignment patterns, modules, background) has its own color and four corner radii, and anything left out keeps the base's value:
+
+```js
+// the default rounded style, with blue modules
+generateQrCode({ data: { text: "hello" }, style: { modules: { color: "#1d4ed8" } } });
+// a plain square code with rounded finders
+const radius = { topLeftRadius: 2.8, topRightRadius: 2.8, bottomRightRadius: 2.8, bottomLeftRadius: 2.8 };
+generateQrCode({ data: { text: "hello" }, style: { base: "square", finderOuter: radius } });
+```
+
+In Rust the same is `Style { modules: Style::default().modules.with(&overrides), ..Style::square() }`, or the JSON form through serde.
+
 In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the full input of the Rust and JavaScript generators as JSON, for every styling option the short form leaves out. More detail is in [packages/kotlin](packages/kotlin/README.md) and [packages/python](packages/python/README.md).
 
 ## Why the codes are smaller

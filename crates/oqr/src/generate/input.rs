@@ -7,6 +7,7 @@ use crate::generate::{
     mask::MaskPattern,
     qr_code::{
         ImageConfig, ModuleRectNeighborStyle, ShapeStylingInput, ShapeStylingInputWithRotation,
+        ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
     },
     version::Version,
 };
@@ -31,16 +32,29 @@ pub struct GenerateQrCodeInput {
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub structured_append: Option<StructuredAppend>,
 
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     pub encoding: EncodingOptions,
-    #[serde(default)]
+    /// As JSON or from JavaScript this is a `StyleInput`: a base style and
+    /// the parts of it to change.
+    #[serde(default, deserialize_with = "or_default")]
+    #[cfg_attr(feature = "wasm", tsify(type = "StyleInput", optional))]
     pub style: Style,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "or_default")]
     pub svg: SvgOptions,
     /// Room for the image set with `set_image` in the middle of the code.
     #[serde(default)]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub image: Option<ImageConfig>,
+}
+
+/// The default for a field that is left out, `null`, or `undefined` in
+/// JavaScript.
+fn or_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
 impl GenerateQrCodeInput {
@@ -269,10 +283,11 @@ impl Default for EncodingOptions {
 /// How each part of the code is drawn. The default is the look of the
 /// calvin.sh QR tool before any setting is changed: rounded finders and
 /// modules on a rounded white background. `Style::square` is the plain code.
+///
+/// It is read from JSON and from JavaScript as a `StyleInput`, so a style
+/// there names a base and only the parts and fields it changes.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase", from = "StyleInput")]
 pub struct Style {
     pub finder_outer: ShapeStylingInputWithRotation,
     pub finder_inner: ShapeStylingInputWithRotation,
@@ -313,6 +328,105 @@ impl Default for Style {
             background: ShapeStylingInput::new(Color::WHITE, 4.0, 4.0, 4.0, 4.0),
             background_padding: 1.5,
             round_bottom_right: true,
+        }
+    }
+}
+
+/// A ready-made style to start from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[serde(rename_all = "kebab-case")]
+pub enum StyleBase {
+    /// `Style::default`, the look of the calvin.sh QR tool.
+    #[default]
+    Rounded,
+    /// `Style::square`, a plain code.
+    Square,
+}
+
+impl From<StyleBase> for Style {
+    fn from(base: StyleBase) -> Self {
+        match base {
+            StyleBase::Rounded => Self::default(),
+            StyleBase::Square => Self::square(),
+        }
+    }
+}
+
+/// A `Style` as JSON and JavaScript give it: a base style and what to change
+/// in it. Everything is optional, down to the single fields of a part, so
+/// `{"modules": {"color": "#1d4ed8"}}` is the rounded style with blue
+/// modules and `{"base": "square", "finderOuter": {"topLeftRadius": 2}}` a
+/// plain code with one corner of each finder rounded.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[cfg_attr(feature = "wasm", derive(Tsify))]
+#[serde(rename_all = "camelCase", default)]
+pub struct StyleInput {
+    /// The style the rest is applied to. Left out, it is `rounded`.
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub base: StyleBase,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub finder_outer: Option<ShapeStylingWithRotationOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub finder_inner: Option<ShapeStylingWithRotationOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub alignment_outer: Option<ShapeStylingWithRotationOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub alignment_inner: Option<ShapeStylingWithRotationOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub alignment_center_outer: Option<ShapeStylingOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub alignment_center_inner: Option<ShapeStylingOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub modules: Option<ShapeStylingOverrides>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub modules_neighbor_style: Option<ModuleRectNeighborStyle>,
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub background: Option<ShapeStylingOverrides>,
+    /// Space between the code and the edge of the background, in modules.
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub background_padding: Option<f32>,
+    /// Whether to remove the bottom right modules according to the border
+    /// radius of the finders.
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub round_bottom_right: Option<bool>,
+}
+
+impl From<StyleInput> for Style {
+    fn from(input: StyleInput) -> Self {
+        let base = Style::from(input.base);
+        let rotating =
+            |part: &ShapeStylingInputWithRotation,
+             overrides: &Option<ShapeStylingWithRotationOverrides>| {
+                overrides
+                    .as_ref()
+                    .map_or_else(|| part.clone(), |overrides| part.with(overrides))
+            };
+        let shape = |part: &ShapeStylingInput, overrides: &Option<ShapeStylingOverrides>| {
+            overrides
+                .as_ref()
+                .map_or_else(|| part.clone(), |overrides| part.with(overrides))
+        };
+        Self {
+            finder_outer: rotating(&base.finder_outer, &input.finder_outer),
+            finder_inner: rotating(&base.finder_inner, &input.finder_inner),
+            alignment_outer: rotating(&base.alignment_outer, &input.alignment_outer),
+            alignment_inner: rotating(&base.alignment_inner, &input.alignment_inner),
+            alignment_center_outer: shape(
+                &base.alignment_center_outer,
+                &input.alignment_center_outer,
+            ),
+            alignment_center_inner: shape(
+                &base.alignment_center_inner,
+                &input.alignment_center_inner,
+            ),
+            modules: shape(&base.modules, &input.modules),
+            modules_neighbor_style: input
+                .modules_neighbor_style
+                .unwrap_or(base.modules_neighbor_style),
+            background: shape(&base.background, &input.background),
+            background_padding: input.background_padding.unwrap_or(base.background_padding),
+            round_bottom_right: input.round_bottom_right.unwrap_or(base.round_bottom_right),
         }
     }
 }

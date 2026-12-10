@@ -25,11 +25,12 @@ pub use error_correction::ErrorCorrectionLevel;
 pub use image_data::ImageData;
 pub use input::{
     EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, InputSegment, KanjiMode, Segmentation,
-    ShiftJis, StructuredAppend, Style, SvgOptions, UrlCase,
+    ShiftJis, StructuredAppend, Style, StyleBase, StyleInput, SvgOptions, UrlCase,
 };
 pub use mask::MaskPattern;
 pub use qr_code::{
     ImageConfig, ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
+    ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
 };
 pub use sequence::{QrCodeSequence, structured_append_inputs};
 pub use version::Version;

@@ -47,17 +47,17 @@ qr_code = oqr.QrCode(
 ```python
 import json
 
-blue_dots = {
-    "color": "#1d4ed8",
-    "topLeftRadius": 0.4,
-    "topRightRadius": 0.4,
-    "bottomRightRadius": 0.4,
-    "bottomLeftRadius": 0.4,
+# the default rounded style, with blue modules
+blue = {"modules": {"color": "#1d4ed8"}}
+# a plain square code, with only the finders rounded
+rounded_finders = {
+    "base": "square",
+    "finderOuter": {"topLeftRadius": 2.8, "topRightRadius": 2.8, "bottomRightRadius": 2.8, "bottomLeftRadius": 2.8},
 }
-qr_code = oqr.QrCode.from_json(
-    json.dumps({"data": {"text": "hello"}, "style": {"modules": blue_dots}})
-)
+qr_code = oqr.QrCode.from_json(json.dumps({"data": {"text": "hello"}, "style": blue}))
 ```
+
+A style in JSON starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes. The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
 
 ## Scan
 

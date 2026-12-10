@@ -502,12 +502,13 @@ mod tests {
             r#"{
                 "data": {"segments": [{"numeric": "0123456789"}]},
                 "encoding": {"errorCorrectionLevel": "quartile", "autoUpgradeErrorCorrectionLevel": false},
-                "style": {"backgroundPadding": 2}
+                "style": {"base": "square", "backgroundPadding": 2, "modules": {"color": "#1d4ed8"}}
             }"#
             .into(),
         )
         .unwrap();
         assert_eq!(qr_code.error_correction(), ErrorCorrection::Quartile);
+        assert!(qr_code.svg().to_lowercase().contains("1d4ed8"));
 
         let png = qr_code.png(256).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
