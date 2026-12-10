@@ -268,15 +268,23 @@ impl Scanner {
 
     pub fn scan_gray(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
         let candidates = self.models.detect(gray, width, height)?;
-        if candidates.is_empty() {
-            return Ok(Vec::new());
-        }
         let mut decode = self
             .decode
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut codes = Vec::new();
-        self.decode_candidates(&mut decode, gray, width, height, &candidates, &mut codes)?;
+        if !candidates.is_empty() {
+            self.decode_candidates(&mut decode, gray, width, height, &candidates, &mut codes)?;
+        }
+
+        // On small frames (for example module-resolution symbols with 1-2 px per
+        // module and little or no quiet zone), the SSD detector's 50px minimum
+        // anchor or 1px finder runs can miss the symbol. Normalize contrast,
+        // integer-upscale with nearest-neighbor sampling, pad a quiet zone, and
+        // run the classical + grayscale decoders directly without the neural net.
+        if codes.is_empty() && width >= 21 && height >= 21 && width.max(height) <= 180 {
+            decode_small_image(&mut decode, gray, width, height, &mut codes);
+        }
 
         // On multi-code frames, densely packed symbols can fall inside the SSD
         // detector's dilated receptive field and suppress neighboring codes
@@ -610,6 +618,68 @@ fn scale_list(width: usize, height: usize) -> &'static [f32] {
         &[1.0, 0.5]
     } else {
         &[0.5, 1.0]
+    }
+}
+
+fn decode_small_image(
+    decode: &mut DecodeState,
+    gray: &[u8],
+    width: usize,
+    height: usize,
+    codes: &mut Vec<Code>,
+) {
+    let min_v = *gray.iter().min().unwrap_or(&0);
+    let max_v = *gray.iter().max().unwrap_or(&255);
+    let range = max_v.saturating_sub(min_v);
+    if range < 4 {
+        return;
+    }
+    let normalized: Vec<u8> = if min_v > 16 || max_v < 239 {
+        let r = u32::from(range);
+        gray.iter()
+            .map(|&v| ((u32::from(v - min_v) * 255 + r / 2) / r) as u8)
+            .collect()
+    } else {
+        gray.to_vec()
+    };
+
+    let factor = (160 / width.min(height)).clamp(2, 4);
+    let pad = 16usize;
+    let pw = width * factor + 2 * pad;
+    let ph = height * factor + 2 * pad;
+    let sum: u64 = normalized.iter().map(|&v| u64::from(v)).sum();
+    let fill = if sum / (normalized.len().max(1) as u64) < 64 {
+        0u8
+    } else {
+        255u8
+    };
+    let mut padded = vec![fill; pw * ph];
+    for y in 0..height {
+        for x in 0..width {
+            let v = normalized[y * width + x];
+            for dy in 0..factor {
+                let row = (pad + y * factor + dy) * pw + pad + x * factor;
+                padded[row..row + factor].fill(v);
+            }
+        }
+    }
+    let pixels = Arc::new(padded);
+    let (results, cands) = decode.decode_image(Arc::clone(&pixels), pw, ph);
+    let decoded = results.or_else(|| decode.decode_grayscale(&pixels, pw, ph, &cands));
+    if let Some(results) = decoded {
+        let inv = 1.0 / factor as f32;
+        let pad_f = pad as f32;
+        for (decoded, points) in results {
+            let corners: Corners =
+                points.map(|p| ((p.x - pad_f) * inv, (p.y - pad_f) * inv));
+            let center = quad_center(&corners);
+            if !codes
+                .iter()
+                .any(|code: &Code| code.decoded.text == decoded.text && contains(&code.corners, center))
+            {
+                codes.push(Code { decoded, corners });
+            }
+        }
     }
 }
 
