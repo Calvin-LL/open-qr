@@ -149,6 +149,15 @@ impl PerspectiveTransform {
         )
     }
 
+    #[inline(always)]
+    pub fn transform_point(&self, x: f32, y: f32) -> (f32, f32) {
+        let w = 1.0 / (self.a13 * x + self.a23 * y + self.a33);
+        (
+            (self.a11 * x + self.a21 * y + self.a31) * w,
+            (self.a12 * x + self.a22 * y + self.a32) * w,
+        )
+    }
+
     /// Transform a point list of the form [x0,y0,x1,y1,...] in place.
     pub fn transform_points(&self, points: &mut [f32]) {
         let mut i = 0;

@@ -384,7 +384,26 @@ impl QRCodeReader {
         height: usize,
         candidates: &[GridCandidate],
     ) -> Option<DecodeResult> {
-        for c in candidates.iter().take(2) {
+        let mut unique: Vec<&GridCandidate> = Vec::with_capacity(2);
+        for c in candidates {
+            let dup = unique.iter().any(|prev| {
+                prev.dimension == c.dimension
+                    && prev.inverted == c.inverted
+                    && prev
+                        .points
+                        .iter()
+                        .zip(&c.points)
+                        .all(|(a, b)| (a.x - b.x).abs() <= 1.0 && (a.y - b.y).abs() <= 1.0)
+            });
+            if dup {
+                continue;
+            }
+            unique.push(c);
+            if unique.len() >= 2 {
+                break;
+            }
+        }
+        for c in unique {
             let old_d = c.dimension as usize;
             let mut dims = vec![old_d];
             if c.score < 0.80 {
@@ -397,11 +416,18 @@ impl QRCodeReader {
             }
             for &d in &dims {
                 let aff = affine_for_dimension(&c.transform, old_d, d);
-                let transforms: Vec<PerspectiveTransform> = if d == old_d {
-                    vec![c.transform, aff]
+                let mut transforms: Vec<PerspectiveTransform> = Vec::with_capacity(2);
+                if d == old_d {
+                    transforms.push(c.transform);
+                    let br = d as f32 - 3.5;
+                    let (ax, ay) = c.transform.transform_point(br, br);
+                    let (bx, by) = aff.transform_point(br, br);
+                    if (ax - bx).hypot(ay - by) > 1.0 {
+                        transforms.push(aff);
+                    }
                 } else {
-                    vec![aff]
-                };
+                    transforms.push(aff);
+                }
                 for t in transforms {
                     let Some(mut fit) = fit_nonplanar(gray, width, height, c.inverted, d, &t)
                     else {

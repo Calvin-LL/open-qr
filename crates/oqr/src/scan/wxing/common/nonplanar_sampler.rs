@@ -23,7 +23,7 @@ use crate::scan::wxing::common::bitmatrix::BitMatrix;
 use crate::scan::wxing::qrcode::version::Version;
 use crate::scan::wxing::result::ResultPoint;
 
-#[inline]
+#[inline(always)]
 fn sample_uv(
     gray: &[u8],
     w: usize,
@@ -33,9 +33,8 @@ fn sample_uv(
     u: f32,
     v: f32,
 ) -> f32 {
-    let mut pt = [u, v];
-    t.transform_points(&mut pt);
-    let mut val = bilinear_sample(gray, w, h, pt[0], pt[1]);
+    let (px, py) = t.transform_point(u, v);
+    let mut val = bilinear_sample(gray, w, h, px, py);
     if inverted {
         val = 255.0 - val;
     }
@@ -120,59 +119,14 @@ struct SplineWarp {
     v_dv: [f32; 5],
 }
 
-#[allow(clippy::too_many_arguments)]
-fn score_warp(
-    gray: &[u8],
-    w: usize,
-    h: usize,
-    inverted: bool,
-    t: &PerspectiveTransform,
-    d: usize,
-    fixed: &[FixedPoint],
-    grid_samples: &[(usize, usize)],
-    mid: f32,
-    inv_scale: f32,
-    warp: &SplineWarp,
-    buf_hdu: &mut [f32],
-    buf_hdv: &mut [f32],
-    buf_vdu: &mut [f32],
-    buf_vdv: &mut [f32],
-) -> f32 {
-    eval_curve(&warp.h_du, d, buf_hdu);
-    eval_curve(&warp.h_dv, d, buf_hdv);
-    eval_curve(&warp.v_du, d, buf_vdu);
-    eval_curve(&warp.v_dv, d, buf_vdv);
-
-    let mut fixed_score = 0.0f32;
-    let mut fixed_w = 0.0f32;
-    for fp in fixed {
-        let u = fp.x as f32 + 0.5 + buf_hdu[fp.x] + buf_vdu[fp.y];
-        let v = fp.y as f32 + 0.5 + buf_hdv[fp.x] + buf_vdv[fp.y];
-        let val = sample_uv(gray, w, h, inverted, t, u, v);
-        let c = ((val - mid) * inv_scale).clamp(-1.2, 1.2);
-        fixed_score += fp.weight * fp.sign * c;
-        fixed_w += fp.weight;
-    }
-
-    let mut bip_score = 0.0f32;
-    for &(x, y) in grid_samples {
-        let u = x as f32 + 0.5 + buf_hdu[x] + buf_vdu[y];
-        let v = y as f32 + 0.5 + buf_hdv[x] + buf_vdv[y];
-        let val = sample_uv(gray, w, h, inverted, t, u, v);
-        bip_score += ((val - mid).abs() * inv_scale).min(1.2);
-    }
-
+#[inline]
+fn axis_reg(knots: &[f32; 5]) -> f32 {
     let mut reg = 0.0f32;
-    for knots in [&warp.h_du, &warp.h_dv, &warp.v_du, &warp.v_dv] {
-        for i in 1..4 {
-            let d2 = knots[i - 1] - 2.0 * knots[i] + knots[i + 1];
-            reg += d2 * d2;
-        }
+    for i in 1..4 {
+        let d2 = knots[i - 1] - 2.0 * knots[i] + knots[i + 1];
+        reg += d2 * d2;
     }
-
-    let s_fixed = fixed_score / fixed_w.max(1.0);
-    let s_bip = bip_score / grid_samples.len().max(1) as f32;
-    s_fixed + 0.65 * s_bip - 0.008 * reg
+    reg
 }
 
 /// Rescales the three finder centers from `t` (at `old_d`) into a pure affine
@@ -647,82 +601,232 @@ pub fn fit_nonplanar<'a>(
     let mid = sum / grid_samples.len().max(1) as f32;
     let inv_scale = 1.0 / ((max_v - min_v) * 0.45).max(12.0);
 
-    let mut buf_hdu = vec![0.0f32; d];
-    let mut buf_hdv = vec![0.0f32; d];
-    let mut buf_vdu = vec![0.0f32; d];
-    let mut buf_vdv = vec![0.0f32; d];
+    // Precompute the 5 linear Catmull-Rom basis curves so moving a single knot
+    // updates only the fixed and grid points inside that knot's local support.
+    let mut basis = vec![vec![0.0f32; d]; 5];
+    for ki in 0..5 {
+        let mut unit = [0.0f32; 5];
+        unit[ki] = 1.0;
+        eval_curve(&unit, d, &mut basis[ki]);
+    }
+    let mut fixed_sup_x: [Vec<(usize, f32)>; 5] = Default::default();
+    let mut fixed_sup_y: [Vec<(usize, f32)>; 5] = Default::default();
+    for (fi, fp) in fixed.iter().enumerate() {
+        for ki in 0..5 {
+            let wx = basis[ki][fp.x];
+            if wx.abs() > 1e-6 {
+                fixed_sup_x[ki].push((fi, wx));
+            }
+            let wy = basis[ki][fp.y];
+            if wy.abs() > 1e-6 {
+                fixed_sup_y[ki].push((fi, wy));
+            }
+        }
+    }
+    let mut grid_sup_x: [Vec<(usize, f32)>; 5] = Default::default();
+    let mut grid_sup_y: [Vec<(usize, f32)>; 5] = Default::default();
+    for (gi, &(x, y)) in grid_samples.iter().enumerate() {
+        for ki in 0..5 {
+            let wx = basis[ki][x];
+            if wx.abs() > 1e-6 {
+                grid_sup_x[ki].push((gi, wx));
+            }
+            let wy = basis[ki][y];
+            if wy.abs() > 1e-6 {
+                grid_sup_y[ki].push((gi, wy));
+            }
+        }
+    }
 
+    let mut fixed_u: Vec<f32> = fixed.iter().map(|fp| fp.x as f32 + 0.5).collect();
+    let mut fixed_v: Vec<f32> = fixed.iter().map(|fp| fp.y as f32 + 0.5).collect();
+    let mut fixed_terms = Vec::with_capacity(fixed.len());
+    let mut fixed_sum = 0.0f32;
+    let mut fixed_w = 0.0f32;
+    for (fi, fp) in fixed.iter().enumerate() {
+        let val = sample_uv(gray, w, h, inverted, t, fixed_u[fi], fixed_v[fi]);
+        let term = fp.weight * fp.sign * ((val - mid) * inv_scale).clamp(-1.2, 1.2);
+        fixed_terms.push(term);
+        fixed_sum += term;
+        fixed_w += fp.weight;
+    }
+
+    let mut grid_u: Vec<f32> = grid_samples.iter().map(|&(x, _)| x as f32 + 0.5).collect();
+    let mut grid_v: Vec<f32> = grid_samples.iter().map(|&(_, y)| y as f32 + 0.5).collect();
+    let mut grid_terms = Vec::with_capacity(grid_samples.len());
+    let mut bip_sum = 0.0f32;
+    for gi in 0..grid_samples.len() {
+        let val = sample_uv(gray, w, h, inverted, t, grid_u[gi], grid_v[gi]);
+        let term = ((val - mid).abs() * inv_scale).min(1.2);
+        grid_terms.push(term);
+        bip_sum += term;
+    }
+
+    let inv_fw = 1.0 / fixed_w.max(1.0);
+    let inv_gn = 0.65 / grid_samples.len().max(1) as f32;
     let mut warp = SplineWarp::default();
-    let mut best = score_warp(
-        gray,
-        w,
-        h,
-        inverted,
-        t,
-        d,
-        &fixed,
-        &grid_samples,
-        mid,
-        inv_scale,
-        &warp,
-        &mut buf_hdu,
-        &mut buf_hdv,
-        &mut buf_vdu,
-        &mut buf_vdv,
-    );
+    let mut reg_total = 0.0f32;
+    let mut best = fixed_sum * inv_fw + bip_sum * inv_gn;
 
     let max_disp = (d as f32 * 0.16).clamp(2.5, 5.5);
     for &(step, half_iters) in &[(0.8f32, 3i32), (0.35f32, 2i32), (0.14f32, 2i32)] {
         for _pass in 0..2 {
             let mut improved = false;
             for axis in 0..4 {
+                let is_y_curve = axis >= 2;
+                let moves_u = axis == 0 || axis == 2;
                 for ki in 0..5 {
-                    let cur = match axis {
-                        0 => warp.h_du[ki],
-                        1 => warp.h_dv[ki],
-                        2 => warp.v_du[ki],
-                        _ => warp.v_dv[ki],
+                    let (cur, old_axis_reg) = {
+                        let knots = match axis {
+                            0 => &warp.h_du,
+                            1 => &warp.h_dv,
+                            2 => &warp.v_du,
+                            _ => &warp.v_dv,
+                        };
+                        (knots[ki], axis_reg(knots))
                     };
+                    let f_sup = if is_y_curve {
+                        &fixed_sup_y[ki]
+                    } else {
+                        &fixed_sup_x[ki]
+                    };
+                    let g_sup = if is_y_curve {
+                        &grid_sup_y[ki]
+                    } else {
+                        &grid_sup_x[ki]
+                    };
+
                     let mut best_val = cur;
+                    let mut best_axis_reg = old_axis_reg;
                     for m in -half_iters..=half_iters {
                         if m == 0 {
                             continue;
                         }
                         let cand = (cur + m as f32 * step).clamp(-max_disp, max_disp);
-                        match axis {
-                            0 => warp.h_du[ki] = cand,
-                            1 => warp.h_dv[ki] = cand,
-                            2 => warp.v_du[ki] = cand,
-                            _ => warp.v_dv[ki] = cand,
+                        let delta = cand - cur;
+                        if delta.abs() <= 1e-6 {
+                            continue;
                         }
-                        let sc = score_warp(
-                            gray,
-                            w,
-                            h,
-                            inverted,
-                            t,
-                            d,
-                            &fixed,
-                            &grid_samples,
-                            mid,
-                            inv_scale,
-                            &warp,
-                            &mut buf_hdu,
-                            &mut buf_hdv,
-                            &mut buf_vdu,
-                            &mut buf_vdv,
-                        );
+                        let mut tmp_knots = match axis {
+                            0 => warp.h_du,
+                            1 => warp.h_dv,
+                            2 => warp.v_du,
+                            _ => warp.v_dv,
+                        };
+                        tmp_knots[ki] = cand;
+                        let new_axis_reg = axis_reg(&tmp_knots);
+
+                        let mut df = 0.0f32;
+                        if moves_u {
+                            for &(fi, wk) in f_sup {
+                                let fp = &fixed[fi];
+                                let val = sample_uv(
+                                    gray,
+                                    w,
+                                    h,
+                                    inverted,
+                                    t,
+                                    fixed_u[fi] + delta * wk,
+                                    fixed_v[fi],
+                                );
+                                let term = fp.weight
+                                    * fp.sign
+                                    * ((val - mid) * inv_scale).clamp(-1.2, 1.2);
+                                df += term - fixed_terms[fi];
+                            }
+                        } else {
+                            for &(fi, wk) in f_sup {
+                                let fp = &fixed[fi];
+                                let val = sample_uv(
+                                    gray,
+                                    w,
+                                    h,
+                                    inverted,
+                                    t,
+                                    fixed_u[fi],
+                                    fixed_v[fi] + delta * wk,
+                                );
+                                let term = fp.weight
+                                    * fp.sign
+                                    * ((val - mid) * inv_scale).clamp(-1.2, 1.2);
+                                df += term - fixed_terms[fi];
+                            }
+                        }
+
+                        let mut dg = 0.0f32;
+                        if moves_u {
+                            for &(gi, wk) in g_sup {
+                                let val = sample_uv(
+                                    gray,
+                                    w,
+                                    h,
+                                    inverted,
+                                    t,
+                                    grid_u[gi] + delta * wk,
+                                    grid_v[gi],
+                                );
+                                let term = ((val - mid).abs() * inv_scale).min(1.2);
+                                dg += term - grid_terms[gi];
+                            }
+                        } else {
+                            for &(gi, wk) in g_sup {
+                                let val = sample_uv(
+                                    gray,
+                                    w,
+                                    h,
+                                    inverted,
+                                    t,
+                                    grid_u[gi],
+                                    grid_v[gi] + delta * wk,
+                                );
+                                let term = ((val - mid).abs() * inv_scale).min(1.2);
+                                dg += term - grid_terms[gi];
+                            }
+                        }
+
+                        let sc = (fixed_sum + df) * inv_fw + (bip_sum + dg) * inv_gn
+                            - 0.008 * (reg_total - old_axis_reg + new_axis_reg);
                         if sc > best + 1e-4 {
                             best = sc;
                             best_val = cand;
+                            best_axis_reg = new_axis_reg;
                             improved = true;
                         }
                     }
-                    match axis {
-                        0 => warp.h_du[ki] = best_val,
-                        1 => warp.h_dv[ki] = best_val,
-                        2 => warp.v_du[ki] = best_val,
-                        _ => warp.v_dv[ki] = best_val,
+
+                    if best_val != cur {
+                        let delta = best_val - cur;
+                        match axis {
+                            0 => warp.h_du[ki] = best_val,
+                            1 => warp.h_dv[ki] = best_val,
+                            2 => warp.v_du[ki] = best_val,
+                            _ => warp.v_dv[ki] = best_val,
+                        }
+                        reg_total = reg_total - old_axis_reg + best_axis_reg;
+                        for &(fi, wk) in f_sup {
+                            if moves_u {
+                                fixed_u[fi] += delta * wk;
+                            } else {
+                                fixed_v[fi] += delta * wk;
+                            }
+                            let fp = &fixed[fi];
+                            let val = sample_uv(gray, w, h, inverted, t, fixed_u[fi], fixed_v[fi]);
+                            let term =
+                                fp.weight * fp.sign * ((val - mid) * inv_scale).clamp(-1.2, 1.2);
+                            fixed_sum += term - fixed_terms[fi];
+                            fixed_terms[fi] = term;
+                        }
+                        for &(gi, wk) in g_sup {
+                            if moves_u {
+                                grid_u[gi] += delta * wk;
+                            } else {
+                                grid_v[gi] += delta * wk;
+                            }
+                            let val = sample_uv(gray, w, h, inverted, t, grid_u[gi], grid_v[gi]);
+                            let term = ((val - mid).abs() * inv_scale).min(1.2);
+                            bip_sum += term - grid_terms[gi];
+                            grid_terms[gi] = term;
+                        }
                     }
                 }
             }
@@ -732,6 +836,10 @@ pub fn fit_nonplanar<'a>(
         }
     }
 
+    let mut buf_hdu = vec![0.0f32; d];
+    let mut buf_hdv = vec![0.0f32; d];
+    let mut buf_vdu = vec![0.0f32; d];
+    let mut buf_vdv = vec![0.0f32; d];
     eval_curve(&warp.h_du, d, &mut buf_hdu);
     eval_curve(&warp.h_dv, d, &mut buf_hdv);
     eval_curve(&warp.v_du, d, &mut buf_vdu);
