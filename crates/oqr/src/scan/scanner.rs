@@ -397,6 +397,8 @@ impl Scanner {
             let mut decoded_candidate = false;
             let mut scaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
                 Vec::new();
+            let mut downscaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
+                Vec::new();
             for &scale in scale_list(cw, ch) {
                 let (pixels, w, h) = if scale == 1.0 {
                     (Arc::clone(&crop_pixels), cw, ch)
@@ -422,22 +424,85 @@ impl Scanner {
                 };
                 let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
                 if let Some(results) = results {
-                    push_results(codes, results, scale, crop_x, crop_y);
+                    push_results(codes, results, scale, crop_x as f32, crop_y as f32);
                     decoded_candidate = true;
                     break;
                 }
                 if scale >= 1.0 {
                     scaled_crops.push((scale, pixels, w, h, grid_cands));
+                } else if !grid_cands.is_empty() {
+                    downscaled_crops.push((scale, pixels, w, h, grid_cands));
                 }
             }
             if !decoded_candidate {
                 // Fast subpixel grayscale + module-space local-contrast retry on
                 // homographies that already locked onto the fixed patterns.
-                for (scale, pixels, w, h, grid_cands) in &scaled_crops {
+                for (scale, pixels, w, h, grid_cands) in
+                    scaled_crops.iter().chain(downscaled_crops.iter())
+                {
                     if let Some(results) = decode.decode_grayscale(pixels, *w, *h, grid_cands) {
-                        push_results(codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                         decoded_candidate = true;
                         break;
+                    }
+                }
+            }
+            if !decoded_candidate {
+                // Coarse area-downscaled passes for high-resolution crops with
+                // intra-module texture (halftone dots, mosaic gaps, hand-drawn
+                // strokes, artistic overlays, or surface scratches). Area
+                // averaging merges sub-module detail into uniform modules so
+                // classical finder detection and grayscale sampling can lock on.
+                let max_dim = cw.max(ch);
+                let touches_border = crop_x == 0
+                    || crop_y == 0
+                    || crop_x as usize + cw >= width
+                    || crop_y as usize + ch >= height;
+                for target in [200usize, 128, 92] {
+                    if target * 100 >= max_dim * 42 {
+                        continue;
+                    }
+                    let scale = target as f32 / max_dim as f32;
+                    let w = (cw as f32 * scale).round_ties_even() as usize;
+                    let h = (ch as f32 * scale).round_ties_even() as usize;
+                    if w <= 20 || h <= 20 {
+                        continue;
+                    }
+                    let pixels = Arc::new(resize(&crop_pixels, cw, ch, w, h, Interpolation::Area));
+                    let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+                    if let Some(results) = results {
+                        push_results(codes, results, scale, crop_x as f32, crop_y as f32);
+                        decoded_candidate = true;
+                        break;
+                    }
+                    if let Some(results) = decode.decode_grayscale(&pixels, w, h, &grid_cands) {
+                        push_results(codes, results, scale, crop_x as f32, crop_y as f32);
+                        decoded_candidate = true;
+                        break;
+                    }
+                    if touches_border {
+                        let pad = (w.min(h) / 10).clamp(8, 24);
+                        let (pad_data, pw, ph) = pad_quiet_zone(&pixels, w, h, pad);
+                        let pad_pixels = Arc::new(pad_data);
+                        let (results, pad_cands) =
+                            decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
+                        let pad_decoded = results
+                            .or_else(|| decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands));
+                        if let Some(results) = pad_decoded {
+                            let pad_off = pad as f32 / scale;
+                            push_results(
+                                codes,
+                                results,
+                                scale,
+                                crop_x as f32 - pad_off,
+                                crop_y as f32 - pad_off,
+                            );
+                            decoded_candidate = true;
+                            break;
+                        }
+                    }
+                    if !grid_cands.is_empty() {
+                        downscaled_crops.push((scale, pixels, w, h, grid_cands));
                     }
                 }
             }
@@ -446,12 +511,12 @@ impl Scanner {
                     let (results, proj_cands) =
                         decode.decode_image_projective(Arc::clone(pixels), *w, *h);
                     if let Some(results) = results {
-                        push_results(codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                         decoded_candidate = true;
                         break;
                     }
                     if let Some(results) = decode.decode_grayscale(pixels, *w, *h, &proj_cands) {
-                        push_results(codes, results, *scale, crop_x, crop_y);
+                        push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                         decoded_candidate = true;
                         break;
                     }
@@ -464,7 +529,7 @@ impl Scanner {
                         merged.extend_from_slice(&proj_cands);
                         merged.sort_by(|a, b| b.score.total_cmp(&a.score));
                         if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, &merged) {
-                            push_results(codes, results, *scale, crop_x, crop_y);
+                            push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                             decoded_candidate = true;
                             break;
                         }
@@ -481,12 +546,12 @@ impl Scanner {
                     let exp_pixels = Arc::new(exp_data);
                     let (results, exp_cands) = decode.decode_image(Arc::clone(&exp_pixels), ew, eh);
                     if let Some(results) = results {
-                        push_results(codes, results, 1.0, ex, ey);
+                        push_results(codes, results, 1.0, ex as f32, ey as f32);
                         decoded_candidate = true;
                     } else if let Some(results) =
                         decode.decode_grayscale(&exp_pixels, ew, eh, &exp_cands)
                     {
-                        push_results(codes, results, 1.0, ex, ey);
+                        push_results(codes, results, 1.0, ex as f32, ey as f32);
                         decoded_candidate = true;
                     }
                 }
@@ -507,12 +572,12 @@ impl Scanner {
                     let py = crop_y - pad as i32;
                     let (results, pad_cands) = decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
                     if let Some(results) = results {
-                        push_results(codes, results, 1.0, px, py);
+                        push_results(codes, results, 1.0, px as f32, py as f32);
                         decoded_candidate = true;
                     } else if let Some(results) =
                         decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands)
                     {
-                        push_results(codes, results, 1.0, px, py);
+                        push_results(codes, results, 1.0, px as f32, py as f32);
                         decoded_candidate = true;
                     } else if let Some(ref mut out_saved) = saved {
                         for c in pad_cands {
@@ -523,7 +588,9 @@ impl Scanner {
             }
             if !decoded_candidate {
                 if let Some(ref mut out_saved) = saved {
-                    for (scale, _, _, _, grid_cands) in scaled_crops {
+                    for (scale, _, _, _, grid_cands) in
+                        scaled_crops.into_iter().chain(downscaled_crops)
+                    {
                         for c in grid_cands {
                             out_saved.push((scale, crop_x as f32, crop_y as f32, c));
                         }
@@ -851,11 +918,9 @@ fn push_results(
     codes: &mut Vec<Code>,
     results: Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>,
     scale: f32,
-    crop_x: i32,
-    crop_y: i32,
+    ox: f32,
+    oy: f32,
 ) {
-    let ox = crop_x as f32;
-    let oy = crop_y as f32;
     for (decoded, points) in results {
         let corners: Corners = points.map(|p| (p.x / scale + ox, p.y / scale + oy));
         let center = quad_center(&corners);
@@ -925,19 +990,9 @@ fn decode_small_image(
     let (results, cands) = decode.decode_image(Arc::clone(&pixels), pw, ph);
     let decoded = results.or_else(|| decode.decode_grayscale(&pixels, pw, ph, &cands));
     if let Some(results) = decoded {
-        let inv = 1.0 / factor as f32;
-        let pad_f = pad as f32;
-        for (decoded, points) in results {
-            let corners: Corners =
-                points.map(|p| ((p.x - pad_f) * inv, (p.y - pad_f) * inv));
-            let center = quad_center(&corners);
-            if !codes
-                .iter()
-                .any(|code: &Code| code.decoded.text == decoded.text && contains(&code.corners, center))
-            {
-                codes.push(Code { decoded, corners });
-            }
-        }
+        let scale = factor as f32;
+        let offset = -(pad as f32) / scale;
+        push_results(codes, results, scale, offset, offset);
     } else if let Some(out_saved) = saved {
         let scale = factor as f32;
         let offset = -(pad as f32) / scale;
