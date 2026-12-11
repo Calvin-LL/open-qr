@@ -69,19 +69,16 @@ fn decode_hanzi_segment(
     Ok(())
 }
 
-fn decode_byte_segment(bits: &mut BitSource, result: &mut Vec<u8>, mut count: i32) -> ZXResult<()> {
-    let available = bits.available();
-    if count * 8 > available {
-        count = (available + 7) / 8;
+fn decode_byte_segment(bits: &mut BitSource, result: &mut Vec<u8>, count: i32) -> ZXResult<()> {
+    if count < 0 || count * 8 > bits.available() {
+        return Err(format("decodeByteSegment"));
     }
-    if count <= 0 {
+    if count == 0 {
         return Ok(());
     }
     result.reserve(count as usize);
     for _ in 0..count {
-        let available = bits.available();
-        let read_bits = if available < 8 { available } else { 8 };
-        result.push(bits.read_bits(read_bits)? as u8);
+        result.push(bits.read_bits(8)? as u8);
     }
     Ok(())
 }
@@ -191,6 +188,46 @@ pub fn decode(
     ec_level: ErrorCorrectionLevel,
     version_number: i32,
     mask: u8,
+) -> ZXResult<DecoderResult> {
+    decode_with_options(bytes, version, ec_level, version_number, mask, false)
+}
+
+pub fn decode_strict(
+    bytes: &[u8],
+    version: &Version,
+    ec_level: ErrorCorrectionLevel,
+    version_number: i32,
+    mask: u8,
+) -> ZXResult<DecoderResult> {
+    decode_with_options(bytes, version, ec_level, version_number, mask, true)
+}
+
+fn validate_trailing_padding(bits: &mut BitSource, bytes: &[u8]) -> bool {
+    if bits.bit_offset() > 0 {
+        let rem = (8 - bits.bit_offset()) as i32;
+        if bits.read_bits(rem).ok() != Some(0) {
+            return false;
+        }
+    }
+    let rest = &bytes[bits.byte_offset()..];
+    if rest.is_empty() {
+        return true;
+    }
+    let iso_pad = rest
+        .iter()
+        .enumerate()
+        .all(|(i, &b)| b == if i % 2 == 0 { 0xEC } else { 0x11 });
+    let zero_pad = rest.iter().all(|&b| b == 0x00);
+    iso_pad || zero_pad
+}
+
+fn decode_with_options(
+    bytes: &[u8],
+    version: &Version,
+    ec_level: ErrorCorrectionLevel,
+    version_number: i32,
+    mask: u8,
+    strict_padding: bool,
 ) -> ZXResult<DecoderResult> {
     let mut bits = BitSource::new(bytes);
     let mut result: Vec<u8> = Vec::with_capacity(50);
@@ -329,6 +366,16 @@ pub fn decode(
             value,
             charset: "utf-8",
         });
+    }
+
+    // An all-zero codeword block always has zero Reed-Solomon syndrome and
+    // starts with Mode::Terminator (0000). Reject empty payloads backed only
+    // by all-zero bytes so blank masked patches cannot decode as empty strings.
+    if result.is_empty() && structured_append.is_none() && bytes.iter().all(|&b| b == 0) {
+        return Err(format("All-zero empty QR bitstream"));
+    }
+    if strict_padding && !validate_trailing_padding(&mut bits, bytes) {
+        return Err(format("Invalid QR bitstream trailing padding"));
     }
 
     let mut text_chunks: Vec<TextChunk> = Vec::with_capacity(pending.len());

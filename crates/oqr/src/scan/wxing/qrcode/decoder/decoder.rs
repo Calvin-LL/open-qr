@@ -241,6 +241,14 @@ impl Decoder {
             let first = group[0];
             let num_blocks = first.blocks.len();
             let mut solved: Vec<Option<Vec<u8>>> = vec![None; num_blocks];
+            let mut solved_view: Vec<Option<usize>> = vec![None; num_blocks];
+            // For small-EC blocks (ec_len <= 10: V1-L, V1-M, V2-L) corrected at
+            // full radius (2*e + 1 >= ec_len), hold single-view results until a
+            // second view agrees or the grid passes fixed-pattern + strict
+            // padding validation.
+            let mut tentative: Vec<Option<(Vec<u8>, usize)>> = vec![None; num_blocks];
+            let mut used_erasures = false;
+            let mut require_strict_padding = false;
 
             // Pass 1: standard RS (0 erasures) per block across all views.
             for g in &group {
@@ -249,14 +257,47 @@ impl Decoder {
                         continue;
                     }
                     let num_data = block.num_data_codewords as usize;
+                    let ec_len = block.codewords.len() - num_data;
                     let mut cw = block.codewords.clone();
-                    if self.correct_errors(&mut cw, num_data).is_ok() {
+                    if let Ok(err_count) = self.correct_errors_count(&mut cw, num_data) {
                         cw.truncate(num_data);
-                        solved[bi] = Some(cw);
+                        let small_full_radius = ec_len <= 10 && err_count * 2 + 1 >= ec_len;
+                        if small_full_radius {
+                            if let Some((ref prev, _)) = tentative[bi] {
+                                if *prev == cw {
+                                    solved[bi] = Some(cw);
+                                    solved_view[bi] = Some(g.grid_idx);
+                                    tentative[bi] = None;
+                                }
+                            } else {
+                                tentative[bi] = Some((cw, g.grid_idx));
+                            }
+                        } else {
+                            solved[bi] = Some(cw);
+                            solved_view[bi] = Some(g.grid_idx);
+                            tentative[bi] = None;
+                        }
                     }
                 }
                 if solved.iter().all(Option::is_some) {
                     break;
+                }
+            }
+
+            // Promote any uncorroborated small-EC full-radius block only when
+            // the sampled matrix has strong fixed-pattern agreement, and force
+            // strict trailing-padding validation on the decoded bitstream.
+            for bi in 0..num_blocks {
+                if solved[bi].is_none() {
+                    if let Some((cw, g_idx)) = tentative[bi].take() {
+                        let fixed_ok = estimate_fixed_pattern(&candidates[g_idx].0, first.version)
+                            .is_ok_and(|score| score >= 0.45);
+                        if fixed_ok {
+                            solved[bi] = Some(cw);
+                            solved_view[bi] = Some(g_idx);
+                            require_strict_padding = true;
+                        }
+                    }
                 }
             }
 
@@ -300,6 +341,8 @@ impl Decoder {
                                 solved[bi] = Some(
                                     ints[..num_data].iter().map(|&v| v as u8).collect(),
                                 );
+                                solved_view[bi] = Some(g.grid_idx);
+                                used_erasures = true;
                                 break;
                             }
                             s += 2;
@@ -312,19 +355,33 @@ impl Decoder {
             }
 
             if solved.iter().all(Option::is_some) {
+                let first_view = solved_view[0];
+                let used_multi_view = solved_view.iter().any(|&v| v != first_view);
+                let strict = used_erasures || used_multi_view || require_strict_padding;
                 let total_bytes: usize =
                     solved.iter().map(|b| b.as_ref().unwrap().len()).sum();
                 let mut result_bytes = Vec::with_capacity(total_bytes);
                 for b in &solved {
                     result_bytes.extend_from_slice(b.as_ref().unwrap());
                 }
-                if let Ok(decoded) = decoded_bit_stream_parser::decode(
-                    &result_bytes,
-                    first.version,
-                    first.ec_level,
-                    first.version.version_number(),
-                    first.mask,
-                ) {
+                let parsed_result = if strict {
+                    decoded_bit_stream_parser::decode_strict(
+                        &result_bytes,
+                        first.version,
+                        first.ec_level,
+                        first.version.version_number(),
+                        first.mask,
+                    )
+                } else {
+                    decoded_bit_stream_parser::decode(
+                        &result_bytes,
+                        first.version,
+                        first.ec_level,
+                        first.version.version_number(),
+                        first.mask,
+                    )
+                };
+                if let Ok(decoded) = parsed_result {
                     self.state = DecoderState::Finish;
                     return (Some((decoded, first.grid_idx)), parsed_count);
                 }
@@ -336,15 +393,25 @@ impl Decoder {
     /// Port of `correctErrors`: runs Reed-Solomon correction over one block and
     /// writes back only the data portion.
     fn correct_errors(&self, codeword_bytes: &mut [u8], num_data_codewords: usize) -> ZXResult<()> {
+        self.correct_errors_count(codeword_bytes, num_data_codewords)
+            .map(|_| ())
+    }
+
+    fn correct_errors_count(
+        &self,
+        codeword_bytes: &mut [u8],
+        num_data_codewords: usize,
+    ) -> ZXResult<usize> {
         let num_codewords = codeword_bytes.len();
         let mut codeword_ints: Vec<i32> = codeword_bytes.iter().map(|&b| b as i32).collect();
         let num_ec_codewords = (num_codewords - num_data_codewords) as i32;
-        self.rs_decoder
-            .decode(&mut codeword_ints, num_ec_codewords)?;
+        let corrected = self
+            .rs_decoder
+            .decode_count(&mut codeword_ints, num_ec_codewords)?;
         for i in 0..num_data_codewords {
             codeword_bytes[i] = codeword_ints[i] as u8;
         }
-        Ok(())
+        Ok(corrected)
     }
 }
 
@@ -383,4 +450,113 @@ fn transpose_grid(grid: &[f32], dim: usize) -> Vec<f32> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::wxing::qrcode::error_correction_level::ErrorCorrectionLevel;
+
+    #[test]
+    fn rejects_truncated_byte_segment_and_all_zero_payload() {
+        let v1 = Version::for_number(1).unwrap();
+        // Byte mode (0100) with declared length 250 inside a 19-byte V1-L payload.
+        let mut truncated = vec![0u8; 19];
+        truncated[0] = 0x4F;
+        truncated[1] = 0xA0;
+        assert!(
+            decoded_bit_stream_parser::decode(&truncated, v1, ErrorCorrectionLevel::L, 1, 0)
+                .is_err()
+        );
+
+        // All-zero bytes decode to Mode::Terminator with empty payload; must be rejected.
+        let zeros = vec![0u8; 19];
+        assert!(
+            decoded_bit_stream_parser::decode(&zeros, v1, ErrorCorrectionLevel::L, 1, 0).is_err()
+        );
+
+        // Valid Byte mode "HI" with ISO 0xEC/0x11 padding passes strict check,
+        // while corrupted trailing padding is rejected by decode_strict.
+        let mut valid = vec![0x40, 0x24, 0x84, 0x90];
+        for i in 0..15 {
+            valid.push(if i % 2 == 0 { 0xEC } else { 0x11 });
+        }
+        let ok =
+            decoded_bit_stream_parser::decode_strict(&valid, v1, ErrorCorrectionLevel::L, 1, 0)
+                .unwrap();
+        assert_eq!(ok.text, b"HI");
+
+        let mut bad_pad = valid.clone();
+        bad_pad[10] = 0x5A;
+        assert!(
+            decoded_bit_stream_parser::decode_strict(&bad_pad, v1, ErrorCorrectionLevel::L, 1, 0)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn soft_grids_zero_false_positives_on_random_noise() {
+        let mut decoder = Decoder::new();
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        };
+
+        // Test V1 (21x21, small EC), V2 (25x25, small EC), and V5 (37x37, multi-block).
+        // Write valid format bits (L, mask 0 => 0x77C4) so format parsing succeeds
+        // and the RS + bitstream safeguards carry the full burden of rejection.
+        let format_bits: i32 = 0x77C4;
+        for &dim in &[21usize, 25, 37] {
+            for _trial in 0..250 {
+                let mut views = Vec::with_capacity(6);
+                for _v in 0..6 {
+                    let mut bits = BitMatrix::square(dim).unwrap();
+                    let mut conf = vec![0.0f32; dim * dim];
+                    for y in 0..dim {
+                        for x in 0..dim {
+                            let r = next();
+                            if (r & 1) != 0 {
+                                bits.set(x, y);
+                            }
+                            conf[y * dim + x] = ((r >> 8) & 0xff) as f32;
+                        }
+                    }
+                    // Stamp valid format bits into the top-left L copy.
+                    let coords = [
+                        (0, 8),
+                        (1, 8),
+                        (2, 8),
+                        (3, 8),
+                        (4, 8),
+                        (5, 8),
+                        (7, 8),
+                        (8, 8),
+                        (8, 7),
+                        (8, 5),
+                        (8, 4),
+                        (8, 3),
+                        (8, 2),
+                        (8, 1),
+                        (8, 0),
+                    ];
+                    for (bit_idx, &(x, y)) in coords.iter().enumerate() {
+                        let bit = ((format_bits >> (14 - bit_idx)) & 1) != 0;
+                        if bit {
+                            bits.set(x, y);
+                        } else if bits.get(x, y) != 0 {
+                            bits.flip(x, y);
+                        }
+                    }
+                    views.push((bits, conf));
+                }
+                assert!(
+                    decoder.decode_soft_grids(&views).is_none(),
+                    "false positive on random {dim}x{dim} noise grid"
+                );
+            }
+        }
+    }
 }

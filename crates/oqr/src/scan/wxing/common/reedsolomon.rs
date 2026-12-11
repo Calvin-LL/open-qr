@@ -262,6 +262,16 @@ impl ReedSolomonDecoder {
     /// Corrects errors in place. `two_s` is the number of error correction
     /// codewords.
     pub fn decode(&self, received: &mut [i32], two_s: i32) -> ZXResult<()> {
+        self.decode_count(received, two_s).map(|_| ())
+    }
+
+    /// Corrects errors in place and returns the number of corrected codewords.
+    /// Rejects solutions exceeding the half-distance bound and verifies that
+    /// all syndromes vanish after correction before modifying `received`.
+    pub fn decode_count(&self, received: &mut [i32], two_s: i32) -> ZXResult<usize> {
+        if two_s <= 0 {
+            return Err(reed_solomon("Invalid EC length"));
+        }
         let field = &self.field;
         let poly = GfPoly::new(received.to_vec());
 
@@ -276,24 +286,36 @@ impl ReedSolomonDecoder {
             }
         }
         if no_error {
-            return Ok(());
+            return Ok(0);
         }
 
         let syndrome = GfPoly::new(syndrome_coefficients);
         let monomial = field.build_monomial(two_s, 1)?;
         let (sigma, omega) = self.run_euclidean_algorithm(monomial, syndrome, two_s)?;
         let error_locations = self.find_error_locations(&sigma)?;
+        if error_locations.len() * 2 > two_s as usize {
+            return Err(reed_solomon("Exceeded error correction capacity"));
+        }
         let error_magnitudes = self.find_error_magnitudes(&omega, &error_locations)?;
 
+        let mut corrected = received.to_vec();
         for i in 0..error_locations.len() {
             let position = received.len() as i32 - 1 - field.log(error_locations[i])?;
-            if position < 0 {
+            if position < 0 || position as usize >= corrected.len() {
                 return Err(reed_solomon("Bad error location"));
             }
-            received[position as usize] =
-                GenericGF::add_or_subtract(received[position as usize], error_magnitudes[i]);
+            corrected[position as usize] =
+                GenericGF::add_or_subtract(corrected[position as usize], error_magnitudes[i]);
         }
-        Ok(())
+
+        let check_poly = GfPoly::new(corrected.clone());
+        for i in 0..two_s {
+            if check_poly.evaluate_at(field, field.exp(i + field.generator_base())) != 0 {
+                return Err(reed_solomon("Corrected block failed syndrome check"));
+            }
+        }
+        received.copy_from_slice(&corrected);
+        Ok(error_locations.len())
     }
 
     /// Corrects both known erasures (indices in `0..received.len()`) and
@@ -428,9 +450,10 @@ impl ReedSolomonDecoder {
                 let x = field.exp((n - 1 - pos) as i32);
                 let x_inv = field.inverse(x)?;
                 if poly_eval_asc(field, &t, x_inv) == 0 {
-                    if !all_locs.contains(&x) {
-                        all_locs.push(x);
+                    if all_locs.contains(&x) {
+                        return Err(reed_solomon("Error locator root collided with erasure"));
                     }
+                    all_locs.push(x);
                     found_errors += 1;
                 }
             }
