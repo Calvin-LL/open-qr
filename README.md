@@ -202,11 +202,11 @@ The expanded run measured size and readback. In the earlier 33-payload timing ru
 
 ## Scanner benchmark
 
-Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `cff4bf3`, oqr returned the exact expected text on **2,468 of 3,059 labeled images (80.7%)**, including 53 of 68 labeled web examples.
+Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `579530f`, oqr returned the exact expected text on **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
 
 | Decoder | Total (3,059) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **2,468** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,365** | **53** |
+| **oqr** | **2,485** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
 | Apple Vision (macOS 27.2.1) | 2,025 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 | 56 |
 | qr 0.7.2 | 1,900 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
 | zxing-wasm 3.1.8 | 1,863 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
@@ -237,8 +237,8 @@ Each column counts images whose complete payload the scanner recovered. The four
 
 | Scanner | Total (68) | Crafting QR Codes (41) | Dithered QR Codes (5) | HumanQR repair article (4) | HumanQR editor (18) |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| **oqr** | **67** | **41** | **5** | **3** | **18** |
 | Apple Vision (macOS 27.2.1) | 56 | 39 | 2 | 1 | 14 |
-| **oqr** | **53** | **33** | **5** | **1** | **14** |
 | qr-scanner-wechat 0.1.3 | 47 | 30 | 5 | 0 | 12 |
 | qr 0.7.2 | 46 | 38 | 2 | 0 | 6 |
 | ML Kit barcode-scanning 17.3.0 (Android 17) | 30 | 27 | 1 | 0 | 2 |
@@ -251,7 +251,7 @@ Each column counts images whose complete payload the scanner recovered. The four
 | qrcode-reader 1.0.4 | 18 | 16 | 1 | 0 | 1 |
 | quircs-wasm 0.1.1 | 12 | 9 | 0 | 0 | 3 |
 
-On the 240 distortion frames, oqr took a median of 20.5 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
+On the 240 distortion frames, oqr took a median of 23.4 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## How the scanner works
 
