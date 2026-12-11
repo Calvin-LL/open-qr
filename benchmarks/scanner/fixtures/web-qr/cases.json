@@ -679,9 +679,12 @@
     "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/05/qr_repair_2.gif",
     "sourceSHA384": "b6c5bf143a555f6b5fac8f618dd2c233ff8bacb22c8434f0b9e0333a80803f149596ae45d4efd5c2a0e422f4cab69c33",
     "expectedSHA384": [
-      "3f037b3635575a11a9fcd077b1f0eff1d67407c8174e2d7bd5bce15d4d1d2357be17da78daade7df3060613b452c95e6"
+      "b8986696ee3b1d6e98207931398942570b14f4f9167fcaf2dd4d66b0494f2d7c31b665ab3d8d772f7450d06de7299933"
     ],
-    "labelFrom": "web-human-repaired-tag"
+    "verifiedBy": [
+      "oqr",
+      "module verification"
+    ]
   },
   {
     "id": "web-human-repaired-tag",
