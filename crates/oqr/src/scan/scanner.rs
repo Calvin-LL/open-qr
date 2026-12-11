@@ -330,15 +330,38 @@ impl Scanner {
         // anchor or 1px finder runs can miss the symbol. Normalize contrast,
         // integer-upscale with nearest-neighbor sampling, pad a quiet zone, and
         // run the classical + grayscale decoders directly without the neural net.
-        if codes.is_empty() && width >= 21 && height >= 21 && width.max(height) <= 180 {
-            decode_small_image(
-                &mut decode,
-                gray,
-                width,
-                height,
-                &mut codes,
-                if collect { Some(saved) } else { None },
-            );
+        if codes.is_empty() && width >= 21 && height >= 21 {
+            if width.max(height) <= 180 {
+                decode_small_image(
+                    &mut decode,
+                    gray,
+                    width,
+                    height,
+                    &mut codes,
+                    if collect { Some(saved) } else { None },
+                );
+            } else {
+                // When the neural detector finds nothing (for example circular
+                // or dotted finder patterns, or very low contrast) or only
+                // boxes a fragment of a larger symbol, try classical +
+                // grayscale decoding on area-downscaled full frames unless an
+                // earlier crop already covered most of the frame.
+                let frame_covered = candidates.iter().any(|c| {
+                    let [x0, y0, x1, y1] = quad_bounds(c);
+                    (x1 - x0) >= width as f32 * 0.65 && (y1 - y0) >= height as f32 * 0.65
+                });
+                if !frame_covered {
+                    decode_full_frame_fallback(
+                        &mut decode,
+                        gray,
+                        width,
+                        height,
+                        candidates.is_empty(),
+                        &mut codes,
+                        if collect { Some(saved) } else { None },
+                    );
+                }
+            }
         }
 
         // On multi-code frames, densely packed symbols can fall inside the SSD
@@ -940,6 +963,54 @@ fn scale_list(width: usize, height: usize) -> &'static [f32] {
         &[1.0, 0.5]
     } else {
         &[0.5, 1.0]
+    }
+}
+
+fn decode_full_frame_fallback(
+    decode: &mut DecodeState,
+    gray: &[u8],
+    width: usize,
+    height: usize,
+    allow_unscaled: bool,
+    codes: &mut Vec<Code>,
+    mut saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
+) {
+    let max_dim = width.max(height);
+    for target in [300usize, 180, 120] {
+        let (pixels, w, h, scale) = if max_dim <= target {
+            if target == 300 && allow_unscaled {
+                (Arc::new(gray.to_vec()), width, height, 1.0f32)
+            } else {
+                continue;
+            }
+        } else {
+            let scale = target as f32 / max_dim as f32;
+            let w = (width as f32 * scale).round_ties_even() as usize;
+            let h = (height as f32 * scale).round_ties_even() as usize;
+            if w <= 20 || h <= 20 {
+                continue;
+            }
+            (
+                Arc::new(resize(gray, width, height, w, h, Interpolation::Area)),
+                w,
+                h,
+                scale,
+            )
+        };
+        let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+        if let Some(results) = results {
+            push_results(codes, results, scale, 0.0, 0.0);
+            return;
+        }
+        if let Some(results) = decode.decode_grayscale(&pixels, w, h, &grid_cands) {
+            push_results(codes, results, scale, 0.0, 0.0);
+            return;
+        }
+        if let Some(ref mut out_saved) = saved {
+            for c in grid_cands {
+                out_saved.push((scale, 0.0, 0.0, c));
+            }
+        }
     }
 }
 
