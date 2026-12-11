@@ -18,6 +18,21 @@ Use `--images /tmp/qr-frames` to export the selected non-ZXing frames as PNGs. T
 
 Both the benchmark and the native frame exporter accept `--suite web-qr` to read the [162 web QR images](fixtures/web-qr/) directly from the checkout. The EU, OpenCV and Barcelona suites read from [separately prepared datasets](../datasets/README.md). The web suite includes artwork, dithered portraits and damaged codes. It retains decoder output for unlabeled images and scores only verified payloads.
 
+## Reproduce the published comparison
+
+After the install and build steps above, prepare the [public datasets](../datasets/README.md) once. The `barcelona-print` selection reads only images 360439 through 362310 of the pinned Barcelona archive. It can run alongside the other suites in a single results file.
+
+```sh
+python3 benchmarks/datasets/prepare.py eu-dcc opencv barcelona
+cd benchmarks/scanner
+set -- --suite synthetic --suite large --suite camera --suite styled --suite negative \
+  --suite photos --suite upstream --suite eu-dcc --suite opencv --suite barcelona-print --suite web-qr
+node run.mjs "$@" --repeats 1 --output /tmp/qr-results.json
+node report.mjs /tmp/qr-results.json
+```
+
+The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. For native comparisons, use the same suite selection with `node export-frames.mjs /tmp/qr-frames "$@"` and one repeat in the commands below.
+
 ## Apple Vision and ML Kit
 
 The readers built into phones do not run in Node. They read the same images as PNG files in their own process, and their results are added to the results file as two more decoders. This needs a Mac with Xcode's command line tools, and the Android SDK with a running emulator or a connected device.

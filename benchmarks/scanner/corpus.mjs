@@ -115,6 +115,8 @@ export async function* suiteCases(suites, zxingDirectory, range) {
     if (suite === "photos") yield* photoCases();
     else if (suite === "upstream") yield* upstreamCases(zxingDirectory);
     else if (suite === "web-qr" || bundledSuites.includes(suite)) yield* fixtureCases(suite, undefined, range);
+    // The published comparison uses only the print/capture experiment (batch3/channel_2).
+    else if (suite === "barcelona-print") yield* datasetCases("barcelona", { first: 360439, last: 362310 });
     else if (datasetSuites.includes(suite)) yield* datasetCases(suite, range);
     else throw new Error("Unknown suite: " + suite);
   }
