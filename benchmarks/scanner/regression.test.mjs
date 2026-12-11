@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { Scanner } from "../../packages/js/dist/scan.js";
 import { cameraFrame } from "./camera.mjs";
 import { datasetRange, fixtureCases, suiteCases } from "./corpus.mjs";
+import { frontierSvg, meanScanTimes, paretoFrontier } from "./frontier.mjs";
 import { accumulateTotals, score } from "./score.mjs";
 import { tileSize } from "./styled.mjs";
 
@@ -157,4 +158,41 @@ test("web fixtures score exact payload hashes and keep unlabeled frames out of a
     { ...unknown, scans: { reader: { status: "unlabeled" } } },
   ]);
   assert.deepEqual(totals["web-qr"], { images: 2, unlabeled: 1, hits: { reader: 1 } });
+});
+
+test("mean time includes misses, errors and repeats on exactly the scored positive images", () => {
+  function row(suite, status, ms, unlabeled = false) {
+    return { suite, unlabeled, scans: { scanner: { status, ms } } };
+  }
+  const controls = [
+    row("negative", "clear", [90, 100]),
+    row("web-qr", "unlabeled", [100, 110], true),
+  ];
+  assert.equal(meanScanTimes(controls, ["scanner"]), undefined);
+  const rows = [
+    ...controls,
+    row("synthetic", "hit", [1, 2]),
+    row("opencv", "miss", [3, 4]),
+    row("web-qr", "error", [6, 8]),
+  ];
+  assert.equal(meanScanTimes(rows, ["scanner"]).get("scanner"), 4);
+});
+
+test("the Pareto frontier keeps exact ties and uses unrounded times and hit counts", () => {
+  const fast = { name: "fast", ms: 0.451, total: 10 };
+  const tie = { name: "tie", ms: 0.451, total: 10 };
+  const accurate = { name: "accurate", ms: 0.454, total: 12 };
+  const points = [
+    accurate, fast, tie,
+    { name: "slower", ms: 0.453, total: 10 },
+    { name: "fewer", ms: 0.454, total: 11 },
+    { name: "both", ms: 2, total: 9 },
+  ];
+  assert.deepEqual(paretoFrontier(points), [fast, tie, accurate]);
+  const svg = frontierSvg(points, 12);
+  assert.match(svg, /<polyline class="line" points="[^"]+"/);
+  assert.match(svg, /class="label"[^>]*>slower</);
+  assert.match(svg, /class="best"[^>]*>accurate</);
+  assert.doesNotMatch(svg, /NaN|Infinity/);
+  assert.throws(() => frontierSvg([{ ...fast, ms: 0 }], 12), /positive, finite/);
 });

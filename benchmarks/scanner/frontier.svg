@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="610" viewBox="0 0 960 610" role="img" aria-labelledby="title description">
+  <title id="title">QR scanner accuracy vs. mean scan time</title>
+  <desc id="description">Higher and farther left is better. The Pareto frontier connects rxing, ZXing-C++, qr, oqr (Rust), from fastest to most accurate.</desc>
+  <style>
+    text { font: 16px Arial, sans-serif; fill: #435467; text-anchor: middle }
+    .axis, .best { font-weight: bold; fill: #1c3345 }
+    .label, .best, .value { paint-order: stroke; stroke: white; stroke-width: 5px; stroke-linejoin: round }
+    .best, .value { fill: #006d62 }
+    .grid { stroke: #dbe3eb }
+    .line { stroke: #008674; fill: none; stroke-width: 3 }
+    .dot { stroke: white; stroke-width: 2; fill: #607589 }
+    .frontier { fill: #008674 }
+    .leader { stroke: #99aaba; fill: none; stroke-width: 1.5 }
+  </style>
+  <rect width="960" height="610" fill="white"/>
+  <text class="axis" x="180" y="48">Accuracy (exact matches)</text>
+  <path class="line" d="M560 43h42"/><circle class="dot frontier" cx="581" cy="43" r="7"/>
+  <text x="673" y="48">Pareto frontier</text>
+  <circle class="dot" cx="788" cy="43" r="6"/><text x="863" y="48">Other decoders</text>
+  <path class="grid" d="M72 520H930"/>
+  <text x="38" y="525">0%</text>
+  <path class="grid" d="M72 436H930"/>
+  <text x="38" y="441">20%</text>
+  <path class="grid" d="M72 352H930"/>
+  <text x="38" y="357">40%</text>
+  <path class="grid" d="M72 268H930"/>
+  <text x="38" y="273">60%</text>
+  <path class="grid" d="M72 184H930"/>
+  <text x="38" y="189">80%</text>
+  <path class="grid" d="M72 100H930"/>
+  <text x="38" y="105">100%</text>
+  <path class="grid" d="M84 100V520"/>
+  <text x="84" y="550">0.2</text>
+  <path class="grid" d="M211 100V520"/>
+  <text x="211" y="550">0.5</text>
+  <path class="grid" d="M307 100V520"/>
+  <text x="307" y="550">1</text>
+  <path class="grid" d="M403 100V520"/>
+  <text x="403" y="550">2</text>
+  <path class="grid" d="M531 100V520"/>
+  <text x="531" y="550">5</text>
+  <path class="grid" d="M627 100V520"/>
+  <text x="627" y="550">10</text>
+  <path class="grid" d="M723 100V520"/>
+  <text x="723" y="550">20</text>
+  <path class="grid" d="M850 100V520"/>
+  <text x="850" y="550">50</text>
+  <text class="axis" x="501" y="585">Mean time per image (ms, log scale)</text>
+  <polyline class="line" points="117,418 164,264 326,259 817,179"/>
+  <path class="leader" d="M117 418L134 466"/>
+  <circle class="dot frontier" cx="117" cy="418" r="8"/>
+  <text class="best" x="138" y="484">rxing</text>
+  <text class="value" x="138" y="504">24.2% · 0.25 ms</text>
+  <path class="leader" d="M164 264L164 227"/>
+  <circle class="dot frontier" cx="164" cy="264" r="8"/>
+  <text class="best" x="164" y="197">ZXing-C++</text>
+  <text class="value" x="164" y="217">61.0% · 0.36 ms</text>
+  <path class="leader" d="M175 416L253 477"/>
+  <circle class="dot" cx="175" cy="416" r="6"/>
+  <text class="label" x="273" y="496">ZXing (Java)</text>
+  <path class="leader" d="M268 264L268 307"/>
+  <circle class="dot" cx="268" cy="264" r="6"/>
+  <text class="label" x="268" y="326">zxing-wasm</text>
+  <path class="leader" d="M326 259L326 227"/>
+  <circle class="dot frontier" cx="326" cy="259" r="8"/>
+  <text class="best" x="326" y="197">qr</text>
+  <text class="value" x="326" y="217">62.1% · 1.14 ms</text>
+  <path class="leader" d="M386 404L386 383"/>
+  <circle class="dot" cx="386" cy="404" r="6"/>
+  <text class="label" x="386" y="376">ZBar</text>
+  <path class="leader" d="M395 417L429 383"/>
+  <circle class="dot" cx="395" cy="417" r="6"/>
+  <text class="label" x="437" y="376">rqrr</text>
+  <path class="leader" d="M416 450L416 477"/>
+  <circle class="dot" cx="416" cy="450" r="6"/>
+  <text class="label" x="416" y="496">qrcode-reader</text>
+  <path class="leader" d="M417 284L403 307"/>
+  <circle class="dot" cx="417" cy="284" r="6"/>
+  <text class="label" x="399" y="326">@zxing/library</text>
+  <path class="leader" d="M447 276L524 307"/>
+  <circle class="dot" cx="447" cy="276" r="6"/>
+  <text class="label" x="543" y="326">@nuintun/qrcode</text>
+  <path class="leader" d="M467 405L533 383"/>
+  <circle class="dot" cx="467" cy="405" r="6"/>
+  <text class="label" x="550" y="376">@undecaf/zbar-wasm</text>
+  <path class="leader" d="M551 418L665 383"/>
+  <circle class="dot" cx="551" cy="418" r="6"/>
+  <text class="label" x="694" y="376">quircs-wasm</text>
+  <path class="leader" d="M581 454L581 477"/>
+  <circle class="dot" cx="581" cy="454" r="6"/>
+  <text class="label" x="581" y="496">OpenCV</text>
+  <path class="leader" d="M626 275L660 307"/>
+  <circle class="dot" cx="626" cy="275" r="6"/>
+  <text class="label" x="669" y="326">qr-scanner</text>
+  <path class="leader" d="M693 278L736 307"/>
+  <circle class="dot" cx="693" cy="278" r="6"/>
+  <text class="label" x="747" y="326">jsqr</text>
+  <path class="leader" d="M817 179L817 147"/>
+  <circle class="dot frontier" cx="817" cy="179" r="8"/>
+  <text class="best" x="817" y="117">oqr (Rust)</text>
+  <text class="value" x="817" y="137">81.2% · 39.53 ms</text>
+  <path class="leader" d="M848 269L854 307"/>
+  <circle class="dot" cx="848" cy="269" r="6"/>
+  <text class="label" x="855" y="326">qr-scanner-wechat</text>
+  <path class="leader" d="M885 179L885 202"/>
+  <circle class="dot" cx="885" cy="179" r="6"/>
+  <text class="label" x="885" y="221">oqr (Wasm)</text>
+</svg>

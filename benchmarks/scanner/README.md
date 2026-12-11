@@ -31,19 +31,49 @@ node run.mjs "$@" --repeats 1 --output /tmp/qr-results.json
 node report.mjs /tmp/qr-results.json
 ```
 
-The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. For native comparisons, use the same suite selection with `node export-frames.mjs /tmp/qr-frames "$@"` and one repeat in the commands below.
+The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. The first report covers Node only. The commands below add the other readers and regenerate the report.
+
+## Rust, Java and Python readers
+
+Continue in `benchmarks/scanner` after the one-call run above. Use a fresh export directory. All seven readers start from decoded color pixels, warm up three times on the first frame, then time one call per image including any luminance conversion and text extraction. Run them sequentially on the same machine as Node.
+
+- [Rust](native/rust/src/main.rs) uses the workspace toolchain and locked crates. Native oqr enables the default scanner features, including `charsets` for text conversion. The WebAssembly binding uses the JavaScript `TextDecoder` API for those character sets.
+- [Java](native/java/Scan.java) needs JDK 17 or newer. Set `ZXING_CP` to the classpath containing [ZXing core 3.5.4](https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.4/) and [Gson 2.13.2](https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/). The published run used Temurin 27.0.1.1.
+- [Python](native/python/scan.py) needs OpenCV (`cv2`), `zxing-cpp`, `pyzbar` and the ZBar shared library. The published run used Python 3.15.2 with Homebrew OpenCV 5.1.0 and ZBar 0.23.95, `zxing-cpp==3.2.2` and `pyzbar==0.1.9`.
+
+```sh
+frames=/tmp/qr-frames
+results=/tmp/qr-results.json
+node export-frames.mjs "$frames" "$@"
+cargo build --locked --release -p oqr-scanner-bench
+for reader in oqr rxing rqrr; do
+  ../../target/release/oqr-scanner-bench "$reader" "$frames" > "/tmp/$reader.json"
+done
+java -Djava.awt.headless=true -cp "$ZXING_CP" native/java/Scan.java "$frames" > /tmp/java.json
+for reader in zxing-cpp zbar opencv; do
+  python3 native/python/scan.py "$reader" "$frames" "/tmp/$reader.json"
+done
+
+node add-native.mjs "$results" "$frames" oqr-rust /tmp/oqr.json 'oqr (Rust)' 'Scanner::scan_rgba in a release build.' 'oqr (Rust)'
+node add-native.mjs "$results" "$frames" rxing /tmp/rxing.json 'rxing 0.9.4 (Rust)' 'QRCodeMultiReader with hybrid binarization and TryHarder.' rxing
+node add-native.mjs "$results" "$frames" rqrr /tmp/rqrr.json 'rqrr 0.11.0 (Rust)' 'PreparedImage::detect_grids followed by Grid::decode for each grid.' rqrr
+node add-native.mjs "$results" "$frames" java /tmp/java.json 'ZXing 3.5.4 (Java)' 'QRCodeMultiReader with hybrid binarization and TRY_HARDER.' 'ZXing (Java)'
+node add-native.mjs "$results" "$frames" zxing-cpp /tmp/zxing-cpp.json 'ZXing-C++ 3.2.2 (Python)' 'read_barcodes with QR format and plain text.' ZXing-C++
+node add-native.mjs "$results" "$frames" zbar /tmp/zbar.json 'ZBar 0.23.95 (Python)' 'pyzbar 0.1.9 with grayscale input and only QR enabled.' ZBar
+node add-native.mjs "$results" "$frames" opencv /tmp/opencv.json 'OpenCV 5.1.0 (Python)' 'QRCodeDetector.detectAndDecodeMulti on BGR pixels.' OpenCV
+node report.mjs "$results"
+```
+
+The last argument to `add-native.mjs` is an optional short name for the chart. Supply it only for timings collected with the same color-pixel input, warmup, repeat count and host as the Node run. Update labels to match installed versions.
 
 ## Apple Vision and ML Kit
 
-The readers built into phones do not run in Node. They read the same images as PNG files in their own process, and their results are added to the results file as two more decoders. This needs a Mac with Xcode's command line tools, and the Android SDK with a running emulator or a connected device.
+The readers built into phones do not run in Node. They read the same images as PNG files in their own process, and their results are added to the results file as two more decoders. This needs a Mac with Xcode's command line tools and the Android SDK with a running emulator or a connected device. Use the same frame export as above and match the repeat count of the Node run.
 
 ```sh
-cd benchmarks/scanner
-node export-frames.mjs /tmp/qr-frames
-
 swiftc -O native/apple/main.swift -o /tmp/vision-scan
-/tmp/vision-scan /tmp/qr-frames 3 > /tmp/apple.json
-native/android/run.sh /tmp/qr-frames /tmp/android.json 3
+/tmp/vision-scan /tmp/qr-frames 1 > /tmp/apple.json
+native/android/run.sh /tmp/qr-frames /tmp/android.json 1
 
 node add-native.mjs /tmp/qr-results.json /tmp/qr-frames apple-vision /tmp/apple.json "<label>" "<note>"
 node add-native.mjs /tmp/qr-results.json /tmp/qr-frames ml-kit /tmp/android.json "<label>" "<note>"
@@ -55,7 +85,15 @@ node report.mjs /tmp/qr-results.json
 - The label and note are what [RESULTS.md](RESULTS.md) prints for the decoder: its version and where it ran.
 - `report.mjs` writes [RESULTS.md](RESULTS.md) from the results file, with or without these two.
 
-Both get every image already decoded, and the same scoring as the other decoders. Their times are for one call each, measured in their own process, so they are not comparable with the Node timings.
+Apple Vision starts with a CGImage and ML Kit runs on an Android bitmap. Their accuracy counts alongside the other readers. Their timings appear separately from the desktop comparison.
+
+## Accuracy and time
+
+`report.mjs` writes the [Pareto frontier](frontier.svg) beside the report when the JSON includes individual timings and labeled positive images. A custom output like `node report.mjs results.json /tmp/run.md` creates `/tmp/run-frontier.svg`. A split dataset index contains only totals, so it produces just the table.
+
+Each point uses the exact-match rate and arithmetic mean time per call on the same labeled positive images, including misses and errors. Controls and unverified examples contribute to neither axis. The mean captures the cost of slow scans that the median can hide. The report keeps the median on the 240 distortion frames for comparison with earlier runs.
+
+A scanner is on the Pareto frontier if no other scanner is at least as accurate and at least as fast with a strict advantage in either measure. Selection uses unrounded timings and hit counts. The line connects measured configurations. Small timing differences can change their order on another run.
 
 ## Test images
 
@@ -124,7 +162,7 @@ The [source atlas](fixtures/qr-rs-1.0.67.png) contains 36 source symbols rendere
 
 A hit on a rendered fixture requires exactly one result matching the labeled string, including whitespace. Some upstream images contain additional codes, so the label may appear anywhere in the returned list. A different text, an empty result and a thrown adapter error have separate statuses. An unexpected exception produces a nonzero exit code after reporting. Negative controls count any returned text as a false positive. Accuracy counts each distinct image once. All repetitions must agree on status and returned texts (in any order). A differing repetition is recorded with its pass number and outcome, and the image is scored as inconsistent. The regression test preserves seven known recoveries and all four negative controls on oqr.
 
-Each decoder gets three unmeasured warmup calls. The runner then rotates decoder order and measures three calls per image by default (`--repeats N`). Every call receives a fresh copy of the same full-frame RGBA pixels. Each suite reports its own median and p95 over all calls, including misses. The original synthetic results remain comparable across runs. The timer covers input conversion in each adapter, decoding and result extraction. It excludes fixture loading, the harness input copy and initialization. These are Node timings on already captured images. oqr also produces corners and module metadata in its timed call.
+Each Node decoder gets three unmeasured warmup calls. The runner then rotates decoder order and measures three calls per image by default (`--repeats N`). Every call receives a fresh copy of the same full-frame RGBA pixels. Each suite reports its own median and p95 over all calls, including misses. The original synthetic results remain comparable across runs. The timer covers input conversion in each adapter, decoding and result extraction. It excludes fixture loading, the harness input copy and initialization. These are Node timings on already captured images. oqr also produces corners and module metadata in its timed call.
 
 | Decoder | Entry point and settings |
 | --- | --- |

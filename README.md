@@ -82,23 +82,36 @@ Each result has the text, the four corners in source pixels, the version, mask a
 
 ## Scanner benchmark
 
-Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `6e32570`, oqr returned the exact expected text on **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
+We tested 20 scanner configurations on 3,059 labeled images, four negative controls and 94 web examples with unverified payloads. The native Rust and WebAssembly builds of oqr (revision `e4a80be`) both recovered **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
 
-| Decoder | Total (3,059) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **2,485** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
-| Apple Vision (macOS 27.2.1) | 2,025 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 | 56 |
-| qr 0.7.2 | 1,900 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
-| zxing-wasm 3.1.8 | 1,863 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
-| qr-scanner-wechat 0.1.3 | 1,828 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
-| qr-scanner 1.4.2 | 1,781 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
-| @nuintun/qrcode 5.1.0 | 1,778 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
-| jsqr 1.4.0 | 1,763 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
-| @zxing/library 0.23.0 | 1,722 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 867 | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
-| @undecaf/zbar-wasm 0.11.0 | 840 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
-| quircs-wasm 0.1.1 | 740 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
-| qrcode-reader 1.0.4 | 510 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
+![QR scanner accuracy versus mean time per image. The Pareto frontier connects rxing, ZXing-C++, qr and native oqr.](benchmarks/scanner/frontier.svg)
+
+On the **Pareto frontier**, each highlighted scanner recovered more images than every faster scanner. ZXing-C++ through Python averaged **0.36 ms** at **61.0%** accuracy. Native oqr averaged **39.53 ms** and matched 618 more images.
+
+Both axes use the same 3,059 labeled images, including misses. The logarithmic time axis shows the mean of one timed call per image on an Apple M2 Pro, starting from decoded color pixels. Apple Vision takes a CGImage and ML Kit ran on an Android emulator, so their timings appear only in the [full results](benchmarks/scanner/RESULTS.md).
+
+| Decoder | Total (3,059) | Accuracy | Mean ms | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **oqr (Wasm)** | **2,485** | 81.2% | 64.50 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
+| **oqr (Rust)** | **2,485** | 81.2% | 39.53 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
+| Apple Vision (macOS 27.2.1) | 2,025 | 66.2% | N/A | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 | 56 |
+| qr 0.7.2 | 1,900 | 62.1% | 1.14 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
+| ZXing-C++ 3.2.2 (Python) | 1,867 | 61.0% | 0.36 | 103 | 40 | 53 | 84 | 2 | 52 | 488 | 63 | 951 | 31 |
+| zxing-wasm 3.1.8 | 1,863 | 60.9% | 0.75 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
+| qr-scanner-wechat 0.1.3 | 1,828 | 59.8% | 49.17 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
+| qr-scanner 1.4.2 | 1,781 | 58.2% | 9.92 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
+| @nuintun/qrcode 5.1.0 | 1,778 | 58.1% | 2.74 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
+| jsqr 1.4.0 | 1,763 | 57.6% | 16.17 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
+| @zxing/library 0.23.0 | 1,722 | 56.3% | 2.20 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 867 | 28.3% | N/A | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
+| ZBar 0.23.95 (Python) | 842 | 27.5% | 1.76 | 63 | 40 | 43 | 93 | 1 | 41 | 488 | 45 | 0 | 28 |
+| @undecaf/zbar-wasm 0.11.0 | 840 | 27.5% | 3.17 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
+| ZXing 3.5.4 (Java) | 761 | 24.9% | 0.39 | 58 | 32 | 33 | 60 | 0 | 49 | 488 | 23 | 0 | 18 |
+| rqrr 0.11.0 (Rust) | 750 | 24.5% | 1.89 | 70 | 32 | 28 | 11 | 0 | 30 | 488 | 54 | 27 | 10 |
+| rxing 0.9.4 (Rust) | 741 | 24.2% | 0.25 | 58 | 16 | 26 | 60 | 0 | 51 | 488 | 23 | 0 | 19 |
+| quircs-wasm 0.1.1 | 740 | 24.2% | 5.80 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
+| qrcode-reader 1.0.4 | 510 | 16.7% | 2.19 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
+| OpenCV 5.1.0 (Python) | 483 | 15.8% | 7.19 | 56 | 12 | 26 | 15 | 0 | 21 | 303 | 47 | 0 | 3 |
 
 - **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
 - **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
@@ -109,7 +122,7 @@ Thirteen decoders each scanned 3,059 labeled positive images, four negative cont
 - **Barcelona** covers all 1,872 published print/capture frames, at their original 37 by 37 pixels. All encode `color-sensing.com/#000` under different conditions, including 72 reference controls. The full Barcelona suite contains 1,087,310 images. [Dataset selection and reproduction commands](benchmarks/datasets/README.md)
 - **Web QR** covers artwork, dithered portraits and damaged codes. All 162 images run through every scanner. The accuracy column counts the 68 images with verified payloads. [Source pages, labels and reproduction command](benchmarks/datasets/README.md#artistic-and-damaged-qr-codes-from-the-web)
 
-All thirteen decoders cleared the four negative controls. Errors count as misses on labeled images. ML Kit rejected eight OpenCV inputs and one web image below its 32-pixel minimum. quircs-wasm returned errors on one simulated camera frame and six web images. Apple Vision (macOS 27.2.1) and ML Kit (Android 17 emulator) scanned the new web examples. Scores for the other suites come from the previous measurements on the same images.
+All 20 configurations cleared the four negative controls. Errors count as misses on labeled images. ML Kit rejected eight OpenCV inputs and one web image below its 32-pixel minimum. quircs-wasm returned errors on one simulated camera frame and six web images. The Python OpenCV binding raised a text decoding error on one ZXing image.
 
 ### Scanner accuracy by web source
 
@@ -117,21 +130,28 @@ Each column counts images whose complete payload the scanner recovered. The four
 
 | Scanner | Total (68) | Crafting QR Codes (41) | Dithered QR Codes (5) | HumanQR repair article (4) | HumanQR editor (18) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **67** | **41** | **5** | **3** | **18** |
+| **oqr (Wasm)** | **67** | **41** | **5** | **3** | **18** |
+| **oqr (Rust)** | **67** | **41** | **5** | **3** | **18** |
 | Apple Vision (macOS 27.2.1) | 56 | 39 | 2 | 1 | 14 |
 | qr-scanner-wechat 0.1.3 | 47 | 30 | 5 | 0 | 12 |
 | qr 0.7.2 | 46 | 38 | 2 | 0 | 6 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 30 | 27 | 1 | 0 | 2 |
+| ZXing-C++ 3.2.2 (Python) | 31 | 24 | 1 | 0 | 6 |
 | zxing-wasm 3.1.8 | 30 | 24 | 1 | 0 | 5 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 30 | 27 | 1 | 0 | 2 |
+| ZBar 0.23.95 (Python) | 28 | 24 | 1 | 0 | 3 |
 | @undecaf/zbar-wasm 0.11.0 | 27 | 24 | 1 | 0 | 2 |
 | @zxing/library 0.23.0 | 27 | 22 | 2 | 0 | 3 |
 | @nuintun/qrcode 5.1.0 | 26 | 19 | 4 | 0 | 3 |
 | qr-scanner 1.4.2 | 22 | 21 | 0 | 0 | 1 |
 | jsqr 1.4.0 | 20 | 18 | 0 | 0 | 2 |
+| rxing 0.9.4 (Rust) | 19 | 18 | 0 | 0 | 1 |
 | qrcode-reader 1.0.4 | 18 | 16 | 1 | 0 | 1 |
+| ZXing 3.5.4 (Java) | 18 | 17 | 0 | 0 | 1 |
 | quircs-wasm 0.1.1 | 12 | 9 | 0 | 0 | 3 |
+| rqrr 0.11.0 (Rust) | 10 | 9 | 0 | 0 | 1 |
+| OpenCV 5.1.0 (Python) | 3 | 2 | 0 | 0 | 1 |
 
-On the 240 distortion frames, oqr took a median of 18.4 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
+On the 240 distortion frames, the median scan time was 11.1 ms for native oqr and 19.1 ms for oqr in WebAssembly. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## Generating QR codes
 
@@ -215,7 +235,7 @@ Either way, when a version has room to spare oqr raises the error correction lev
 
 ### What oqr does not do by default: ECIs
 
-A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shift JIS takes two bytes a kanji where UTF-8 takes three, and ISO-8859-5 one byte a Cyrillic letter where UTF-8 takes two. oqr stays with plain UTF-8, because readers cannot be trusted with ECIs. One symbol per charset, for 20 charsets, read by eleven decoders (the ten in the scanner benchmark and oqr):
+A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shift JIS takes two bytes a kanji where UTF-8 takes three, and ISO-8859-5 one byte a Cyrillic letter where UTF-8 takes two. oqr stays with plain UTF-8, because readers cannot be trusted with ECIs. One symbol per charset, for 20 charsets, read by eleven decoders (the ten npm alternatives in the scanner benchmark and oqr):
 
 | Byte segment | Decoders that returned the right text |
 | --- | ---: |
