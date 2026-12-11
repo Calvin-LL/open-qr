@@ -524,9 +524,27 @@ fn bilinear_sample_rgba(
     out
 }
 
+#[inline]
+fn nearest_sample_rgba(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    fx: f32,
+    fy: f32,
+) -> [f32; 3] {
+    let x = (fx.floor() as isize).clamp(0, width as isize - 1) as usize;
+    let y = (fy.floor() as isize).clamp(0, height as isize - 1) as usize;
+    let i = (y * width + x) * 4;
+    [rgba[i] as f32, rgba[i + 1] as f32, rgba[i + 2] as f32]
+}
+
 /// Samples continuous RGB values at every module center of a saved candidate
 /// homography and builds soft `(BitMatrix, module_confidence)` grids across
-/// Y, R, G, B and RGB finder-color distance confidence.
+/// Y, R, G, B and illuminant-ray color-distance confidence.
+///
+/// When `nearest` is true, samples the nearest pixel center instead of
+/// bilinear interpolation so 1 pixel-per-module symbols do not blend colors
+/// across adjacent modules.
 #[allow(clippy::too_many_arguments)]
 pub fn sample_rgb_grids_soft(
     rgba: &[u8],
@@ -538,6 +556,7 @@ pub fn sample_rgb_grids_soft(
     scale: f32,
     offset_x: f32,
     offset_y: f32,
+    nearest: bool,
 ) -> Vec<(BitMatrix, Vec<f32>)> {
     if width < 2 || height < 2 || dimension < 21 || scale <= 0.0 {
         return Vec::new();
@@ -561,7 +580,11 @@ pub fn sample_rgb_grids_soft(
         for x in 0..dimension {
             let ox = points[x << 1] * inv_scale + offset_x;
             let oy = points[(x << 1) + 1] * inv_scale + offset_y;
-            let mut rgb = bilinear_sample_rgba(rgba, width, height, ox, oy);
+            let mut rgb = if nearest {
+                nearest_sample_rgba(rgba, width, height, ox, oy)
+            } else {
+                bilinear_sample_rgba(rgba, width, height, ox, oy)
+            };
             if inverted {
                 rgb = [255.0 - rgb[0], 255.0 - rgb[1], 255.0 - rgb[2]];
             }
@@ -619,6 +642,23 @@ pub fn sample_rgb_grids_soft(
                 }
                 grids.push((bits, conf));
             }
+            let deconv = deconvolve_module_grid(plane, dimension, pmin, pmax, 4);
+            if let Some((d_dark, d_light)) = finder_dark_light(&deconv, dimension) {
+                let d_range = d_light - d_dark;
+                let d_below = d_range > 0.0;
+                let t = d_dark + 0.5 * d_range;
+                if let Ok(mut bits) = BitMatrix::square(dimension) {
+                    let mut conf = vec![0.0f32; n];
+                    for idx in 0..n {
+                        let v = deconv[idx];
+                        if if d_below { v < t } else { v > t } {
+                            bits.set(idx % dimension, idx / dimension);
+                        }
+                        conf[idx] = (v - t).abs();
+                    }
+                    grids.push((bits, conf));
+                }
+            }
         }
 
         for &frac in &SKEW_FRACS {
@@ -640,27 +680,42 @@ pub fn sample_rgb_grids_soft(
 
     // Color-distance confidence relative to finder dark/light reference RGB:
     // modules painted with an off-axis color sit far from both clean references
-    // and get prioritized as RS erasures.
+    // and get prioritized as RS erasures. Also include an illuminant-ray
+    // distance view so clean modules darker than finderD or lighter than
+    // finderL under uneven illumination are not penalized.
     if let (Some((rd, rl)), Some((gd, gl)), Some((bd, bl))) = (
         finder_medians(&ch_r, dimension),
         finder_medians(&ch_g, dimension),
         finder_medians(&ch_b, dimension),
     ) {
         let dv = [rl - rd, gl - gd, bl - bd];
-        let len = (dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2]).sqrt();
+        let len2 = dv[0] * dv[0] + dv[1] * dv[1] + dv[2] * dv[2];
+        let len = len2.sqrt();
         if len >= 4.0 {
             let mut dist_conf = vec![0.0f32; n];
+            let mut ray_conf = vec![0.0f32; n];
             let mut nearest_bits = BitMatrix::square(dimension).ok();
             for idx in 0..n {
-                let d0 = ((ch_r[idx] - rd).powi(2)
-                    + (ch_g[idx] - gd).powi(2)
-                    + (ch_b[idx] - bd).powi(2))
-                .sqrt();
+                let dx = ch_r[idx] - rd;
+                let dy = ch_g[idx] - gd;
+                let dz = ch_b[idx] - bd;
+                let d0 = (dx * dx + dy * dy + dz * dz).sqrt();
                 let d1 = ((ch_r[idx] - rl).powi(2)
                     + (ch_g[idx] - gl).powi(2)
                     + (ch_b[idx] - bl).powi(2))
                 .sqrt();
                 dist_conf[idx] = -d0.min(d1) / len;
+                let t = (dx * dv[0] + dy * dv[1] + dz * dv[2]) / len2;
+                let px = dx - t * dv[0];
+                let py = dy - t * dv[1];
+                let pz = dz - t * dv[2];
+                let d_perp = (px * px + py * py + pz * pz).sqrt() / len;
+                let d_par = if t <= 0.0 || t >= 1.0 {
+                    0.0
+                } else {
+                    t.min(1.0 - t)
+                };
+                ray_conf[idx] = -d_par.hypot(d_perp);
                 if d0 < d1 {
                     if let Some(ref mut nb) = nearest_bits {
                         nb.set(idx % dimension, idx / dimension);
@@ -668,6 +723,9 @@ pub fn sample_rgb_grids_soft(
                 }
             }
             if let Some(nb) = nearest_bits {
+                if let Ok(nb_copy) = BitMatrix::from_bits(dimension, dimension, nb.as_slice()) {
+                    grids.push((nb_copy, ray_conf));
+                }
                 grids.push((nb, dist_conf.clone()));
             }
             // Pair Y/R/G/B midpoint and skewed grids with RGB distance confidence.

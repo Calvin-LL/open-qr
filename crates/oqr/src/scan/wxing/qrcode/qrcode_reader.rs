@@ -269,7 +269,7 @@ impl QRCodeReader {
         height: usize,
         candidates: &[(f32, f32, f32, GridCandidate)],
     ) -> Option<(DecodeResult, f32, f32, f32)> {
-        for &(scale, ox, oy, ref c) in candidates.iter().take(3) {
+        for (ci, &(scale, ox, oy, ref c)) in candidates.iter().take(3).enumerate() {
             let dim = c.dimension as usize;
             let soft_grids = sample_rgb_grids_soft(
                 rgba,
@@ -281,6 +281,7 @@ impl QRCodeReader {
                 scale,
                 ox,
                 oy,
+                false,
             );
             if let Some((decoder_result, idx)) = self.decoder.decode_soft_grids(&soft_grids) {
                 let res = self.finish_decoded_result(
@@ -289,6 +290,39 @@ impl QRCodeReader {
                     c.points.to_vec(),
                 );
                 return Some((res, scale, ox, oy));
+            }
+            if ci == 0 {
+                let df = dim as f32;
+                let mut span_pts = [0.5f32, 0.5, df - 0.5, 0.5, 0.5, df - 0.5];
+                c.transform.transform_points(&mut span_pts);
+                let inv_scale = 1.0 / scale.max(1e-6);
+                let sx =
+                    (span_pts[2] - span_pts[0]).hypot(span_pts[3] - span_pts[1]) * inv_scale;
+                let sy =
+                    (span_pts[4] - span_pts[0]).hypot(span_pts[5] - span_pts[1]) * inv_scale;
+                let ppm = (sx + sy) / (2.0 * (dim.saturating_sub(1).max(1)) as f32);
+                if ppm <= 1.25 {
+                    let nn_grids = sample_rgb_grids_soft(
+                        rgba,
+                        width,
+                        height,
+                        c.inverted,
+                        dim,
+                        &c.transform,
+                        scale,
+                        ox,
+                        oy,
+                        true,
+                    );
+                    if let Some((decoder_result, idx)) = self.decoder.decode_soft_grids(&nn_grids) {
+                        let res = self.finish_decoded_result(
+                            decoder_result,
+                            &nn_grids[idx].0,
+                            c.points.to_vec(),
+                        );
+                        return Some((res, scale, ox, oy));
+                    }
+                }
             }
         }
         None

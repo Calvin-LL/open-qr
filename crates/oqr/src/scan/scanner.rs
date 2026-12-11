@@ -653,7 +653,7 @@ impl Scanner {
                     }
                 }
             }
-            if !decoded_candidate && full_finders.len() >= 2 {
+            if !decoded_candidate && width.min(height) > 64 && full_finders.len() >= 2 {
                 // Recover damaged symbols missing one finder pattern by
                 // inferring the third corner from pairs of intact finders on
                 // the full frame so narrow detector crops do not clip the
