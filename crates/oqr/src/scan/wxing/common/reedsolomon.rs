@@ -20,7 +20,7 @@ pub struct GenericGF {
 
 impl GenericGF {
     pub fn new(primitive: i32, size: usize, b: i32) -> Self {
-        let mut exp_table = vec![0i32; size];
+        let mut exp_table = vec![0i32; size * 2];
         let mut log_table = vec![0i32; size];
         let mut x = 1i32;
         for i in 0..size {
@@ -31,8 +31,12 @@ impl GenericGF {
                 x &= size as i32 - 1;
             }
         }
-        for i in 0..size - 1 {
+        let period = size - 1;
+        for i in 0..period {
             log_table[exp_table[i] as usize] = i as i32;
+        }
+        for i in period..(size * 2) {
+            exp_table[i] = exp_table[i - period];
         }
         Self {
             exp_table,
@@ -108,13 +112,12 @@ impl GenericGF {
         Ok(self.exp_table[self.size - self.log_table[a as usize] as usize - 1])
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn multiply(&self, a: i32, b: i32) -> i32 {
         if a == 0 || b == 0 {
             return 0;
         }
-        self.exp_table
-            [((self.log_table[a as usize] + self.log_table[b as usize]) as usize) % (self.size - 1)]
+        self.exp_table[(self.log_table[a as usize] + self.log_table[b as usize]) as usize]
     }
 }
 
@@ -257,6 +260,275 @@ pub struct ReedSolomonDecoder {
 impl ReedSolomonDecoder {
     pub fn new(field: GenericGF) -> Self {
         Self { field }
+    }
+
+    /// Zero-allocation error correction directly on QR codeword bytes.
+    /// Returns the number of corrected codewords on success.
+    pub fn decode_bytes_count(&self, received: &mut [u8], two_s: usize) -> ZXResult<usize> {
+        if two_s == 0 {
+            return Err(reed_solomon("Invalid EC length"));
+        }
+        let n = received.len();
+        if n > 255 || two_s > 60 {
+            let mut ints: Vec<i32> = received.iter().map(|&b| b as i32).collect();
+            let count = self.decode_count(&mut ints, two_s as i32)?;
+            for (dst, &v) in received.iter_mut().zip(&ints) {
+                *dst = v as u8;
+            }
+            return Ok(count);
+        }
+
+        let field = &self.field;
+        let mut syn = [0i32; 64];
+        let mut no_error = true;
+        for (i, slot) in syn[..two_s].iter_mut().enumerate() {
+            let eval = eval_bytes_desc(field, received, field.exp(i as i32 + field.generator_base()));
+            *slot = eval;
+            if eval != 0 {
+                no_error = false;
+            }
+        }
+        if no_error {
+            return Ok(0);
+        }
+
+        let mut lambda = SmallPoly::one();
+        let mut corrected = [0u8; 256];
+        corrected[..n].copy_from_slice(received);
+        let num_errors = self.solve_from_syndromes(
+            &mut corrected[..n],
+            &syn[..two_s],
+            two_s,
+            &lambda,
+            &[],
+            0,
+        )?;
+        received.copy_from_slice(&corrected[..n]);
+        let _ = &mut lambda;
+        Ok(num_errors)
+    }
+
+    /// Incremental zero-allocation errors-and-erasures sweep over `s = 2, 4, ..., max_s`
+    /// using the first `s` positions of `ranked_erasures`. Computes syndromes once and
+    /// updates the erasure locator polynomial incrementally.
+    pub fn decode_bytes_erasure_sweep(
+        &self,
+        received: &mut [u8],
+        two_s: usize,
+        ranked_erasures: &[usize],
+        min_margin: usize,
+    ) -> bool {
+        if two_s < min_margin + 2 || received.len() > 255 || two_s > 60 {
+            return false;
+        }
+        let field = &self.field;
+        let n = received.len();
+        let mut syn = [0i32; 64];
+        let mut no_error = true;
+        for (i, slot) in syn[..two_s].iter_mut().enumerate() {
+            let eval = eval_bytes_desc(field, received, field.exp(i as i32 + field.generator_base()));
+            *slot = eval;
+            if eval != 0 {
+                no_error = false;
+            }
+        }
+        if no_error {
+            return true;
+        }
+
+        let max_s = (two_s - min_margin).min(ranked_erasures.len());
+        let mut lambda = SmallPoly::one();
+        let mut era_locs = [0i32; 64];
+        let mut era_len = 0usize;
+        let mut corrected = [0u8; 256];
+
+        let mut s = 2usize;
+        while s <= max_s {
+            for &pos in &ranked_erasures[(s - 2)..s] {
+                if pos >= n {
+                    return false;
+                }
+                let power = (n - 1 - pos) as i32;
+                if power >= (field.size() - 1) as i32 {
+                    return false;
+                }
+                let xk = field.exp(power);
+                if era_locs[..era_len].contains(&xk) {
+                    return false;
+                }
+                era_locs[era_len] = xk;
+                era_len += 1;
+                lambda.mul_linear_in_place(field, xk);
+            }
+
+            corrected[..n].copy_from_slice(received);
+            if self
+                .solve_from_syndromes(
+                    &mut corrected[..n],
+                    &syn[..two_s],
+                    two_s,
+                    &lambda,
+                    &era_locs[..era_len],
+                    min_margin,
+                )
+                .is_ok()
+            {
+                received.copy_from_slice(&corrected[..n]);
+                return true;
+            }
+            s += 2;
+        }
+        false
+    }
+
+    fn solve_from_syndromes(
+        &self,
+        corrected: &mut [u8],
+        syn: &[i32],
+        two_s: usize,
+        lambda: &SmallPoly,
+        era_locs: &[i32],
+        min_margin: usize,
+    ) -> ZXResult<usize> {
+        let field = &self.field;
+        let n = corrected.len();
+        let s = era_locs.len();
+
+        // Forney modified syndrome Xi(z) = S(z) * Lambda(z) mod z^{two_s}.
+        let mut r = if s == 0 {
+            SmallPoly::from_slice(syn)
+        } else {
+            SmallPoly::mul_truncated(field, syn, lambda.as_slice(), two_s)
+        };
+        let mut r_last = SmallPoly::monomial(two_s);
+        let mut t_last = SmallPoly::zero();
+        let mut t = SmallPoly::one();
+        let r_limit = (two_s + s) / 2;
+
+        while !r.is_zero() && (r.len - 1) >= r_limit {
+            let r_prev = r_last;
+            let t_prev = t_last;
+            r_last = r;
+            t_last = t;
+            if r_last.is_zero() {
+                return Err(reed_solomon("r_{i-1} was zero"));
+            }
+            r = r_prev;
+            let d_last = r_last.len - 1;
+            let inv_lead = field.inverse(r_last.coeffs[d_last])?;
+            let mut q = SmallPoly::zero_with_cap(r.len);
+            while !r.is_zero() && (r.len - 1) >= d_last {
+                let diff = (r.len - 1) - d_last;
+                let scale = field.multiply(r.coeffs[r.len - 1], inv_lead);
+                q.coeffs[diff] ^= scale;
+                for i in 0..r_last.len {
+                    r.coeffs[i + diff] ^= field.multiply(r_last.coeffs[i], scale);
+                }
+                r.trim();
+            }
+            q.trim();
+            t = SmallPoly::mul_add(field, &q, &t_last, &t_prev);
+        }
+
+        if t.coeffs[0] == 0 {
+            return Err(reed_solomon("sigmaTilde(0) was zero"));
+        }
+        let inv0 = field.inverse(t.coeffs[0])?;
+        if inv0 != 1 {
+            for c in &mut t.coeffs[..t.len] {
+                *c = field.multiply(*c, inv0);
+            }
+            for c in &mut r.coeffs[..r.len] {
+                *c = field.multiply(*c, inv0);
+            }
+        }
+
+        let num_errors = t.len - 1;
+        if 2 * num_errors + s + min_margin > two_s {
+            return Err(reed_solomon("Exceeded error+erasure margin"));
+        }
+
+        let mut all_locs = [0i32; 64];
+        all_locs[..s].copy_from_slice(era_locs);
+        let mut all_len = s;
+
+        if num_errors == 1 {
+            // t(z) = 1 + X * z => root is X^{-1}, error locator value is X = t[1].
+            let x = t.coeffs[1];
+            if x == 0 {
+                return Err(reed_solomon("Bad error location"));
+            }
+            let pos = n as i32 - 1 - field.log(x)?;
+            if pos < 0 || pos as usize >= n {
+                return Err(reed_solomon("Error locator roots outside codeword"));
+            }
+            if all_locs[..all_len].contains(&x) {
+                return Err(reed_solomon("Error locator root collided with erasure"));
+            }
+            all_locs[all_len] = x;
+            all_len += 1;
+        } else if num_errors > 1 {
+            let mut found_errors = 0usize;
+            for pos in 0..n {
+                let power = (n - 1 - pos) as i32;
+                let x = field.exp(power);
+                let x_inv = field.exp((field.size() - 1) as i32 - power);
+                if poly_eval_asc(field, t.as_slice(), x_inv) == 0 {
+                    if all_locs[..all_len].contains(&x) {
+                        return Err(reed_solomon("Error locator root collided with erasure"));
+                    }
+                    all_locs[all_len] = x;
+                    all_len += 1;
+                    found_errors += 1;
+                    if found_errors == num_errors {
+                        break;
+                    }
+                }
+            }
+            if found_errors != num_errors {
+                return Err(reed_solomon("Error locator roots outside codeword"));
+            }
+        }
+
+        // Combined locator Psi(z) = Lambda(z) * t(z) and its formal derivative Psi'(z).
+        let psi = if s == 0 {
+            t
+        } else {
+            SmallPoly::mul(field, lambda, &t)
+        };
+        let mut psi_prime = [0i32; 64];
+        let psi_prime_len = psi.len.saturating_sub(1).max(1);
+        for i in (1..psi.len).step_by(2) {
+            psi_prime[i - 1] = psi.coeffs[i];
+        }
+
+        for &xk in &all_locs[..all_len] {
+            let log_xk = field.log(xk)?;
+            let position = n as i32 - 1 - log_xk;
+            if position < 0 || position as usize >= n {
+                return Err(reed_solomon("Bad error/erasure location"));
+            }
+            let xk_inv = field.exp((field.size() - 1) as i32 - log_xk);
+            let num = poly_eval_asc(field, r.as_slice(), xk_inv);
+            let den = poly_eval_asc(field, &psi_prime[..psi_prime_len], xk_inv);
+            if den == 0 {
+                return Err(reed_solomon("Forney denominator was zero"));
+            }
+            let mut mag = field.multiply(num, field.inverse(den)?);
+            if field.generator_base() == 0 {
+                mag = field.multiply(mag, xk);
+            }
+            corrected[position as usize] ^= mag as u8;
+        }
+
+        // Verify all syndromes vanish on the corrected block.
+        for i in 0..two_s {
+            if eval_bytes_desc(field, corrected, field.exp(i as i32 + field.generator_base())) != 0
+            {
+                return Err(reed_solomon("Corrected block failed syndrome check"));
+            }
+        }
+        Ok(num_errors)
     }
 
     /// Corrects errors in place. `two_s` is the number of error correction
@@ -621,6 +893,156 @@ impl ReedSolomonDecoder {
     }
 }
 
+#[derive(Clone, Copy)]
+struct SmallPoly {
+    coeffs: [i32; 64],
+    len: usize,
+}
+
+impl SmallPoly {
+    #[inline]
+    fn zero() -> Self {
+        Self {
+            coeffs: [0; 64],
+            len: 1,
+        }
+    }
+
+    #[inline]
+    fn zero_with_cap(len: usize) -> Self {
+        Self {
+            coeffs: [0; 64],
+            len: len.max(1),
+        }
+    }
+
+    #[inline]
+    fn one() -> Self {
+        let mut coeffs = [0; 64];
+        coeffs[0] = 1;
+        Self { coeffs, len: 1 }
+    }
+
+    #[inline]
+    fn monomial(degree: usize) -> Self {
+        let mut coeffs = [0; 64];
+        coeffs[degree] = 1;
+        Self {
+            coeffs,
+            len: degree + 1,
+        }
+    }
+
+    #[inline]
+    fn from_slice(src: &[i32]) -> Self {
+        let mut coeffs = [0; 64];
+        coeffs[..src.len()].copy_from_slice(src);
+        let mut p = Self {
+            coeffs,
+            len: src.len().max(1),
+        };
+        p.trim();
+        p
+    }
+
+    #[inline]
+    fn as_slice(&self) -> &[i32] {
+        &self.coeffs[..self.len]
+    }
+
+    #[inline]
+    fn is_zero(&self) -> bool {
+        self.len == 1 && self.coeffs[0] == 0
+    }
+
+    #[inline]
+    fn trim(&mut self) {
+        while self.len > 1 && self.coeffs[self.len - 1] == 0 {
+            self.len -= 1;
+        }
+    }
+
+    #[inline]
+    fn mul_linear_in_place(&mut self, field: &GenericGF, xk: i32) {
+        self.coeffs[self.len] = 0;
+        for i in (0..self.len).rev() {
+            let c = self.coeffs[i];
+            if c != 0 {
+                self.coeffs[i + 1] ^= field.multiply(c, xk);
+            }
+        }
+        self.len += 1;
+        self.trim();
+    }
+
+    #[inline]
+    fn mul_truncated(field: &GenericGF, a: &[i32], b: &[i32], limit: usize) -> Self {
+        let mut coeffs = [0i32; 64];
+        for (i, &ac) in a.iter().enumerate() {
+            if ac == 0 || i >= limit {
+                continue;
+            }
+            let max_j = (limit - i).min(b.len());
+            for (j, &bc) in b[..max_j].iter().enumerate() {
+                if bc != 0 {
+                    coeffs[i + j] ^= field.multiply(ac, bc);
+                }
+            }
+        }
+        let mut p = Self {
+            coeffs,
+            len: limit.max(1),
+        };
+        p.trim();
+        p
+    }
+
+    #[inline]
+    fn mul(field: &GenericGF, a: &Self, b: &Self) -> Self {
+        let mut coeffs = [0i32; 64];
+        let out_len = (a.len + b.len - 1).min(64);
+        for i in 0..a.len {
+            let ac = a.coeffs[i];
+            if ac == 0 {
+                continue;
+            }
+            for j in 0..b.len {
+                let bc = b.coeffs[j];
+                if bc != 0 && i + j < 64 {
+                    coeffs[i + j] ^= field.multiply(ac, bc);
+                }
+            }
+        }
+        let mut p = Self {
+            coeffs,
+            len: out_len.max(1),
+        };
+        p.trim();
+        p
+    }
+
+    #[inline]
+    fn mul_add(field: &GenericGF, a: &Self, b: &Self, add: &Self) -> Self {
+        let mut out = Self::mul(field, a, b);
+        let max_len = out.len.max(add.len);
+        for i in 0..add.len {
+            out.coeffs[i] ^= add.coeffs[i];
+        }
+        out.len = max_len;
+        out.trim();
+        out
+    }
+}
+
+#[inline]
+fn eval_bytes_desc(field: &GenericGF, received: &[u8], a: i32) -> i32 {
+    let mut acc = 0i32;
+    for &b in received {
+        acc = field.multiply(a, acc) ^ (b as i32);
+    }
+    acc
+}
+
 fn poly_trim_asc(p: &mut Vec<i32>) {
     while p.len() > 1 && *p.last().unwrap() == 0 {
         p.pop();
@@ -730,5 +1152,27 @@ mod tests {
                 .decode_with_erasures(&mut over, ec_len as i32, &era_10, 4)
                 .is_err()
         );
+
+        // Verify zero-alloc byte paths match identically.
+        let cw_bytes: Vec<u8> = codeword.iter().map(|&v| v as u8).collect();
+        let mut one_err = cw_bytes.clone();
+        one_err[5] ^= 0x42;
+        assert_eq!(decoder.decode_bytes_count(&mut one_err, ec_len).unwrap(), 1);
+        assert_eq!(one_err, cw_bytes);
+
+        let mut five_err = cw_bytes.clone();
+        for pos in [0, 7, 14, 21, 28] {
+            five_err[pos] ^= 0x99;
+        }
+        assert_eq!(decoder.decode_bytes_count(&mut five_err, ec_len).unwrap(), 5);
+        assert_eq!(five_err, cw_bytes);
+
+        let mut sweep = cw_bytes.clone();
+        let ranked: Vec<usize> = (0..18).map(|i| (i * 2) % cw_bytes.len()).collect();
+        for (k, &pos) in ranked.iter().enumerate() {
+            sweep[pos] ^= ((k * 37 + 13) & 0xff) as u8 | 1;
+        }
+        assert!(decoder.decode_bytes_erasure_sweep(&mut sweep, ec_len, &ranked, 4));
+        assert_eq!(sweep, cw_bytes);
     }
 }

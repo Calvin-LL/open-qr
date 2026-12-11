@@ -269,7 +269,32 @@ impl QRCodeReader {
         height: usize,
         candidates: &[(f32, f32, f32, GridCandidate)],
     ) -> Option<(DecodeResult, f32, f32, f32)> {
-        for (ci, &(scale, ox, oy, ref c)) in candidates.iter().take(3).enumerate() {
+        // Deduplicate near-identical homographies (same dimension, polarity,
+        // and source-frame corners within 0.8 px) before running soft decoding.
+        let mut tried: Vec<(i32, bool, [(f32, f32); 4])> = Vec::with_capacity(3);
+        let mut unique: Vec<&(f32, f32, f32, GridCandidate)> = Vec::with_capacity(3);
+        for item in candidates {
+            let (scale, ox, oy, ref c) = *item;
+            let inv = 1.0 / scale.max(1e-6);
+            let corners = c.points.map(|p| (p.x * inv + ox, p.y * inv + oy));
+            let dup = tried.iter().any(|&(dim, inv_pol, prev)| {
+                dim == c.dimension
+                    && inv_pol == c.inverted
+                    && corners
+                        .iter()
+                        .zip(&prev)
+                        .all(|(&(ax, ay), &(bx, by))| (ax - bx).abs() <= 0.8 && (ay - by).abs() <= 0.8)
+            });
+            if dup {
+                continue;
+            }
+            tried.push((c.dimension, c.inverted, corners));
+            unique.push(item);
+            if unique.len() >= 3 {
+                break;
+            }
+        }
+        for (ci, &&(scale, ox, oy, ref c)) in unique.iter().enumerate() {
             let dim = c.dimension as usize;
             let soft_grids = sample_rgb_grids_soft(
                 rgba,

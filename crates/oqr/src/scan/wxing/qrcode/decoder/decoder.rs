@@ -251,9 +251,14 @@ impl Decoder {
             let mut require_strict_padding = false;
 
             // Pass 1: standard RS (0 erasures) per block across all views.
+            let mut failed_p1: Vec<Vec<&[u8]>> = vec![Vec::new(); num_blocks];
             for g in &group {
                 for (bi, block) in g.blocks.iter().enumerate() {
                     if solved[bi].is_some() {
+                        continue;
+                    }
+                    let raw_slice = block.codewords.as_slice();
+                    if failed_p1[bi].contains(&raw_slice) {
                         continue;
                     }
                     let num_data = block.num_data_codewords as usize;
@@ -277,6 +282,8 @@ impl Decoder {
                             solved_view[bi] = Some(g.grid_idx);
                             tentative[bi] = None;
                         }
+                    } else {
+                        failed_p1[bi].push(raw_slice);
                     }
                 }
                 if solved.iter().all(Option::is_some) {
@@ -303,6 +310,9 @@ impl Decoder {
 
             // Pass 2: soft-decision errors-and-erasures RS on remaining blocks.
             if !solved.iter().all(Option::is_some) {
+                let mut failed_p2: Vec<Vec<(&[u8], [u8; 32], u8)>> = vec![Vec::new(); num_blocks];
+                let mut ranked: Vec<(f32, usize)> = Vec::new();
+                let mut erasures_buf = [0usize; 32];
                 for g in &group {
                     for (bi, block) in g.blocks.iter().enumerate() {
                         if solved[bi].is_some() {
@@ -313,39 +323,42 @@ impl Decoder {
                         if ec_len < ERASURE_MIN_MARGIN + 2 {
                             continue;
                         }
-                        let max_s = ec_len - ERASURE_MIN_MARGIN;
-                        let mut ranked: Vec<(f32, usize)> = g.confs[bi]
-                            .iter()
-                            .copied()
-                            .enumerate()
-                            .map(|(pos, c)| (c, pos))
-                            .collect();
+                        let max_s = (ec_len - ERASURE_MIN_MARGIN).min(block.codewords.len()).min(32);
+                        ranked.clear();
+                        ranked.extend(g.confs[bi].iter().copied().enumerate().map(|(pos, c)| (c, pos)));
                         ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
 
-                        let mut s = 2usize;
-                        while s <= max_s {
-                            let erasures: Vec<usize> =
-                                ranked.iter().take(s).map(|&(_, pos)| pos).collect();
-                            let mut ints: Vec<i32> =
-                                block.codewords.iter().map(|&b| b as i32).collect();
-                            if self
-                                .rs_decoder
-                                .decode_with_erasures(
-                                    &mut ints,
-                                    ec_len as i32,
-                                    &erasures,
-                                    ERASURE_MIN_MARGIN,
-                                )
-                                .is_ok()
-                            {
-                                solved[bi] = Some(
-                                    ints[..num_data].iter().map(|&v| v as u8).collect(),
-                                );
-                                solved_view[bi] = Some(g.grid_idx);
-                                used_erasures = true;
-                                break;
-                            }
-                            s += 2;
+                        let mut era_key = [0u8; 32];
+                        for (k, &(_, pos)) in ranked.iter().take(max_s).enumerate() {
+                            erasures_buf[k] = pos;
+                            era_key[k] = pos as u8;
+                        }
+                        let raw_slice = block.codewords.as_slice();
+                        let max_s_u8 = max_s as u8;
+                        if failed_p2[bi]
+                            .iter()
+                            .any(|&(prev_cw, prev_era, prev_len)| {
+                                prev_len == max_s_u8
+                                    && prev_cw == raw_slice
+                                    && prev_era[..max_s] == era_key[..max_s]
+                            })
+                        {
+                            continue;
+                        }
+
+                        let mut cw = block.codewords.clone();
+                        if self.rs_decoder.decode_bytes_erasure_sweep(
+                            &mut cw,
+                            ec_len,
+                            &erasures_buf[..max_s],
+                            ERASURE_MIN_MARGIN,
+                        ) {
+                            cw.truncate(num_data);
+                            solved[bi] = Some(cw);
+                            solved_view[bi] = Some(g.grid_idx);
+                            used_erasures = true;
+                        } else {
+                            failed_p2[bi].push((raw_slice, era_key, max_s_u8));
                         }
                     }
                     if solved.iter().all(Option::is_some) {
@@ -402,16 +415,9 @@ impl Decoder {
         codeword_bytes: &mut [u8],
         num_data_codewords: usize,
     ) -> ZXResult<usize> {
-        let num_codewords = codeword_bytes.len();
-        let mut codeword_ints: Vec<i32> = codeword_bytes.iter().map(|&b| b as i32).collect();
-        let num_ec_codewords = (num_codewords - num_data_codewords) as i32;
-        let corrected = self
-            .rs_decoder
-            .decode_count(&mut codeword_ints, num_ec_codewords)?;
-        for i in 0..num_data_codewords {
-            codeword_bytes[i] = codeword_ints[i] as u8;
-        }
-        Ok(corrected)
+        let num_ec_codewords = codeword_bytes.len() - num_data_codewords;
+        self.rs_decoder
+            .decode_bytes_count(codeword_bytes, num_ec_codewords)
     }
 }
 
