@@ -10,8 +10,9 @@
 use crate::scan::wxing::binarizer::Binarizer;
 use crate::scan::wxing::common::bitmatrix::BitMatrix;
 use crate::scan::wxing::common::grayscale_sampler::{
-    sample_luminance_grid, sample_rgb_grids_soft, threshold_luminance_grids,
-    threshold_luminance_grids_soft,
+    finder_dark_light_present, sample_luminance_grid, sample_luminance_grid_area,
+    sample_rgb_grids_soft, threshold_luminance_grids, threshold_luminance_grids_soft,
+    threshold_luminance_grids_soft_present,
 };
 use crate::scan::wxing::common::nonplanar_sampler::{affine_for_dimension, fit_nonplanar};
 use crate::scan::wxing::common::perspective_transform::PerspectiveTransform;
@@ -71,6 +72,7 @@ pub struct QRCodeReader {
     scratch: BitMatrix,
     current_inverted: bool,
     best_candidates: Vec<GridCandidate>,
+    best_finders: Vec<(FinderPattern, bool)>,
 }
 
 impl Default for QRCodeReader {
@@ -91,6 +93,7 @@ impl QRCodeReader {
             scratch: BitMatrix::default(),
             current_inverted: false,
             best_candidates: Vec::new(),
+            best_finders: Vec::new(),
         }
     }
 
@@ -98,8 +101,13 @@ impl QRCodeReader {
         std::mem::take(&mut self.best_candidates)
     }
 
+    pub fn take_finders(&mut self) -> Vec<(FinderPattern, bool)> {
+        std::mem::take(&mut self.best_finders)
+    }
+
     pub fn clear_candidates(&mut self) {
         self.best_candidates.clear();
+        self.best_finders.clear();
     }
 
     /// Decodes with the normal binary image first, then retries with the
@@ -422,6 +430,7 @@ impl QRCodeReader {
             detector.possible_pattern_count() as u64,
         );
         if det_res.is_err() {
+            self.record_finders(&detector.found_centers);
             self.set_reader_state_from_detector(detector.state);
             return result_list;
         }
@@ -546,7 +555,267 @@ impl QRCodeReader {
             }
         }
         record_loop_us(tr3.elapsed().as_micros() as u64);
+        if result_list.is_empty() {
+            self.record_finders(&detector.found_centers);
+        }
         result_list
+    }
+
+    fn record_finders(&mut self, centers: &[FinderPattern]) {
+        let min_count = if centers.len() <= 6 { 1 } else { 2 };
+        let inv = self.current_inverted;
+        for &fp in centers {
+            if fp.count < min_count || fp.estimated_module_size < 1.2 {
+                continue;
+            }
+            let tol = (fp.estimated_module_size * 1.5).max(3.0);
+            if let Some((existing, _)) = self.best_finders.iter_mut().find(|(e, e_inv)| {
+                *e_inv == inv
+                    && (e.x() - fp.x()).abs() <= tol
+                    && (e.y() - fp.y()).abs() <= tol
+            }) {
+                if fp.count > existing.count {
+                    *existing = fp;
+                }
+                continue;
+            }
+            self.best_finders.push((fp, inv));
+        }
+        self.best_finders.sort_by(|a, b| b.0.count.cmp(&a.0.count));
+        self.best_finders.truncate(16);
+    }
+
+    /// Attempts to recover a damaged QR code that is missing one of its three
+    /// finder patterns by inferring the third corner from pairs of intact
+    /// finder centers, refining with a 6-DOF affine ring-edge fit, and decoding
+    /// with local-contrast-weighted RS errors-and-erasures.
+    pub fn decode_two_finder_candidates(
+        &mut self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        finders: &[(FinderPattern, bool)],
+    ) -> Option<DecodeResult> {
+        if finders.len() < 2 || width < 21 || height < 21 {
+            return None;
+        }
+        for inverted in [false, true] {
+            let group: Vec<FinderPattern> = finders
+                .iter()
+                .filter(|&&(_, inv)| inv == inverted)
+                .map(|&(fp, _)| fp)
+                .take(4)
+                .collect();
+            if group.len() < 2 {
+                continue;
+            }
+            for i in 0..group.len() {
+                for j in (i + 1)..group.len() {
+                    let pa = group[i];
+                    let pb = group[j];
+                    let max_ms = pa.estimated_module_size.max(pb.estimated_module_size);
+                    let min_ms = pa.estimated_module_size.min(pb.estimated_module_size);
+                    if min_ms < 1.2 || max_ms > 1.5 * min_ms {
+                        continue;
+                    }
+                    let avg_ms = 0.5 * (pa.estimated_module_size + pb.estimated_module_size);
+                    let dx = pb.x() - pa.x();
+                    let dy = pb.y() - pa.y();
+                    let dist = dx.hypot(dy);
+                    if dist < 12.0 * avg_ms || dist > 175.0 * avg_ms {
+                        continue;
+                    }
+
+                    // Adjacent-side hypotheses (missing TR or BL) and diagonal
+                    // hypotheses (missing TL).
+                    let mut hyps: Vec<(ResultPoint, ResultPoint, ResultPoint, [bool; 3], f32)> =
+                        Vec::with_capacity(6);
+                    // 1. TL=pa, BL=pb -> TR = pa + (dy, -dx)
+                    hyps.push((
+                        pa.point,
+                        ResultPoint::new(pa.x() + dy, pa.y() - dx),
+                        pb.point,
+                        [true, false, true],
+                        dist,
+                    ));
+                    // 2. TL=pa, TR=pb -> BL = pa + (-dy, dx)
+                    hyps.push((
+                        pa.point,
+                        pb.point,
+                        ResultPoint::new(pa.x() - dy, pa.y() + dx),
+                        [true, true, false],
+                        dist,
+                    ));
+                    // 3. TL=pb, BL=pa -> TR = pb + (-dy, dx)
+                    hyps.push((
+                        pb.point,
+                        ResultPoint::new(pb.x() - dy, pb.y() + dx),
+                        pa.point,
+                        [true, false, true],
+                        dist,
+                    ));
+                    // 4. TL=pb, TR=pa -> BL = pb + (dy, -dx)
+                    hyps.push((
+                        pb.point,
+                        pa.point,
+                        ResultPoint::new(pb.x() + dy, pb.y() - dx),
+                        [true, true, false],
+                        dist,
+                    ));
+                    // 5-6. Diagonal (TR & BL present, TL missing)
+                    let diag_leg = dist * std::f32::consts::FRAC_1_SQRT_2;
+                    if diag_leg >= 13.0 * avg_ms {
+                        let mx = 0.5 * (pa.x() + pb.x());
+                        let my = 0.5 * (pa.y() + pb.y());
+                        for sign in [-0.5f32, 0.5] {
+                            let tl_cand =
+                                FinderPattern::new(mx + sign * dy, my - sign * dx, avg_ms);
+                            let [bl_o, tl_o, tr_o] = orient_with_top_left(tl_cand, pa, pb);
+                            hyps.push((
+                                tl_o.point,
+                                tr_o.point,
+                                bl_o.point,
+                                [false, true, true],
+                                diag_leg,
+                            ));
+                        }
+                    }
+
+                    for (tl, tr, bl, present, leg) in hyps {
+                        let inferred = if !present[0] {
+                            tl
+                        } else if !present[1] {
+                            tr
+                        } else {
+                            bl
+                        };
+                        let margin = 0.35 * leg;
+                        if inferred.x < -margin
+                            || inferred.y < -margin
+                            || inferred.x > width as f32 + margin
+                            || inferred.y > height as f32 + margin
+                        {
+                            continue;
+                        }
+
+                        let raw_d = leg / avg_ms + 7.0;
+                        let d0 = (((raw_d - 17.0) / 4.0).round() as i32 * 4 + 17).clamp(21, 177);
+                        let mut dims = vec![d0];
+                        if d0 - 4 >= 21 {
+                            dims.push(d0 - 4);
+                        }
+                        if d0 + 4 <= 177 {
+                            dims.push(d0 + 4);
+                        }
+
+                        for dim_i32 in dims {
+                            let d = dim_i32 as usize;
+                            let df = d as f32;
+                            let br = ResultPoint::new(tr.x + bl.x - tl.x, tr.y + bl.y - tl.y);
+                            let t_orth = PerspectiveTransform::quadrilateral_to_quadrilateral(
+                                3.5,
+                                3.5,
+                                df - 3.5,
+                                3.5,
+                                df - 3.5,
+                                df - 3.5,
+                                3.5,
+                                df - 3.5,
+                                tl.x,
+                                tl.y,
+                                tr.x,
+                                tr.y,
+                                br.x,
+                                br.y,
+                                bl.x,
+                                bl.y,
+                            );
+                            // Fast single-point prefilter before area-averaged resampling
+                            // or edge/axis refinement.
+                            let Some(lum_fast) = sample_luminance_grid(
+                                gray, width, height, inverted, d, &t_orth, 0.0, 0.0,
+                            ) else {
+                                continue;
+                            };
+                            let Some((dark_ref, light_ref)) =
+                                finder_dark_light_present(&lum_fast, d, present)
+                            else {
+                                continue;
+                            };
+                            if light_ref - dark_ref < 6.0 {
+                                continue;
+                            }
+                            let mid = 0.5 * (dark_ref + light_ref);
+                            if !two_finder_prefilter(&lum_fast, d, present, mid) {
+                                continue;
+                            }
+
+                            let mut transforms = Vec::with_capacity(3);
+                            let t_aff =
+                                super::detector::finder_edges::transform_affine_two_finders_gray(
+                                    gray, width, height, inverted, mid, tl, tr, bl, present,
+                                    dim_i32,
+                                );
+                            if let Some(ta) = t_aff {
+                                transforms.push((ta, None));
+                            }
+                            let pre_orth = if avg_ms >= 3.5 { None } else { Some(lum_fast) };
+                            transforms.push((t_orth, pre_orth));
+                            if present[0] {
+                                if let Some(t_ref) = refine_two_finder_axis(
+                                    gray, width, height, inverted, mid, tl, tr, bl, present, d,
+                                    t_aff,
+                                ) {
+                                    transforms.push((t_ref, None));
+                                }
+                            }
+
+                            for (transform, pre_lum) in transforms {
+                                let lum = match pre_lum {
+                                    Some(l) => l,
+                                    None => {
+                                        let sampled = if avg_ms >= 3.5 {
+                                            sample_luminance_grid_area(
+                                                gray, width, height, inverted, d, &transform,
+                                            )
+                                        } else {
+                                            sample_luminance_grid(
+                                                gray, width, height, inverted, d, &transform, 0.0,
+                                                0.0,
+                                            )
+                                        };
+                                        match sampled {
+                                            Some(l) => l,
+                                            None => continue,
+                                        }
+                                    }
+                                };
+                                let soft_grids =
+                                    threshold_luminance_grids_soft_present(&lum, d, present);
+                                if let Some((decoder_result, idx)) =
+                                    self.decoder.decode_soft_grids(&soft_grids)
+                                {
+                                    let mut pts = vec![0.0, df, 0.0, 0.0, df, 0.0, df, df];
+                                    transform.transform_points(&mut pts);
+                                    let corners = vec![
+                                        ResultPoint::new(pts[0], pts[1]),
+                                        ResultPoint::new(pts[2], pts[3]),
+                                        ResultPoint::new(pts[4], pts[5]),
+                                        ResultPoint::new(pts[6], pts[7]),
+                                    ];
+                                    return Some(self.finish_decoded_result(
+                                        decoder_result,
+                                        &soft_grids[idx].0,
+                                        corners,
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        None
     }
 
     fn try_projective_triple(
@@ -804,6 +1073,220 @@ pub fn get_possible_dimensions(detect_dimension: i32) -> Vec<i32> {
         push_valid(21);
     }
     out
+}
+
+fn two_finder_prefilter(lum: &[f32], d: usize, present: [bool; 3], mid: f32) -> bool {
+    let origins = [(0usize, 0usize), (d - 7, 0), (0, d - 7)];
+    let mut fp_hits = 0usize;
+    let mut fp_total = 0usize;
+    for (&(fx, fy), &use_finder) in origins.iter().zip(&present) {
+        if !use_finder {
+            continue;
+        }
+        for dy in 0..7 {
+            let row = (fy + dy) * d + fx;
+            for dx in 0..7 {
+                let expect_dark = dx == 0
+                    || dx == 6
+                    || dy == 0
+                    || dy == 6
+                    || ((2..=4).contains(&dx) && (2..=4).contains(&dy));
+                let is_dark = lum[row + dx] < mid;
+                if is_dark == expect_dark {
+                    fp_hits += 1;
+                }
+                fp_total += 1;
+            }
+        }
+    }
+    if fp_total == 0 || fp_hits * 100 < fp_total * 72 {
+        return false;
+    }
+    if present[0] && d > 16 {
+        let mut tp_hits = 0usize;
+        let mut tp_total = 0usize;
+        if present[2] {
+            for y in 8..(d - 8) {
+                let expect_dark = (y & 1) == 0;
+                if (lum[y * d + 6] < mid) == expect_dark {
+                    tp_hits += 1;
+                }
+                tp_total += 1;
+            }
+        } else if present[1] {
+            for x in 8..(d - 8) {
+                let expect_dark = (x & 1) == 0;
+                if (lum[6 * d + x] < mid) == expect_dark {
+                    tp_hits += 1;
+                }
+                tp_total += 1;
+            }
+        }
+        if tp_total > 0 && tp_hits * 100 < tp_total * 65 {
+            return false;
+        }
+    }
+    true
+}
+
+/// Refines the unknown perpendicular axis `(scale, shear)` of an adjacent
+/// two-finder pair by maximizing perpendicular timing-pattern alignment and
+/// interior module-center contrast sharpness.
+#[allow(clippy::too_many_arguments)]
+fn refine_two_finder_axis(
+    gray: &[u8],
+    width: usize,
+    height: usize,
+    inverted: bool,
+    mid: f32,
+    tl: ResultPoint,
+    tr: ResultPoint,
+    bl: ResultPoint,
+    present: [bool; 3],
+    d: usize,
+    t_aff: Option<PerspectiveTransform>,
+) -> Option<PerspectiveTransform> {
+    if !present[0] || present[1] == present[2] {
+        return None;
+    }
+    let df = d as f32;
+    let missing_tr = !present[1];
+    // Anchor the known edge endpoints (preferring the edge-refined affine anchors).
+    let (p0, p1) = if let Some(ta) = t_aff {
+        let mut pts = if missing_tr {
+            vec![3.5, 3.5, 3.5, df - 3.5]
+        } else {
+            vec![3.5, 3.5, df - 3.5, 3.5]
+        };
+        ta.transform_points(&mut pts);
+        (
+            ResultPoint::new(pts[0], pts[1]),
+            ResultPoint::new(pts[2], pts[3]),
+        )
+    } else if missing_tr {
+        (tl, bl)
+    } else {
+        (tl, tr)
+    };
+    let dx = p1.x - p0.x;
+    let dy = p1.y - p0.y;
+    let inv_span = 1.0 / (df - 7.0);
+    let sample = |fx: f32, fy: f32| -> Option<f32> {
+        if fx < 0.0 || fy < 0.0 || fx >= width as f32 || fy >= height as f32 {
+            return None;
+        }
+        let v = crate::scan::wxing::common::grayscale_sampler::bilinear_sample(
+            gray, width, height, fx, fy,
+        );
+        Some(if inverted { 255.0 - v } else { v })
+    };
+
+    let max_k = (d * 2 / 3).max(12).min(d - 7);
+    let probe_rows = [9usize, d / 2, d.saturating_sub(10)];
+    let score_axis = |sx: f32, sh: f32| -> f32 {
+        // Known edge vector per module (e_known) and candidate perpendicular vector (e_perp).
+        let (ux, uy, vx, vy) = if missing_tr {
+            let ux = (dy * sx + dx * sh) * inv_span;
+            let uy = (-dx * sx + dy * sh) * inv_span;
+            (ux, uy, dx * inv_span, dy * inv_span)
+        } else {
+            let vx = (-dy * sx + dx * sh) * inv_span;
+            let vy = (dx * sx + dy * sh) * inv_span;
+            (dx * inv_span, dy * inv_span, vx, vy)
+        };
+        let ox = p0.x - 3.5 * ux - 3.5 * vx;
+        let oy = p0.y - 3.5 * uy - 3.5 * vy;
+        let mut score = 0.0f32;
+        // Perpendicular timing pattern (row 6 when TR missing, col 6 when BL missing).
+        for k in 8..max_k {
+            let (u, v_c) = if missing_tr {
+                (k as f32 + 0.5, 6.5)
+            } else {
+                (6.5, k as f32 + 0.5)
+            };
+            if let Some(val) = sample(ox + u * ux + v_c * vx, oy + u * uy + v_c * vy) {
+                let signed = if (k & 1) == 0 { mid - val } else { val - mid };
+                score += 2.5 * signed;
+            }
+        }
+        // Interior module-center contrast sharpness along the unknown axis.
+        for &r in &probe_rows {
+            for k in 8..max_k {
+                let (u, v_c) = if missing_tr {
+                    (k as f32 + 0.5, r as f32 + 0.5)
+                } else {
+                    (r as f32 + 0.5, k as f32 + 0.5)
+                };
+                if let Some(val) = sample(ox + u * ux + v_c * vx, oy + u * uy + v_c * vy) {
+                    score += (val - mid).abs();
+                }
+            }
+        }
+        score
+    };
+
+    let mut best_score = f32::NEG_INFINITY;
+    let mut best_sx = 1.0f32;
+    let mut best_sh = 0.0f32;
+    for sx_i in -6..=6 {
+        let sx = 1.0 + sx_i as f32 * 0.015;
+        for sh_i in -4..=4 {
+            let sh = sh_i as f32 * 0.015;
+            let sc = score_axis(sx, sh);
+            if sc > best_score {
+                best_score = sc;
+                best_sx = sx;
+                best_sh = sh;
+            }
+        }
+    }
+    // Half-step local refinement around peak
+    let (base_sx, base_sh) = (best_sx, best_sh);
+    for sx_i in -1..=1 {
+        let sx = base_sx + sx_i as f32 * 0.007;
+        for sh_i in -1..=1 {
+            let sh = base_sh + sh_i as f32 * 0.007;
+            let sc = score_axis(sx, sh);
+            if sc > best_score {
+                best_score = sc;
+                best_sx = sx;
+                best_sh = sh;
+            }
+        }
+    }
+
+    let (tl_f, tr_f, bl_f) = if missing_tr {
+        let tr_f = ResultPoint::new(
+            p0.x + dy * best_sx + dx * best_sh,
+            p0.y - dx * best_sx + dy * best_sh,
+        );
+        (p0, tr_f, p1)
+    } else {
+        let bl_f = ResultPoint::new(
+            p0.x - dy * best_sx + dx * best_sh,
+            p0.y + dx * best_sx + dy * best_sh,
+        );
+        (p0, p1, bl_f)
+    };
+    let br_f = ResultPoint::new(tr_f.x + bl_f.x - tl_f.x, tr_f.y + bl_f.y - tl_f.y);
+    Some(PerspectiveTransform::quadrilateral_to_quadrilateral(
+        3.5,
+        3.5,
+        df - 3.5,
+        3.5,
+        df - 3.5,
+        df - 3.5,
+        3.5,
+        df - 3.5,
+        tl_f.x,
+        tl_f.y,
+        tr_f.x,
+        tr_f.y,
+        br_f.x,
+        br_f.y,
+        bl_f.x,
+        bl_f.y,
+    ))
 }
 
 /// Cumulative time in microseconds of each detection/decoding stage; used only

@@ -3,7 +3,10 @@ use crate::scan::wxing::{
     binarizer::{Binarizer, BinarizerKind},
     common::unicomblock::UnicomBlock,
     luminance_source::ImgSource,
-    qrcode::qrcode_reader::{GridCandidate, QRCodeReader},
+    qrcode::{
+        detector::finder_pattern::FinderPattern,
+        qrcode_reader::{GridCandidate, QRCodeReader},
+    },
     result::{DecodeResult, Fnc1, StructuredAppend},
 };
 use cvlite::{Interpolation, resize};
@@ -224,6 +227,32 @@ impl DecodeState {
         Some(vec![(r, pts)])
     }
 
+    fn decode_two_finder(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        finders: &[(FinderPattern, bool)],
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
+        if finders.len() < 2 {
+            return None;
+        }
+        let mut r = self
+            .reader
+            .decode_two_finder_candidates(pixels, width, height, finders)?;
+        if r.result_points.len() < 4 {
+            return None;
+        }
+        r.binary_method = -1;
+        let pts = [
+            r.result_points[1],
+            r.result_points[2],
+            r.result_points[3],
+            r.result_points[0],
+        ];
+        Some(vec![(r, pts)])
+    }
+
     fn decode_nonplanar(
         &mut self,
         pixels: &[u8],
@@ -422,6 +451,7 @@ impl Scanner {
                 Vec::new();
             let mut downscaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
                 Vec::new();
+            let mut full_finders: Vec<(FinderPattern, bool)> = Vec::new();
             for &scale in scale_list(cw, ch) {
                 let (pixels, w, h) = if scale == 1.0 {
                     (Arc::clone(&crop_pixels), cw, ch)
@@ -451,6 +481,13 @@ impl Scanner {
                     decoded_candidate = true;
                     break;
                 }
+                merge_full_finders(
+                    &mut full_finders,
+                    decode.reader.take_finders(),
+                    scale,
+                    crop_x as f32,
+                    crop_y as f32,
+                );
                 if scale >= 1.0 {
                     scaled_crops.push((scale, pixels, w, h, grid_cands));
                 } else if !grid_cands.is_empty() {
@@ -527,6 +564,13 @@ impl Scanner {
                     if !grid_cands.is_empty() {
                         downscaled_crops.push((scale, pixels, w, h, grid_cands));
                     }
+                    merge_full_finders(
+                        &mut full_finders,
+                        decode.reader.take_finders(),
+                        scale,
+                        crop_x as f32,
+                        crop_y as f32,
+                    );
                 }
             }
             if !decoded_candidate {
@@ -607,6 +651,18 @@ impl Scanner {
                             out_saved.push((1.0, px as f32, py as f32, c));
                         }
                     }
+                }
+            }
+            if !decoded_candidate && full_finders.len() >= 2 {
+                // Recover damaged symbols missing one finder pattern by
+                // inferring the third corner from pairs of intact finders on
+                // the full frame so narrow detector crops do not clip the
+                // damaged side.
+                if let Some(results) =
+                    decode.decode_two_finder(gray, width, height, &full_finders)
+                {
+                    push_results(codes, results, 1.0, 0.0, 0.0);
+                    decoded_candidate = true;
                 }
             }
             if !decoded_candidate {
@@ -935,6 +991,38 @@ unsafe fn rgba_to_gray_neon(rgba: &[u8], out: &mut [u8]) -> usize {
         i += 8;
     }
     i
+}
+
+fn merge_full_finders(
+    dst: &mut Vec<(FinderPattern, bool)>,
+    src: Vec<(FinderPattern, bool)>,
+    scale: f32,
+    ox: f32,
+    oy: f32,
+) {
+    let inv = 1.0 / scale;
+    for (fp, inv_pol) in src {
+        let mapped = FinderPattern::with_count(
+            fp.x() * inv + ox,
+            fp.y() * inv + oy,
+            fp.estimated_module_size * inv,
+            fp.count,
+        );
+        let tol = (mapped.estimated_module_size * 1.5).max(4.0);
+        if let Some((existing, _)) = dst.iter_mut().find(|(e, e_pol)| {
+            *e_pol == inv_pol
+                && (e.x() - mapped.x()).abs() <= tol
+                && (e.y() - mapped.y()).abs() <= tol
+        }) {
+            if mapped.count > existing.count {
+                *existing = mapped;
+            }
+        } else {
+            dst.push((mapped, inv_pol));
+        }
+    }
+    dst.sort_by(|a, b| b.0.count.cmp(&a.0.count));
+    dst.truncate(12);
 }
 
 fn push_results(
@@ -1288,5 +1376,35 @@ mod tests {
             })
             .collect();
         assert_eq!(got, want);
+    }
+
+    #[cfg(feature = "generate")]
+    #[test]
+    fn recovers_qr_code_with_destroyed_top_right_finder() {
+        use crate::generate::error_correction::ErrorCorrectionLevel;
+        use crate::generate::qr_code::QrCode;
+        use crate::generate::{EncodingOptions, GenerateQrCodeInput, InputData};
+
+        let payload = "https://example.org/two-finder-recovery-test";
+        let mut input = GenerateQrCodeInput::new(InputData::Text(payload.to_owned()));
+        input.encoding = EncodingOptions {
+            error_correction_level: ErrorCorrectionLevel::H,
+            ..Default::default()
+        };
+        let qr = QrCode::new(&input, None).unwrap();
+        let pixmap = qr.to_pixmap(Some(qr.module_count() as u32 * 8));
+        let w = pixmap.width() as usize;
+        let h = pixmap.height() as usize;
+        let mut gray: Vec<u8> = pixmap.pixels().iter().map(|p| p.red()).collect();
+        // Wipe out the top-right finder pattern and adjacent top-right data area.
+        for y in 0..(h * 45 / 100) {
+            for x in (w * 65 / 100)..w {
+                gray[y * w + x] = 255;
+            }
+        }
+        let scanner = Scanner::load().unwrap();
+        let codes = scanner.scan_gray(&gray, w, h).unwrap();
+        assert_eq!(codes.len(), 1);
+        assert_eq!(codes[0].text(), payload);
     }
 }

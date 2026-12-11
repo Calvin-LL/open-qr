@@ -71,6 +71,60 @@ pub fn sample_luminance_grid(
     Some(lum)
 }
 
+/// Resamples continuous grayscale luminance averaged over a 3x3 sub-module
+/// kernel `[-0.25, 0, +0.25]^2` inside each module. Smooths intra-module
+/// scratches, laser-etching grain, halftone dots, and photographic texture on
+/// high pixels-per-module symbols.
+pub fn sample_luminance_grid_area(
+    gray: &[u8],
+    width: usize,
+    height: usize,
+    inverted: bool,
+    dimension: usize,
+    transform: &PerspectiveTransform,
+) -> Option<Vec<f32>> {
+    if width < 2 || height < 2 || dimension < 21 {
+        return None;
+    }
+    const OFFSETS: [f32; 3] = [-0.25, 0.0, 0.25];
+    let mut lum = vec![0.0f32; dimension * dimension];
+    let mut points = vec![0.0f32; dimension << 1];
+    let mut outlier: i32 = 0;
+    let max_outlier = (dimension * dimension * 3 / 10) as i32 - 1;
+
+    for y in 0..dimension {
+        let row_out = &mut lum[y * dimension..(y + 1) * dimension];
+        for &dy in &OFFSETS {
+            let y_value = y as f32 + 0.5 + dy;
+            for &dx in &OFFSETS {
+                for x in 0..dimension {
+                    points[x << 1] = x as f32 + 0.5 + dx;
+                    points[(x << 1) + 1] = y_value;
+                }
+                transform.transform_points(&mut points);
+                if dx == 0.0 && dy == 0.0 {
+                    outlier += check_and_nudge_points(width, height, &mut points).ok()?;
+                    if outlier >= max_outlier {
+                        return None;
+                    }
+                }
+                for x in 0..dimension {
+                    let mut val =
+                        bilinear_sample(gray, width, height, points[x << 1], points[(x << 1) + 1]);
+                    if inverted {
+                        val = 255.0 - val;
+                    }
+                    row_out[x] += val;
+                }
+            }
+        }
+        for v in row_out.iter_mut() {
+            *v *= 1.0 / 9.0;
+        }
+    }
+    Some(lum)
+}
+
 pub(crate) fn build_integral(lum: &[f32], d: usize) -> Vec<f32> {
     let iw = d + 1;
     let mut integ = vec![0.0f32; iw * (d + 1)];
@@ -204,15 +258,19 @@ pub fn threshold_luminance_grids(lum: &[f32], d: usize) -> Vec<BitMatrix> {
     grids
 }
 
-/// Computes the median dark and light values across the three 7x7 finder
-/// patterns in a sampled `d x d` module grid.
-fn finder_medians(vals: &[f32], d: usize) -> Option<(f32, f32)> {
+/// Computes the median dark and light values across the present 7x7 finder
+/// patterns in a sampled `d x d` module grid (`present` orders `[TL, TR, BL]`).
+fn finder_medians_present(vals: &[f32], d: usize, present: [bool; 3]) -> Option<(f32, f32)> {
     if d < 21 || vals.len() != d * d {
         return None;
     }
     let mut dark = Vec::with_capacity(99);
     let mut light = Vec::with_capacity(48);
-    for &(fx, fy) in &[(0usize, 0usize), (d - 7, 0), (0, d - 7)] {
+    let origins = [(0usize, 0usize), (d - 7, 0), (0, d - 7)];
+    for (&(fx, fy), &use_finder) in origins.iter().zip(&present) {
+        if !use_finder {
+            continue;
+        }
         for dy in 0..7 {
             let row = (fy + dy) * d + fx;
             for dx in 0..7 {
@@ -227,16 +285,23 @@ fn finder_medians(vals: &[f32], d: usize) -> Option<(f32, f32)> {
             }
         }
     }
+    if dark.is_empty() || light.is_empty() {
+        return None;
+    }
     dark.sort_by(|a, b| a.total_cmp(b));
     light.sort_by(|a, b| a.total_cmp(b));
     Some((dark[dark.len() / 2], light[light.len() / 2]))
 }
 
-/// Estimates representative dark and light module values from the three
+fn finder_medians(vals: &[f32], d: usize) -> Option<(f32, f32)> {
+    finder_medians_present(vals, d, [true, true, true])
+}
+
+/// Estimates representative dark and light module values from the present
 /// 7x7 finder patterns in a sampled `d x d` module grid, requiring at least
 /// 3 levels of contrast.
-pub fn finder_dark_light(vals: &[f32], d: usize) -> Option<(f32, f32)> {
-    let (dark_med, light_med) = finder_medians(vals, d)?;
+pub fn finder_dark_light_present(vals: &[f32], d: usize, present: [bool; 3]) -> Option<(f32, f32)> {
+    let (dark_med, light_med) = finder_medians_present(vals, d, present)?;
     if (light_med - dark_med).abs() >= 3.0 {
         Some((dark_med, light_med))
     } else {
@@ -244,9 +309,26 @@ pub fn finder_dark_light(vals: &[f32], d: usize) -> Option<(f32, f32)> {
     }
 }
 
+/// Estimates representative dark and light module values from the three
+/// 7x7 finder patterns in a sampled `d x d` module grid, requiring at least
+/// 3 levels of contrast.
+pub fn finder_dark_light(vals: &[f32], d: usize) -> Option<(f32, f32)> {
+    finder_dark_light_present(vals, d, [true, true, true])
+}
+
 /// Builds thresholded `(BitMatrix, module_confidence)` grids from a sampled
 /// module plane using local contrast and finder-calibrated skewed thresholds.
 pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, Vec<f32>)> {
+    threshold_luminance_grids_soft_present(lum, d, [true, true, true])
+}
+
+/// Same as [`threshold_luminance_grids_soft`], calibrating dark/light reference
+/// levels from only the `present` `[TL, TR, BL]` finder patterns.
+pub fn threshold_luminance_grids_soft_present(
+    lum: &[f32],
+    d: usize,
+    present: [bool; 3],
+) -> Vec<(BitMatrix, Vec<f32>)> {
     let mut min_v = f32::INFINITY;
     let mut max_v = f32::NEG_INFINITY;
     for &v in lum {
@@ -262,17 +344,58 @@ pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, 
         return Vec::new();
     }
 
-    let (dark_ref, light_ref) = finder_dark_light(lum, d).unwrap_or((min_v, max_v));
+    let (dark_ref, light_ref) =
+        finder_dark_light_present(lum, d, present).unwrap_or((min_v, max_v));
     let ref_range = light_ref - dark_ref;
 
-    let mut grids = Vec::with_capacity(10);
+    let mut grids = Vec::with_capacity(14);
 
-    // Local adaptive threshold with margin confidence (handles uneven lighting).
+    // Local 5x5 Mean Absolute Deviation (MAD) weights: uniformly worn,
+    // occluded, or glare-washed regions have low MAD even in the presence of
+    // isolated scratches or dust specks, directing RS erasures onto damaged
+    // regions first.
     let integ = build_integral(lum, d);
+    let inv_half_ref = 2.0 / ref_range.abs().max(full_range).max(1.0);
+    let mut local_w2 = vec![0.0f32; d * d];
+    for y in 0..d {
+        let y0 = y.saturating_sub(2);
+        let y1 = (y + 2).min(d - 1);
+        for x in 0..d {
+            let x0 = x.saturating_sub(2);
+            let x1 = (x + 2).min(d - 1);
+            let mean = box_mean(&integ, d, x, y, 2);
+            let mut dev_sum = 0.0f32;
+            let count = ((x1 - x0 + 1) * (y1 - y0 + 1)) as f32;
+            for yy in y0..=y1 {
+                let row = yy * d;
+                for xx in x0..=x1 {
+                    dev_sum += (lum[row + xx] - mean).abs();
+                }
+            }
+            let w = ((dev_sum / count) * inv_half_ref).clamp(0.0, 1.0);
+            local_w2[y * d + x] = w * w;
+        }
+    }
+
+    // When one finder pattern is missing, damage is often concentrated in that
+    // corner's half-plane; prepare a gentle spatial prior for one extra soft view.
+    let missing_corner: Option<(f32, f32)> = if !present[0] {
+        Some((3.5, 3.5))
+    } else if !present[1] {
+        Some((d as f32 - 3.5, 3.5))
+    } else if !present[2] {
+        Some((3.5, d as f32 - 3.5))
+    } else {
+        None
+    };
+
+    // Local adaptive threshold with margin confidence (handles uneven lighting),
+    // plus a local-contrast-weighted copy for partially worn/occluded codes.
     let lo = min_v + 0.15 * full_range;
     let hi = max_v - 0.15 * full_range;
     if let Ok(mut bits) = BitMatrix::square(d) {
         let mut conf = vec![0.0f32; d * d];
+        let mut wconf = vec![0.0f32; d * d];
         for y in 0..d {
             let row = y * d;
             for x in 0..d {
@@ -281,8 +404,28 @@ pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, 
                 if v < t {
                     bits.set(x, y);
                 }
-                conf[row + x] = (v - t).abs();
+                let margin = (v - t).abs();
+                conf[row + x] = margin;
+                wconf[row + x] = margin * local_w2[row + x];
             }
+        }
+        if let Some((mx, my)) = missing_corner {
+            if let Ok(bits_copy) = BitMatrix::from_bits(d, d, bits.as_slice()) {
+                let inv_d = 1.0 / d as f32;
+                let mut sconf = vec![0.0f32; d * d];
+                for y in 0..d {
+                    let row = y * d;
+                    for x in 0..d {
+                        let dist = ((x as f32 + 0.5 - mx).hypot(y as f32 + 0.5 - my) * inv_d)
+                            .clamp(0.05, 1.0);
+                        sconf[row + x] = wconf[row + x] * dist * dist;
+                    }
+                }
+                grids.push((bits_copy, sconf));
+            }
+        }
+        if let Ok(bits_copy) = BitMatrix::from_bits(d, d, bits.as_slice()) {
+            grids.push((bits_copy, wconf));
         }
         grids.push((bits, conf));
     }
@@ -292,7 +435,7 @@ pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, 
     const SKEW_FRACS: [f32; 9] = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88, 0.06, 0.94];
     if ref_range.abs() >= 3.0 {
         let dark_below = ref_range > 0.0;
-        for &frac in &SKEW_FRACS {
+        for (fi, &frac) in SKEW_FRACS.iter().enumerate() {
             let t = dark_ref + frac * ref_range;
             let Ok(mut bits) = BitMatrix::square(d) else {
                 continue;
@@ -306,6 +449,40 @@ pub fn threshold_luminance_grids_soft(lum: &[f32], d: usize) -> Vec<(BitMatrix, 
                         bits.set(x, y);
                     }
                     conf[row + x] = (v - t).abs();
+                }
+            }
+            if fi == 0 {
+                if let Some((mx, my)) = missing_corner {
+                    if let Ok(bits_copy) = BitMatrix::from_bits(d, d, bits.as_slice()) {
+                        let inv_d = 1.0 / d as f32;
+                        let mut sconf = vec![0.0f32; d * d];
+                        for y in 0..d {
+                            let row = y * d;
+                            for x in 0..d {
+                                // Use distance along the missing finder's half-plane
+                                // (e.g. distance from the right edge when TR is missing).
+                                let dist = if !present[1] {
+                                    ((d as f32 - 0.5 - x as f32) * inv_d).clamp(0.05, 1.0)
+                                } else if !present[2] {
+                                    ((d as f32 - 0.5 - y as f32) * inv_d).clamp(0.05, 1.0)
+                                } else {
+                                    ((x as f32 + 0.5 - mx).hypot(y as f32 + 0.5 - my) * inv_d)
+                                        .clamp(0.05, 1.0)
+                                };
+                                let norm_margin = (conf[row + x] * inv_half_ref * 0.5).clamp(0.0, 1.0);
+                                sconf[row + x] = (0.2 + norm_margin) * local_w2[row + x] * dist;
+                            }
+                        }
+                        grids.push((bits_copy, sconf));
+                    }
+                }
+                if let Ok(bits_copy) = BitMatrix::from_bits(d, d, bits.as_slice()) {
+                    let wconf: Vec<f32> = conf
+                        .iter()
+                        .zip(&local_w2)
+                        .map(|(&c, &w)| (0.2 + (c * inv_half_ref * 0.5).clamp(0.0, 1.0)) * w)
+                        .collect();
+                    grids.push((bits_copy, wconf));
                 }
             }
             grids.push((bits, conf));

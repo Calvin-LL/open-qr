@@ -69,6 +69,7 @@ impl PatternState {
 
 pub struct Detector {
     pub possible_pattern_results: Vec<PatternResult>,
+    pub found_centers: Vec<super::finder_pattern::FinderPattern>,
     pub state: DetectorState,
 }
 
@@ -82,6 +83,7 @@ impl Detector {
     pub fn new() -> Self {
         Self {
             possible_pattern_results: Vec::new(),
+            found_centers: Vec::new(),
             state: DetectorState::Start,
         }
     }
@@ -111,7 +113,9 @@ impl Detector {
         cancel: &std::sync::atomic::AtomicBool,
     ) -> ZXResult<()> {
         let mut finder = FinderPatternFinder::new();
-        let finder_infos = finder.find_cancellable(image, block, use_nn_detector, cancel)?;
+        let finder_res = finder.find_cancellable(image, block, use_nn_detector, cancel);
+        self.found_centers = finder.possible_centers;
+        let finder_infos = finder_res?;
         self.possible_pattern_results.clear();
         for info in finder_infos {
             self.possible_pattern_results.push(PatternResult::new(info));
