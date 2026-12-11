@@ -195,10 +195,9 @@ impl QRCodeReader {
         out
     }
 
-    /// Resamples saved high-confidence homographies directly from continuous
-    /// grayscale luminance using bilinear interpolation and module-space
-    /// local-contrast / unsharp thresholding.
-    pub fn decode_grayscale_candidates(
+    /// Fast subpixel grayscale + module-space local-contrast / unsharp /
+    /// deconvolution retry on saved homographies (no soft-decision erasures).
+    pub fn decode_grayscale_fast(
         &mut self,
         gray: &[u8],
         width: usize,
@@ -232,9 +231,18 @@ impl QRCodeReader {
                 }
             }
         }
-        // Soft-decision fallback: finder-calibrated skewed thresholds +
-        // per-block combining + errors-and-erasures RS decoding on the top
-        // homography (or top 2 when the first has modest confidence).
+        None
+    }
+
+    /// Soft-decision grayscale retry: finder-calibrated skewed thresholds +
+    /// per-block combining + errors-and-erasures RS decoding.
+    pub fn decode_grayscale_soft(
+        &mut self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<DecodeResult> {
         let soft_limit = if candidates.first().is_some_and(|c| c.score >= 0.70) {
             1
         } else {
@@ -257,6 +265,20 @@ impl QRCodeReader {
             }
         }
         None
+    }
+
+    /// Resamples saved high-confidence homographies directly from continuous
+    /// grayscale luminance using bilinear interpolation and module-space
+    /// local-contrast / unsharp thresholding, followed by soft-decision RS.
+    pub fn decode_grayscale_candidates(
+        &mut self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<DecodeResult> {
+        self.decode_grayscale_fast(gray, width, height, candidates)
+            .or_else(|| self.decode_grayscale_soft(gray, width, height, candidates))
     }
 
     /// Resamples saved high-confidence homographies directly from continuous

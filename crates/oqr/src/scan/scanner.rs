@@ -201,19 +201,9 @@ impl DecodeState {
         self.decode_image_with(pixels, width, height, true)
     }
 
-    fn decode_grayscale(
-        &mut self,
-        pixels: &[u8],
-        width: usize,
-        height: usize,
-        candidates: &[GridCandidate],
+    fn wrap_single_result(
+        mut r: DecodeResult,
     ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
-        if candidates.is_empty() {
-            return None;
-        }
-        let mut r = self
-            .reader
-            .decode_grayscale_candidates(pixels, width, height, candidates)?;
         if r.result_points.len() < 4 {
             return None;
         }
@@ -225,6 +215,54 @@ impl DecodeState {
             r.result_points[0],
         ];
         Some(vec![(r, pts)])
+    }
+
+    fn decode_grayscale(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
+        if candidates.is_empty() {
+            return None;
+        }
+        let r = self
+            .reader
+            .decode_grayscale_candidates(pixels, width, height, candidates)?;
+        Self::wrap_single_result(r)
+    }
+
+    fn decode_grayscale_fast(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
+        if candidates.is_empty() {
+            return None;
+        }
+        let r = self
+            .reader
+            .decode_grayscale_fast(pixels, width, height, candidates)?;
+        Self::wrap_single_result(r)
+    }
+
+    fn decode_grayscale_soft(
+        &mut self,
+        pixels: &[u8],
+        width: usize,
+        height: usize,
+        candidates: &[GridCandidate],
+    ) -> Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>> {
+        if candidates.is_empty() {
+            return None;
+        }
+        let r = self
+            .reader
+            .decode_grayscale_soft(pixels, width, height, candidates)?;
+        Self::wrap_single_result(r)
     }
 
     fn decode_two_finder(
@@ -481,6 +519,14 @@ impl Scanner {
                     decoded_candidate = true;
                     break;
                 }
+                // Try fast subpixel grayscale + module-space unsharp/deconv on
+                // homographies found at this scale before paying for SR 2.0x or
+                // additional scaled binarizations.
+                if let Some(results) = decode.decode_grayscale_fast(&pixels, w, h, &grid_cands) {
+                    push_results(codes, results, scale, crop_x as f32, crop_y as f32);
+                    decoded_candidate = true;
+                    break;
+                }
                 merge_full_finders(
                     &mut full_finders,
                     decode.reader.take_finders(),
@@ -495,12 +541,13 @@ impl Scanner {
                 }
             }
             if !decoded_candidate {
-                // Fast subpixel grayscale + module-space local-contrast retry on
-                // homographies that already locked onto the fixed patterns.
+                // Soft-decision skewed-threshold + RS erasure retry on saved
+                // homographies after all primary scales have been attempted.
                 for (scale, pixels, w, h, grid_cands) in
                     scaled_crops.iter().chain(downscaled_crops.iter())
                 {
-                    if let Some(results) = decode.decode_grayscale(pixels, *w, *h, grid_cands) {
+                    if let Some(results) = decode.decode_grayscale_soft(pixels, *w, *h, grid_cands)
+                    {
                         push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                         decoded_candidate = true;
                         break;
