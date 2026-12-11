@@ -202,23 +202,23 @@ The expanded run measured size and readback. In the earlier 33-payload timing ru
 
 ## Scanner benchmark
 
-Thirteen decoders each read 2,991 positive images and four negative controls once. At scanner revision `cff4bf3`, oqr returned the exact expected text on **2,415 of 2,991 images (80.7%)**, including 70 of 70 OpenCV images and 1,365 of 1,872 Barcelona print/capture images.
+Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `cff4bf3`, oqr returned the exact expected text on **2,468 of 3,059 labeled images (80.7%)**, including 53 of 68 labeled web examples.
 
-| Decoder | Total (2,991) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | **2,415** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,365** |
-| Apple Vision (macOS 27.2.1) | 1,969 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 |
-| qr 0.7.2 | 1,854 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 |
-| zxing-wasm 3.1.8 | 1,833 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 |
-| qr-scanner-wechat 0.1.3 | 1,781 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 |
-| qr-scanner 1.4.2 | 1,759 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 |
-| @nuintun/qrcode 5.1.0 | 1,752 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 |
-| jsqr 1.4.0 | 1,743 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 |
-| @zxing/library 0.23.0 | 1,695 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 837 | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 |
-| @undecaf/zbar-wasm 0.11.0 | 813 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 |
-| quircs-wasm 0.1.1 | 728 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 |
-| qrcode-reader 1.0.4 | 492 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 |
+| Decoder | Total (3,059) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **oqr** | **2,468** | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,365** | **53** |
+| Apple Vision (macOS 27.2.1) | 2,025 | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 | 56 |
+| qr 0.7.2 | 1,900 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
+| zxing-wasm 3.1.8 | 1,863 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
+| qr-scanner-wechat 0.1.3 | 1,828 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
+| qr-scanner 1.4.2 | 1,781 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
+| @nuintun/qrcode 5.1.0 | 1,778 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
+| jsqr 1.4.0 | 1,763 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
+| @zxing/library 0.23.0 | 1,722 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 867 | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
+| @undecaf/zbar-wasm 0.11.0 | 840 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
+| quircs-wasm 0.1.1 | 740 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
+| qrcode-reader 1.0.4 | 510 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
 
 - **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
 - **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
@@ -227,10 +227,31 @@ Thirteen decoders each read 2,991 positive images and four negative controls onc
 - **Photos** and the **ZXing set:** real photographs, including the 55 images of ZXing's own test suite.
 - **EU certificates** are 488 distinct public test vectors. **OpenCV** includes curved, close-up and multi-code images. On a multi-code frame, every labeled occurrence must match.
 - **Barcelona** covers all 1,872 published print/capture frames, at their original 37 by 37 pixels. All encode `color-sensing.com/#000` under different conditions, including 72 reference controls. The full Barcelona suite contains 1,087,310 images. [Dataset selection and reproduction commands](benchmarks/datasets/README.md)
+- **Web QR** covers artwork, dithered portraits and damaged codes. All 162 images run through every scanner. The accuracy column counts the 68 images with verified payloads. [Source pages, labels and reproduction command](benchmarks/datasets/README.md#artistic-and-damaged-qr-codes-from-the-web)
 
-All thirteen decoders cleared the four negative controls. Errors count as misses. ML Kit rejected eight OpenCV images below its 32-pixel input minimum, and quircs-wasm returned an error on one simulated camera frame. The Apple Vision and ML Kit rows use earlier measurements on the same images from macOS 27.2.1 and an Android 17 emulator, respectively.
+All thirteen decoders cleared the four negative controls. Errors count as misses on labeled images. ML Kit rejected eight OpenCV inputs and one web image below its 32-pixel minimum. quircs-wasm returned errors on one simulated camera frame and six web images. Apple Vision (macOS 27.2.1) and ML Kit (Android 17 emulator) scanned the new web examples. Scores for the other suites come from the previous measurements on the same images.
 
-The earlier three-repeat timing run measured oqr at a median of 21.1 ms on the 240 distortion frames. [Timing results](benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
+### Scanner accuracy by web source
+
+Each column counts images whose complete payload the scanner recovered. The four sources contributed 162 images, including 68 with verified payloads.
+
+| Scanner | Total (68) | Crafting QR Codes (41) | Dithered QR Codes (5) | HumanQR repair article (4) | HumanQR editor (18) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Apple Vision (macOS 27.2.1) | 56 | 39 | 2 | 1 | 14 |
+| **oqr** | **53** | **33** | **5** | **1** | **14** |
+| qr-scanner-wechat 0.1.3 | 47 | 30 | 5 | 0 | 12 |
+| qr 0.7.2 | 46 | 38 | 2 | 0 | 6 |
+| ML Kit barcode-scanning 17.3.0 (Android 17) | 30 | 27 | 1 | 0 | 2 |
+| zxing-wasm 3.1.8 | 30 | 24 | 1 | 0 | 5 |
+| @undecaf/zbar-wasm 0.11.0 | 27 | 24 | 1 | 0 | 2 |
+| @zxing/library 0.23.0 | 27 | 22 | 2 | 0 | 3 |
+| @nuintun/qrcode 5.1.0 | 26 | 19 | 4 | 0 | 3 |
+| qr-scanner 1.4.2 | 22 | 21 | 0 | 0 | 1 |
+| jsqr 1.4.0 | 20 | 18 | 0 | 0 | 2 |
+| qrcode-reader 1.0.4 | 18 | 16 | 1 | 0 | 1 |
+| quircs-wasm 0.1.1 | 12 | 9 | 0 | 0 | 3 |
+
+On the 240 distortion frames, oqr took a median of 20.5 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## How the scanner works
 
