@@ -1,0 +1,1536 @@
+[
+  {
+    "id": "web-kyle-me-escaping-from-a-train-full-of-salarymen-with-qr-code-faces",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/escape.BTIyVXFR_ZPxxDy.webp",
+    "sourceSHA384": "10d7c5428396413475ffec1f947e93b948e27466e64c89e91af64f8063d0ba41e3b6a8d250c22d26a1b51d567811de0a",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-rush-hour-in-train-station-where-salarymen-have-qr-code-faces",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/station.DbK3ZwH3_Z2oFfzA.webp",
+    "sourceSHA384": "be0ab978f0742800d7ad98071eeaae1686846188f8e8c11748515f8040f999980abc32e4efe396af5e8bce647f1aeafa",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-mcdonalds-app",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/in_mcdonalds.DhIe7O7M_1FuwFJ.webp",
+    "sourceSHA384": "d43133761465543feaaf41ce1491c54ad63ec820213f2aa6fb9822616d1ed39a66610dd4214433b3f57a7d4958e7971a",
+    "expectedSHA384": [
+      "519802feac84015b8b855267c15513d8645bf988250ec2e45716c2360e163c71a0cc5d2da2cc1b4271ac36fc231fdb94"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-uber-ad",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/sf_uber.BdEclJE2_1sLGv1.webp",
+    "sourceSHA384": "862ca84ebb0ffe2ade005a8cf67f66e708676ed4373f8ab8dcbbbd609e8d8af37dc3404c2ea7f8e0a6c65e3844ef1e83",
+    "expectedSHA384": [
+      "e1d54546a63385bd4022f6dc32f5972e308e6d8ae004e0c713798ed471bdb5ff1b10533e13ea015aee02fd02dd12cf6b"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-duolingo-profile",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/duolingo.CIed1VHv_Z2ma431.webp",
+    "sourceSHA384": "bb2c128e6d559cc8122321b6b88e4fc2b94e4a0a47f249cb4f0887c26f9a5b7ab718221f62352a4f737c12796bef24f4",
+    "expectedSHA384": [
+      "d3b4f12b4ad563f0cb0a6085454999ebcfa4595bf658db91edc2e75e0ec32e5a42e724441dd08b9c81d5534376a0b268"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-instagram-profile",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/instagram.v5LLo3Rs_Z1DaOWq.svg",
+    "sourceSHA384": "a7bb1a0c8be01ce6f4917e96e1e37f52bb84f4113d72432f9c2bfdc59480021dbdd31802b839979f3824d0f71097941f",
+    "expectedSHA384": [
+      "8f22499a5c0a8854666773b08a1284d8b621e9ca82d41d48676b29fa6e41cfb3882d89b30126259b878fe473ed621a20"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-golang-mascot-qart-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qart_go.B0Q42H9e_2mEWr2.webp",
+    "sourceSHA384": "83bcf1e04553fae3f13d9217fde4b6bd8cd6d6626fcc2213a819e3a60d38091a43a2a183c83bc9f0bdbcbedf5ae5b788",
+    "expectedSHA384": [
+      "3e80ec3c3ac844d270513a7e438b4022fd8864c3fa51e231bd3e8d63ad5552814ea6414008c09f47e1b6df380d734fab"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-halftone-einstein-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/halftone_einstein.CICbjNQh_Z2r23TX.webp",
+    "sourceSHA384": "8005fa2d1640d3fb8dcfe8116431b359885d667bfd3181c1101ca09a9bb1d18501185c7b7ed3ac1bd96467b268a1342d",
+    "expectedSHA384": [
+      "6b8495aff637b46b29dcb44b4f13e78bc68445a4386904a917ea4d799e3cad548ac3220ee256fa326ee3c7bb1ec83795"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-awesome-face-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrpicture_awesome.D-bBvZ9x_broVd.webp",
+    "sourceSHA384": "dd838fd96accc545e3956e46feee4e8d5602d3f365a7d1f822e7247e9aeb63b46f3838b869438a9f5214b4cf882b698a",
+    "expectedSHA384": [
+      "785772f80caeefb15fccf579fc05b4829e7a759459e6537705b06b1386646ea1e1fb872e6617a050f5407731b51e5fe3"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-burger-king-ad-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/overlay_burger_king.BRthayTl_Drdvv.webp",
+    "sourceSHA384": "0402aab93dffc5c6aad6a4b0dbce14de82ea753789a3dbe3ff8c854c0692189f302650bf06b0fbc4abfcd6436050eb2e",
+    "expectedSHA384": [
+      "eb1b2dd4bb994b81b56762aed05d9c16480a8a7a456edb62123e6a7d0cf4061e980b46ffb0f3e40467bba81f4e8222ab"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-qrcanvas",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrcanvas.PC8AHEkl_2qJIlI.webp",
+    "sourceSHA384": "be216d585b4dda67985fb81323364998548b34aab897ee7267fdbe2e2a6911d6aa0179fbbc8078c79d3c8316ccdafec6",
+    "expectedSHA384": [
+      "a26adfd0e18aad13ca37a7640b19fbb5f227c1e064e8aba8c01b9dc503e93ee0c7d66ba964125e4f724d378f106dd967"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "@undecaf/zbar-wasm (gray)"
+    ]
+  },
+  {
+    "id": "web-kyle-amicollective",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/amicollective.DBelt35d_Z1P2CY5.webp",
+    "sourceSHA384": "f5348bf9a1aa9e31e61cff362486f477d2996d006a6d4726b3be6b3941f92c76d7767546ef17cfe4e78563904b9c60ad",
+    "expectedSHA384": [
+      "74eba4703df76ad0c0711a1e9e3ad3794bfaf9711e121fc7efaf02d993d56b3c5653f1682aa11f8498cbdd246a1783f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-minor",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/minor.Dr609_ew_Ak5Aj.webp",
+    "sourceSHA384": "300a6b8b9d0fe9cab08e22617386a0362d2e944d347f9f37a6bcb37428a1e7cf89cfcce9aa6282dc72c7441459ee0744",
+    "expectedSHA384": [
+      "d97c67c2ab69e935c2ee586e2774fe0868794120159579c8d904d2fbf4774432c9f11ae4648674da003b196552ebbfa3"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-elkoy-artists-collective",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/elkoy.DxxaI4qJ_ZPsDEm.webp",
+    "sourceSHA384": "5376db9957f57de33e0bd369a2096dabd3d211bec3dfc2752e717c1a58318a7107f1b160169b1e266c544bbc34b1c673",
+    "expectedSHA384": [
+      "c09f0826f8c14d39d990c4ab980c1ceb8aaef4997aef44650ffe4fe69e13bee89a845d61a2d8498934b7c936b204ee09"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-blocky-design",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/sp1.DGWgH4d5_ZqbE5g.svg",
+    "sourceSHA384": "bfdfbcdf1ae3003644a3dbeed0f215664c1e518f9e48125e67077a5e264e8b62ed4a1870d56ca6645dc17756ad62fef8",
+    "expectedSHA384": [
+      "8e8b44dadc446ca00b51eb586a04ecaae3d3b9649b1fc7b44978cc70495c9841a9ccab27ce8e05bd038eed98241735a7"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-bubble-design",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/sp2.CanMOCYv_ZqbE5g.svg",
+    "sourceSHA384": "93a80d6d7b0addca00163eead16dd9c09ea26ef10eeea2658add06d8c4a0b4d52713c36161b4046a2ccbac9a4a87b47c",
+    "expectedSHA384": [
+      "8e8b44dadc446ca00b51eb586a04ecaae3d3b9649b1fc7b44978cc70495c9841a9ccab27ce8e05bd038eed98241735a7"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-stained-glass",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/stained_glass.CU-4kZJk_1J0mrV.svg",
+    "sourceSHA384": "235189e31073bdfad76cf07906762e510fe98ff3c786f00aa18f5874b7a0307dad73a9e0f8c5489f46a3e01ad6792fd5",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-physics",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/quantum.CwIJBnIa_ZqbE5g.svg",
+    "sourceSHA384": "151d39c6e75b5c8037601be15f4a009564da29601efa34a5f27fc8f0620c709a7fc4e48cf22c31b7a79172732554b39d",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-whiteboard-marker",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/whiteboard.ByzvBl_M_1fJBAj.webp",
+    "sourceSHA384": "4f017dc8432bc368750673ead95a45b2d8d8ffc280f798713fa34085ac653c91fd8d5bc8e36fd7f47f8016789a8a2a89",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-neon-sign",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/neon.ulr4kgkf_Vovtd.svg",
+    "sourceSHA384": "063aa7469f5c4e755f4e4ade5001ce96df59c3c29f43af627daf87a0400dd0787d2b32a15fe9fc9f03f2eaebbd514335",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-layered-patterns",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/layers.bbzWkmzZ_ZqbE5g.svg",
+    "sourceSHA384": "e4099167b55b2525004c7c1aa84b30c7cfa84fd6a8706808a1a6d29df0d5997e99e85b9814e25de7f3f7349d93ccd64f",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-bathroom-tile",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/tile.YlOqqqkN_7uORl.webp",
+    "sourceSHA384": "6db195d895c2700134d178532b5b0639ae95fa5dc3808532067189acff1c1f17352a0b268e4cfe0b6d320454754fd2e3",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-benday-dots",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/dots.CFcKAqxz_1EtqDP.svg",
+    "sourceSHA384": "9ac009f1b8980953c3c1ef48048f0b53513b4f3b503e38825543152e6aaba497a706b8ccb642b04fd45053cf14f0ef37",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-abstract-art",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/mondrian.Bia0u6lo_Z2as4V9.svg",
+    "sourceSHA384": "b3523b2ce101612cca8b66e0f4fb0a46b3d91d2104b7e5ea331a5faaf6f39a200eefca95e4baa9207b67b54e6f74e996",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-bad-qr-code-stencil",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/stencil_1.Ds4nm-4D_28VlTn.webp",
+    "sourceSHA384": "59a455c9586c00d905b3555a175e10a4c55217157d0def2fd4b9303ed3f9b953e7646ffe58852f69e84e291cc523c79b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-slightly-better-qr-code-stencil",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/stencil_2.DNsDq_rA_Z1k31GR.webp",
+    "sourceSHA384": "3d16e3ed3c82fb12141977c10e38c30e426bdfdfdebd513c2e1bf6869804d812111aca65a3fe13fbcd3f324364e5c86f",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-mike-wazowski-amzing-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/amzqr.j0SNjk0L_Z2lMIlY.webp",
+    "sourceSHA384": "1fa6f16d64d68f022747e62d35587dbed1b9d496703f326a8a671f822742526944bfddfc2b1c0ca8099f18cec3be223d",
+    "expectedSHA384": [
+      "af4f6428bbf9240a12282a8eed603dfb6262760d5148e895718fa0ca1fc888f92b41699644bd2f80b80c907ed95c37d6"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-mike-wazowski-visualead-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/visualead.BoPHoNSW_1e5aAR.webp",
+    "sourceSHA384": "c927a7843e946fa3883662b7f94ea0f9b4cbb97c569fad96695436e6bed406885a2fb0ba7be38494b70ff9548ac4b3f1",
+    "expectedSHA384": [
+      "cc01254c27487140684a4565238321ad6f944eddf0545b0bd22447c9c62272e634b8d6d6006d4d613df65d65c5998bc3"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-mike-wazowski-halftone-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/halftone.ChGoCIjT_19uMYr.webp",
+    "sourceSHA384": "c4705daa2400118c53edf0f3b4f1199d1c10f4036ea03d3ef368f403ce3d86ee6d03d9c83e45d400e6585221f32668e9",
+    "expectedSHA384": [
+      "2ecf08008b692eb7227c65d76d16cd893740736d5fd853cfe3ff71880409ce2a1e7c026b6dbd0ea18c989f8065007c44"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-mike-wazowski-micrography-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/micrography.C61f-B3l_1nX7ca.webp",
+    "sourceSHA384": "5a1627efa5d7b1f90cecc51cbe064abd4a11232ae2742c9a63351199d8be2e900e7d03fda1ece7d990559df73fb56713",
+    "expectedSHA384": [
+      "f3a8287cc7902513245451da2730752a1de8b0ad66c8b0ae3d32a2e688325d6998ebce3970de5b6ae19b5fd2f076a5dc"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-overlay-bad-apple-video-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/overlay_bad_apple.Dv8r7bRy_140G3E.webp",
+    "sourceSHA384": "71efd5f9e60d8e04db85cbdea72ea5aab73a1055bc409e1395dbf1d487d22e17f050042bb4ad06eac8ea003da0888b07",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-mike-wazowski-qart-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qart.DKxHhk56_Z2mbisP.webp",
+    "sourceSHA384": "4e8e4f4a743dd4631e936b33662c711f550e2beed3f8274714aef414cd0b701624cae56cf1514c88674c958f6792578e",
+    "expectedSHA384": [
+      "386bdb0f94c5a27dbf8343329e02d89f3fb2ddea123b1e85703aea18033e7912e919978383c5d7ce5dc76975ce0eec8b"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-mike-wazowski-my-qr-art-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/myqrart.Xid1-ytq_ZU1dMa.svg",
+    "sourceSHA384": "0c05e51e036371ba2f3d53acbb31eeba169be5bb8914fbcb24af9e6b7e262e1b27c40d1b11004e6f74c78711382039e7",
+    "expectedSHA384": [
+      "6e057c8f5976850dbbf5e98385f25f2b0a774cadfb1e5e73c5e71f910657fb1054efbfd9b936a207ee883197ff5be359"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-mike-wazowski-qr-picture",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrpicture.sdHX3AWF_50i5e.webp",
+    "sourceSHA384": "7bc3df7962ee4d4541853ccb2e74978049ea8f7bb088807ce4429c9486b995f67b06173b9bf91cce40aa2282defb6865",
+    "expectedSHA384": [
+      "886ff9354017e32840b47d2ddfeb9e9d7c8805151c70538c198fc2be01c61797eca5bb3c997ec7d0167659f6729cc30c"
+    ],
+    "verifiedBy": [
+      "zxing-wasm",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-reverse-bad-apple-video-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/reverse_bad_apple.BILtmChE_ZH7D3Q.webp",
+    "sourceSHA384": "be07b2b61deb985da4cc2246d2491cc6baee52af2276118640f53315c48a0d473c635b7dedb8b4fef08693d4fa3164a0",
+    "expectedSHA384": [
+      "584836e523e5a5611ea5bad250f81e6c18ea0e6c9b8211a3488cc12a5673d743a4695acfd26ad81dabc1adff829c944d"
+    ],
+    "verifiedBy": [
+      "zxing-wasm",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-unscannable-bad-apple-video-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/unscannable_bad_apple.CjSZN5--_Z1qbrht.webp",
+    "sourceSHA384": "e095a94afe8ce2c2942dc546473cdc0a4873f8fbc02ec7b6c971d5d6d976312c42cc36754f8eb2775ecb21506566bd23",
+    "expectedSHA384": [
+      "a241cf2e3d8a139739aa41bf03e90a8dd7702f096e5f2f3a49e406e310afe4dae1415121504ab2bb9fae2749c772b672"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-scannable-bad-apple-video-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/scannable_bad_apple.CQhdX7t1_QW5dN.webp",
+    "sourceSHA384": "9e498c5ad46ded51e01053e11bbad0bd1c36d085555929a6dca4b4894c6edc3f326f38e5a757f8b4f7b4b7f9af17c22d",
+    "expectedSHA384": [
+      "ed8d087071fe59ee00dc552663b2fc8ef1270fbe00f70ee829e3f06d53ed56021ce4b1af4d19c1f94319fc5f54a7989d"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-douglas-coupland-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/coupland.CMYMBPBz_Z6OISp.webp",
+    "sourceSHA384": "67cd2c2ae0d6aa0776520b45794520a391e74fe5d50807cf3466e4341be951d60ee08bf47800df4e27d77b8747ef5139",
+    "expectedSHA384": [
+      "fb46a87ffe9e267b4d8c6ecea1ec4f6ab15c6941d8d9cbe9456bd02fcfff896ddd18329d603b577549c829620e9e902a"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-coupland-forgery",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/coupland.5kEf2xkQ_Z1gPglz.webp",
+    "sourceSHA384": "c84d741f9d655a7e61c1abd4cfb883ff9dffdc754e8b35c24a6db53522ae5e5b8e96b31ba167d8623a5568005abf0fcf",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-qrarts-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrarts.BtKxsyAi_Z2auy1E.webp",
+    "sourceSHA384": "4e214e4a1af108cfff5b162e3a726c2205b0650823215482ed17f518d6dc6361a4385a4852d6858c5b1f4a9c7c59d305",
+    "expectedSHA384": [
+      "aa3b8f47653051f5ac807a7df3b9fe399843d67eb89e491b2b14d5ae410bcf75e3402ce413c71e5101a1121b5786f53d"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-qrarts-forgery",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrarts.yr53Nl0n_Z1kC16t.webp",
+    "sourceSHA384": "c224b2685f523ec2f6109230804ce7de44ac2b2c0008d50222aad080398811c7011b77227e2d402327d8be4c5061887b",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-a2c-qrbtf-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrbtf.C5zEa90i_ZqbE5g.svg",
+    "sourceSHA384": "65df8a70a8053e93dcdc0254728ad4e73139a862d3f1756827014ec749449ef36b4e72086188afd40307c69234ba74e5",
+    "expectedSHA384": [
+      "8e8b44dadc446ca00b51eb586a04ecaae3d3b9649b1fc7b44978cc70495c9841a9ccab27ce8e05bd038eed98241735a7"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-a2c-qrbtf-forgery",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/qrbtf.B6IG9qSl_ZqbE5g.svg",
+    "sourceSHA384": "8c0a41b6f47fdae4a06d11d467c26e3387b91319b757d641065aef2b72177abbf8487e10ba3d1c3aa6b4dab3a518ca66",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-badly-drawing-qr-code-with-chalk",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/stencil_0.DAasq66w_Zell6f.webp",
+    "sourceSHA384": "e3d7b62289fe41a91f7a387ea712b700205272dd247aa867b599a5209b7e8afbaa3d618b19055bec35c398d10b5f101b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-kyle-chalk-qr-code-using-roughjs",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/chalk.CQZtshTC_2dOEsx.webp",
+    "sourceSHA384": "49914340054cdb544fec31cb8143edbc9e1e058be7c66a844a81cf461f5c73ddf844406bc27da99ba3033287bf7825f9",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-mosaic-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/mosaic.TqyCCBaF_1EtqDP.svg",
+    "sourceSHA384": "20b7812f34504903a261ac1b7f074390388e11796e685adc8f23cf38d2c0c6512956a5102794dcb8cba5ff8f5fc13092",
+    "expectedSHA384": [
+      "bbc15b6720913441d3c6c60d6d4e441e616f606c76a8b640c0b9e7ce660ac5ae9295ea0aaa422adc48922e0ac711a7f1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-kyle-animated-waves-qr-code",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/waves.D_PWZWqk_1OXYlf.webp",
+    "sourceSHA384": "010b7d702c84993c41ccaa695cc36617ea3b8dccfe78420934ec2cbd987e0bc450928db36dbbb12f75552a8297a8ee67",
+    "expectedSHA384": [
+      "529311b89c98a66687a908fea8ac685308f925e95f93dfacfab07a04e0d898e092b92b3795d5921f37fee907cdbf316d"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "@undecaf/zbar-wasm"
+    ]
+  },
+  {
+    "id": "web-kyle-qr-code-on-book-cover",
+    "group": "Crafting QR Codes",
+    "source": "https://kylezhe.ng/_astro/sf_book.Did5tyUh_1c2vcC.webp",
+    "sourceSHA384": "f66c9a0e08a765fc381624e98a65bd2573f7638e8b6538dcf255b1b02887a41182435f956318598bc9cfc69d45cd8ac8",
+    "unlabeled": true
+  },
+  {
+    "id": "web-andrew-qr",
+    "group": "Dithered QR Codes",
+    "source": "https://www.andrewt.net/dithered-qr-codes/qr.7c4420b7.png",
+    "sourceSHA384": "5e43183caf0d5734a04cd2209507bddce1104d1b7189578cd0a40fb3f3ba690bce8d7dd73d571e05dec51aae352e0c8e",
+    "expectedSHA384": [
+      "13441d9e8dba2dbb529c4ed133a44d28f4609450c5d13cb88f79f13666cfda08548625d7af0846dc8813db51f1d68605"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "@nuintun/qrcode"
+    ]
+  },
+  {
+    "id": "web-andrew-divbyzero",
+    "group": "Dithered QR Codes",
+    "source": "https://www.andrewt.net/dithered-qr-codes/divbyzero.728b270e.png",
+    "sourceSHA384": "b5ded9e45cfd15dfc314d8b0cd23eaca83310873080fe1f59bd46701c30b9f8326855d3755fafe07e1b35611effc881c",
+    "expectedSHA384": [
+      "2a337fec9a23378a4b91b937a10762636515e8abae34ed46df509bb3f6bfef95951d5773b7b0aae9a0493e7eb0721f99"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-andrew-david1",
+    "group": "Dithered QR Codes",
+    "source": "https://www.andrewt.net/dithered-qr-codes/david1.7e489f32.png",
+    "sourceSHA384": "26b16c6ddeed42b1fa637fc022be5620b08bd176066ed2154b05f3cdb8db6c50b97aea3ce5210159844a0aaea7a41fd6",
+    "expectedSHA384": [
+      "0a1284420c6c270f50fe464f0e8a8fbb7adb723601c0ea8da93a70b0ba01c7e526e334db3113141a78142770e28a3126"
+    ],
+    "verifiedBy": [
+      "@nuintun/qrcode",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-andrew-david2",
+    "group": "Dithered QR Codes",
+    "source": "https://www.andrewt.net/dithered-qr-codes/david2.a85a7c85.png",
+    "sourceSHA384": "de78667cec2eabf1140a17b3ddf0fcadb73f65a91bb0e218fb1644054cec86e382697bf265289427db8a65d087cc48a1",
+    "expectedSHA384": [
+      "0a1284420c6c270f50fe464f0e8a8fbb7adb723601c0ea8da93a70b0ba01c7e526e334db3113141a78142770e28a3126"
+    ],
+    "verifiedBy": [
+      "qr",
+      "@nuintun/qrcode"
+    ]
+  },
+  {
+    "id": "web-andrew-lena",
+    "group": "Dithered QR Codes",
+    "source": "https://www.andrewt.net/dithered-qr-codes/lena.c347bd89.png",
+    "sourceSHA384": "0288e9a4c1968f1c323cbeb7f3e29658a86b12954671f38ed7a691f41ae843405f637a00b653378df99f321783e362d1",
+    "expectedSHA384": [
+      "ac8e9915840f802fa8ea4d6506015deea34fe56bd36c9c5cdb82d46873df9f81f21b19a9e5ceafe60729aaed36dd234d"
+    ],
+    "verifiedBy": [
+      "@nuintun/qrcode",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-human-tag",
+    "group": "HumanQR repair article",
+    "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/08/tracker.jpg",
+    "sourceSHA384": "e9669c7a55d1627686f9f4bd9318fbc8287521abd06f67c7b0f3be03e3acbc2bf621268f64b13eda738eb0ee094d568b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-human-worn-tag",
+    "group": "HumanQR repair article",
+    "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/08/Screenshot-2025-08-11-at-4.40.17---AM-1.png",
+    "sourceSHA384": "611b2186c3d9e4b29a8f9b5a3542ec8155bf4b6cacd17cbf343b10255cd3f39806643998152f78296075020c4409c627",
+    "expectedSHA384": [
+      "3f037b3635575a11a9fcd077b1f0eff1d67407c8174e2d7bd5bce15d4d1d2357be17da78daade7df3060613b452c95e6"
+    ],
+    "labelFrom": "web-human-repaired-tag"
+  },
+  {
+    "id": "web-human-tag-closeup",
+    "group": "HumanQR repair article",
+    "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/05/Pw65x9Fa-1-1.jpg",
+    "sourceSHA384": "9dd45360bef9735e0d741994a1157435973f3569901947f1aca4bad1b533bf1dadb5ac847e4557526a73eca13babe00b",
+    "expectedSHA384": [
+      "3f037b3635575a11a9fcd077b1f0eff1d67407c8174e2d7bd5bce15d4d1d2357be17da78daade7df3060613b452c95e6"
+    ],
+    "labelFrom": "web-human-repaired-tag"
+  },
+  {
+    "id": "web-human-repair",
+    "group": "HumanQR repair article",
+    "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/05/qr_repair_2.gif",
+    "sourceSHA384": "b6c5bf143a555f6b5fac8f618dd2c233ff8bacb22c8434f0b9e0333a80803f149596ae45d4efd5c2a0e422f4cab69c33",
+    "expectedSHA384": [
+      "3f037b3635575a11a9fcd077b1f0eff1d67407c8174e2d7bd5bce15d4d1d2357be17da78daade7df3060613b452c95e6"
+    ],
+    "labelFrom": "web-human-repaired-tag"
+  },
+  {
+    "id": "web-human-repaired-tag",
+    "group": "HumanQR repair article",
+    "source": "https://storage.ghost.io/c/fe/67/fe670a74-d69c-4afd-a157-157f2a149b44/content/images/2025/05/znVBHZNM-1.jpg",
+    "sourceSHA384": "7b1dee389a2b1095c25e540841a047d463d694d3e9c66e7b4d289d3591792f4b7c1474260fd7bdbc8b82cd17b318aea1",
+    "expectedSHA384": [
+      "3f037b3635575a11a9fcd077b1f0eff1d67407c8174e2d7bd5bce15d4d1d2357be17da78daade7df3060613b452c95e6"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "oqr",
+      "author repair screenshot"
+    ]
+  },
+  {
+    "id": "web-editor-0",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/0.jpg",
+    "sourceSHA384": "23d4e3a28b0ec47d2cd87417465f25d05ae842664d34869b8aece43eaddc38770ddc60b0693880bf2c871b13318f8dd4",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-1",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/1.jpg",
+    "sourceSHA384": "6317cd6e3ae8f1ff0437e4982272bf3a70842d0e432c955db6b6200a1f572c97c7eeb1a26d6c86ebc306e758595750cc",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-2",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/2.jpg",
+    "sourceSHA384": "5ae7dad4902384c583f9a8704c83f345a61e5dab2747ea4169574813e8f97b9824989775b7d0e44fc19b9476de4d0b1b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-3",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/3.jpg",
+    "sourceSHA384": "d7808868da1a1aeb8cb5d7df000f7bee0dc4fac105faa3d02b91df7a8276237432c8788ae3738f3582742b62ba53609e",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-4",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/4.jpg",
+    "sourceSHA384": "5f3a1c292caa76e95c7afbc0116bf1aedd373d960a37522e289f3b022ca9b6b08fa70cef06a89c0d7e4eae2534272023",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-5",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/5.jpg",
+    "sourceSHA384": "efc91f19213dd7a4773d647a814f12ff94bfd1ea0c21e176a1837453a29c638453c82d28f14913bd79b2ab122483bc83",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-6",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/6.jpg",
+    "sourceSHA384": "6c7f9bf570fd315486bdd2bff382a3c4b0eff63c3c9505044698d9529f96e87d2d7eeefadcbe80e5db7557dcac048b5a",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-7",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/7.jpg",
+    "sourceSHA384": "674978ccf7c7558434e0af2a16a42a1ce036dee5637be53d6324cc5552c91909161caa02285a6d59743a450390d0c81c",
+    "expectedSHA384": [
+      "fdef29cf6cb059f08eb331efafc6d0486f3dd3bc2908f6b594189e96302e392458e0aaa4de71c6907ebb695602d80ce0"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-8",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/8.jpg",
+    "sourceSHA384": "52e8a0f7de94946545141810052d4d215fede124bf68b9a43853d606d70acd426d86a55c8c5ab62e24d229302d7a2b78",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-9",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/9.jpeg",
+    "sourceSHA384": "81b136103289ea1d20f3235c92d72ef301aac48673d082f88a651272e93faac9930a15a91954638d87d4c2bd5add5977",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-10",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/10.jpg",
+    "sourceSHA384": "b95357e4677795199cfb94eb3c34807036c5e373b4a917afeff68bbbc28423c52d84a118a4847936b5a77547fbf45a10",
+    "expectedSHA384": [
+      "3aa1f4455cfa9e52438e6e19c46a7b9407b4e414944d9fd92103264a519d6bd646d276e2d545d6963a2dddfec0610311"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-11",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/11.jpg",
+    "sourceSHA384": "ac6b74aad93315e0eb33cc47f387f4a7697bdb7d2dc3f7ca3ff3b5300adc2d411ab6421a18e754904b2f6d94c1ced02d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-12",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/12.jpg",
+    "sourceSHA384": "d8be2477c85645df761b6b6a0557e5023a7c4ec1c9cd02bffecbf99fc098bee525c4004b195d5fbafef53f2bab2e1e0b",
+    "expectedSHA384": [
+      "c775022b1729d67454584a60f6ed98d226d686361e321a9e318c09974c6884c2a06dc84fb77b4c20f4095a62f6e7280f"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "@zxing/library"
+    ]
+  },
+  {
+    "id": "web-editor-13",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/13.jpg",
+    "sourceSHA384": "6b4e0b0d7005b41977271be829e5ec1d0d2895d66e3627e7e3d43e5c091c55082ecc6ace56ccce9586092648bd9d1b12",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-14",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/14.jpg",
+    "sourceSHA384": "45afba7a368afccb09005091217249a31e43c0405c4e3546c212f49092c5f8bfdf85af0c3a71b7fb848a2dd7ac4cf823",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-15",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/15.jpg",
+    "sourceSHA384": "fd057dfe13fb14fa109fc1a5418d208aea743f19cab6a78d6537975e3581583756d4f1464dce680831967e5d51140493",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-16",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/16.jpeg",
+    "sourceSHA384": "4098546e72f1b851fcb7c0c98b721b8de581836b095106acb844e436b2f5df6ceb2a8940c8fa697ae2f86ef5245796c3",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-17",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/17.jpg",
+    "sourceSHA384": "eca2a98a1d139db5e128e5c65f3a7467ce32aac2e06860d58c63bbc04a26f1ce97cc17512b1e1e7436ec66fd397900e0",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-18",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/18.jpg",
+    "sourceSHA384": "0482acabd4644c95cebf2bb98fd6db4538268bf445e8382d3726a12699261ff4d4c81fb8f66f53e48ddee708b8a476e1",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-19",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/19.jpg",
+    "sourceSHA384": "5ecade1991f240b5f42fd707131dd57e94898cbe5dbce53ddb1f60c75d16ffd9306beb5720b0b0c08bbd59f595f6b8cc",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-20",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/20.jpg",
+    "sourceSHA384": "c0726273252977c08bb8d3d1e9e9b4230d262733ac176fff8047953adebc8159631884425199504220247afb2ad664ba",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-21",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/21.jpg",
+    "sourceSHA384": "114235a36d3f7c3e08fa1021bcddf8faefd6aa27e8c4b17527886291f4fa41679f004adfd753619265921bbc613f8fb6",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-22",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/22.jpg",
+    "sourceSHA384": "e4671bac289ff4ed64715446a44858e5d18d1365867cd9efbf64e0971505994d6d063feee98adf5e999aa8a3f70e8ae5",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-23",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/23.jpg",
+    "sourceSHA384": "53cf25e0086e4d6e08ab7562bb64214f775775f33d6467ca4eba1686bad240f49f1aaab039eafc21847636e4c61ba0d1",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-24",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/24.jpg",
+    "sourceSHA384": "6e23f6f994e755b3682993ec7aa02380ab9a992e910590d9e1f172f19cce9f00a9f8a06d3c0ed1601eeec171daf93f1b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-25",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/25.jpg",
+    "sourceSHA384": "c48e73411ca0c209b608e040a2493d76661609b485f1d7be72c4100c8b7e38f0c851dd59738d5243bbd2d5e8a9b99fd1",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-26",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/26.jpg",
+    "sourceSHA384": "e6973f0c0db7c743b6af4ee9cabfeffa89e7f9d6c6ebcda68ff93a357b74c4d87160afc42b3a7e63aeda697f14506c54",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-27",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/27.jpg",
+    "sourceSHA384": "eab792656a85c5446fb671ea18daa1e84aa5204dedef44fea2a573af60e537bea312ce962ddc5d3a5f242a23e0aeaab3",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-28",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/28.jpg",
+    "sourceSHA384": "65b8b697c78c772496a671b1259e0b8dbfacf373787b02ac40f767028f6c830117c782c8a1b94fc4a4f222c3b106a8c3",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-29",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/29.jpg",
+    "sourceSHA384": "f23283b1e4fa1a3de016523ef22fe63702425bb09f62721d5362fe95157dbbf168fd58434a8626392126619052035e6b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-30",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/30.jpg",
+    "sourceSHA384": "0701c029c2c32ef62ff2f0e28445c9b5899185c4add46976b261638a8d0ed34a81ec8531a5f5108e3b47ab1fda87b387",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-31",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/31.jpg",
+    "sourceSHA384": "1c1fb7047563028f067144f6a2a3a3aba2e3f1f70584540c9caade8991d02bf063add64b1d457f44c2dd8f56fbcfc44c",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-32",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/32.jpeg",
+    "sourceSHA384": "4328ebf78ed3bb741027829a85ed3e8cfb1522076201d1e2b6772a5827f3b23810f27d2d496b5d5d7da3e25fc2bf4efb",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-33",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/33.jpg",
+    "sourceSHA384": "4ac0c6c72c6708465f7abbb0d5f794db44091d338a353005546e531381b43c3fe92f0b6cf387786d6ee7e45c1704f7e8",
+    "expectedSHA384": [
+      "1670c534fea57e7e4a16a99ed87351e2ed03e4a7a0e60b724f0a257008e35a98f27a369fe5e0c03d806ee487c5e5b427"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-34",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/34.jpg",
+    "sourceSHA384": "130a129e60002d4212502dcdb996495c09e0e89cd6d957da79d597aebeb833fa728d125d144d7f2df11174952f84a4e4",
+    "expectedSHA384": [
+      "502aa06ab092bbb485fe5c43b4326aed378d23ca458febcc4f7f389d71be7fbd77680aa0171d97045333c190e02bce95"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-35",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/35.jpg",
+    "sourceSHA384": "f4c3f183d32afd02ec79c27cdcfde614eb287f4cfc9de4fed6a95b43b96a9d250e99f1242e3ad81c397ffc82c78ba03d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-36",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/36.jpg",
+    "sourceSHA384": "0fedb4be8e9498adf94baf482862edaefd98a79eaedf7bae29be5f2d95a41dc23c08d8f86cc1df3b31cedfce7dad0494",
+    "expectedSHA384": [
+      "1541149bcdec8675bd2347291e9c6525ee75afc4a9ce9aef4a530a306ec6b8bed8c6fd46f011d5b180112cb7a0e9aa79"
+    ],
+    "verifiedBy": [
+      "qr-scanner-wechat",
+      "@undecaf/zbar-wasm (gray)"
+    ]
+  },
+  {
+    "id": "web-editor-37",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/37.jpg",
+    "sourceSHA384": "19408dbe3c87939d2f943d6c2a45f6018f5c8a83822414c8d215d051d1eb019026930c423feb3080d07d24d4198e5008",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-38",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/38.jpg",
+    "sourceSHA384": "f9d1c47e61c1b80791e3bb80aed6b542523cc9de93464ceba206438d6b8054f639244170a1a2533ad6be356f6b682295",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-39",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/39.jpg",
+    "sourceSHA384": "b7692572807ea401b62dd184478f268ade756b0a8eaeecd80046b7dc9c370c60367d0e80aaf52e41a8f53780ee78e990",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-40",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/40.jpg",
+    "sourceSHA384": "f6ba5223887916a221f52c115500cdd4f585e5b87bc03db82b5a3037c6e76a666d825fd69e7de6c4f42847d46ea79c36",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-41",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/41.jpg",
+    "sourceSHA384": "431389de161a1a24e3017b7d978c34673a50c835332469d93ee47a94a5322f0665bc5a7ba79a1c93849523882dfed273",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-42",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/42.jpg",
+    "sourceSHA384": "79671addccf77be9b78d1a4f80e9cf5d175c34fae5f86e66e401218554aa0065c9191e1152dceb1fca3f960cecc0290f",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-43",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/43.jpg",
+    "sourceSHA384": "3d8257c5d138878cc1200bd701964b8b4d7f6a8ab2c8dfab9070302561a9037cf3679d659835dc2dd82be80ac4b9a86e",
+    "expectedSHA384": [
+      "747cbedf2101f32ce8779023cf62679ec923e4f66a56fb29da54e69222a8216aced6abc4243aaf9abb710742c468fff2"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-editor-44",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/44.jpg",
+    "sourceSHA384": "ca36665e99dcfd108d33f6384028d86f615a08d281cbbc00aaf702ed7970bb2006994906c17b19f15375755e0787e3b0",
+    "expectedSHA384": [
+      "5836053ffeb1d1dbc14d457c06e60e74eaa757b421c72b8adb32b316d0f177809bc34cb63ca87209910ecca1285fb178"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-editor-45",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/45.jpg",
+    "sourceSHA384": "0b443250f2cdb331a4bca0ed15fe17943aed0722d4d55f3f5108437260bae253cd9e26312bd683f64e5d140c2852fd3f",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-46",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/46.jpg",
+    "sourceSHA384": "f287aced1f5753203f3ac4f6f4f79387098d20a0550450596b2396c26810c15accba9b8ba96aa492e0f93a311b88573c",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-47",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/47.jpg",
+    "sourceSHA384": "d7534a7e2ceed2f22df4cc79e72a62c1f4eac3cdef6e9d02132f6189cd6b5765b4cb99f6dae2eac7c68c03eef9cee292",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-48",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/48.jpg",
+    "sourceSHA384": "632f3da3ca550518aef81acd9b26af9c4c0545089fcb3e213ea0c286418fbcb36145ab827d71b0b76785e2d625cfdbea",
+    "expectedSHA384": [
+      "5836053ffeb1d1dbc14d457c06e60e74eaa757b421c72b8adb32b316d0f177809bc34cb63ca87209910ecca1285fb178"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-49",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/49.jpg",
+    "sourceSHA384": "0b75f311b3a291a944e6f702c0d7e9a4b14eacdda2bcd2b3a45108142f9553eb73220f5c51ae64a7445b69326ee52a54",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-50",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/50.jpg",
+    "sourceSHA384": "b711774651e6324a1f8f7e0e7adb503fa99f66bad355d05e189c61d6050d960c334b6910a5ad812b9243baa3092e8a69",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-51",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/51.jpg",
+    "sourceSHA384": "18b1214033b4aeab32a213c744c0061dc6494a44d4fb6e718fe0d45396487bc8bafe814a5539a90a77122d93703aafcd",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-52",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/52.jpg",
+    "sourceSHA384": "008720d0f5dc374559ab8db2fff036178ae85be2d05ece7e0a46c8998199c6ab28a9f4b009ca0d1f737ea12b44102714",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-53",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/53.jpg",
+    "sourceSHA384": "468b444da1a6425ebe3a75cd334f4c8b764df02562630e0dff97e2b80af2875ec2a32006384d3302d2237cd2bca21724",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-54",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/54.jpg",
+    "sourceSHA384": "8c3bfbc19d7f9308ddd3b8bc406d4d8ca0ce2016ae486c676bff0d973f09f67041e0d6aa799e6eff3e58117c9b5211a2",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-55",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/55.jpg",
+    "sourceSHA384": "c58829704b832de4e7af76647edc5e5e0d9a21b191caebca1a5e986ccbf51b58bea40e68b84f81177842a40e636423c4",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-56",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/56.jpg",
+    "sourceSHA384": "03b417af5ac54319926b8d6f27ee214b7781042b3a2eb5ea14e6e90c5fc6fcd4b01364df0074640edc65bb792b5da346",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-57",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/57.jpg",
+    "sourceSHA384": "ab4c95de0836d582e8cc3225f11b3ffcfb77ad6f85156b3d64f342face3a11746c924ab6f6d83166d83a2077819e23e6",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-58",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/58.jpg",
+    "sourceSHA384": "f1e68cfcc48f94634987d25fcceb8de2d48f7694379185bc2bcd6445879a102d55859f339c6a6636204610b5563eec1d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-59",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/59.jpg",
+    "sourceSHA384": "fcf478abddbe559d5bf44014d2bbae6b05485a94590cd092c8048e2eea3e27ec30a788130ceb599ceb5d9c75f478870c",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-60",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/60.jpg",
+    "sourceSHA384": "f8550c9f1646750a80ce9fa3160343885396612e14fd034e8e303800c879f7b98c06fbd7231709997276869d8eb8caf6",
+    "expectedSHA384": [
+      "5149b0502867840d75e6b823d48c73ae03b6ec59d0e8258b8280d11949fac9cf3e72dc35ba914700785ec70523c08e81"
+    ],
+    "verifiedBy": [
+      "qr (gray)",
+      "quircs-wasm (gray)"
+    ]
+  },
+  {
+    "id": "web-editor-61",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/61.jpg",
+    "sourceSHA384": "7daea921307a26897e163e8a1c98d0154b456609f14778af68efe701f412ba630ae16de0ab4264296d7519228279f92a",
+    "expectedSHA384": [
+      "8d60aad72821ef85d4dd7670d8f8fc79b381f3c6380815197ab666779ed6449303eb8f9d00cf5716c97df43777525671"
+    ],
+    "verifiedBy": [
+      "@nuintun/qrcode (gray)",
+      "quircs-wasm (gray)"
+    ]
+  },
+  {
+    "id": "web-editor-62",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/62.jpg",
+    "sourceSHA384": "e187508e0e492be96ea0f31d69d8f450b46e8b3f8d3638ade1654f297effdcd359bf3ff2e297028f60e44c5278901fe6",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-63",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/63.jpg",
+    "sourceSHA384": "9d390c3b2d67b0e5ff32989fdcc737a0896fd22df9473546e253e3ab2111f6e7abe1f348231071a7bcd3d7520289291c",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-64",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/64.jpg",
+    "sourceSHA384": "30dac77906da6d6256cc93017d8df54af948eb62ac449ae8cfedf7000c29910cbe853890021c65d11dc0e1e92702d66e",
+    "expectedSHA384": [
+      "9882659370ecf6d5e2fc67d20a6f0f6453762cf1e5a8868be30b4858ab9a9ae7e923bbc17255d8f8655e1b14ef1332e1"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-editor-65",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/65.jpg",
+    "sourceSHA384": "a1208c9c71df29e7c340d83673f9c3c7d1ce5c9ff57f8a2b1493a8b1aefbfef799880dbe761b0147c87a8ea8dd8d0806",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-66",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/66.jpeg",
+    "sourceSHA384": "ab9277f9d53fb2774fad9db26ad2007131f25c15958d0a5c252bec13efad4d566da5d968050bd17ddb1acd53aaa22aef",
+    "expectedSHA384": [
+      "c775022b1729d67454584a60f6ed98d226d686361e321a9e318c09974c6884c2a06dc84fb77b4c20f4095a62f6e7280f"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-editor-67",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/67.jpg",
+    "sourceSHA384": "b52aab71b486de4c92691691ded7616999f2c100ff296a51142c86668e9e0afa64ee7eff0c0be2ee0db0d2fff6d3c7ff",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-68",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/68.jpg",
+    "sourceSHA384": "0bee74f7748bb89b040f468c9ccf4863bb0011bd02adf1ad0dafe9a0c93542beb64e9e31309f6e5a34a8d5e04e39fa92",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-69",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/69.jpg",
+    "sourceSHA384": "b1490b90b79cc1df61c76bea15847f07fd7173621cb2d5853634b89baa9c542d8511338e2f9c59fbd22bc184aa7f1d46",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-70",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/70.jpg",
+    "sourceSHA384": "006740ed09047291242a19fc58ba9b781ca260d2949d87c961e3d15d56b02251469cd72653616cac2e19399d9459a0a4",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-71",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/71.jpg",
+    "sourceSHA384": "2042b127d8b6da279d75c53055e34d9c7dbae1f3db27c054b544a4cbc995a02d77e2aff4a9994a9456e9008d5b458ea8",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-74",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/74.jpg",
+    "sourceSHA384": "16f35c8536464e4fdc031eae5a483ba28ac1e836ef7e0db6e74d4e41b03c6819d2504782d749c81ad725407dc7a4c88c",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-75",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/75.jpg",
+    "sourceSHA384": "0e758455480417d8ac6a5e252a931ede673abd071990810e03c2371d1ebd0b1c1ea4d6921bc71c2f3be5622364e1726d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-76",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/76.jpg",
+    "sourceSHA384": "68bb830b1513d4e6309af37e81e43db9c8158f9e4a8ba3e24cd583b0aafa413b39ea39ad34a609a82bde51e0dc270176",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-77",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/77.jpg",
+    "sourceSHA384": "2778e097e9d5bc31f0cb8eb932a62b48600172824c9d9bb57267132e19cbcfd048098d91caf6ff5abb90e24762596364",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-78",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/78.jpeg",
+    "sourceSHA384": "94be45415c0ecdc7f2e0207092a24bd7932efb6e3c67b46f250852fd2292951b6cf128ebdf4796e2179c0afce06f9228",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-79",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/79.jpg",
+    "sourceSHA384": "6198c7acb593f8aa6cf50f17d9fb11e4e0689b7eac7e5a34cb4aef341d95a3a9de6141404a61f369004a20d3f51ee674",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-80",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/80.jpg",
+    "sourceSHA384": "509e7654490dce48f97e0dd2b8f20b74adb2c2f322ddf2fa8704d35d4973443e5ae74a8ba3a6a217f6ff3cf47b9bda9f",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-81",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/81.jpg",
+    "sourceSHA384": "c7867587aba8e7d1f5db2a8e6552bebcc9f85749cd996091a2cee9170459d1f4a2aebc75f8d69c27748abed32e068435",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-82",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/82.jpg",
+    "sourceSHA384": "73cc4fa2d400e2cc2f93347bdc5c2552bf32e031dfeda30da4feadaa86d9b1b004ee024b00ab586ddfbac2fe043ebe60",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-83",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/83.jpg",
+    "sourceSHA384": "91ed4af58618054f832c9a2afb9bf1142f93add179595d22d127536210a0332c27763cd7ada96e862be1530db268d7cd",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-84",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/84.jpg",
+    "sourceSHA384": "d015b5cf6316c5ca9da55ec62c970a0be555eac2abb193bd010bcbfe3bccb81067eb10580af2ca39868db387ff68fb4d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-85",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/85.jpg",
+    "sourceSHA384": "2de4c86a9ba3fbd49379475bce3ab38590c9d5be16bd72b2380d6256cdfb84d52c1c866888293dbc4888584dee4bc498",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-86",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/86.jpg",
+    "sourceSHA384": "d643b33b221aadd6026ef9cb47dbcc1d82a42bb6856ab2d565ec1b560e0be44799edcdc89fc4da2cbd234e68c31fc3db",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-87",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/87.jpg",
+    "sourceSHA384": "27224a988cef400b346b6aafda9f409ae04a35d2e9019730a0af63bc0a7175b20c01619b3698d2126048dfed5fefe44d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-88",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/88.jpg",
+    "sourceSHA384": "bc404ad2f72ac93f50536785069f3b4be542cb4045e9a4972327dfe3ca44fac9e4a9891014ac355ac179f10cf363f8f6",
+    "expectedSHA384": [
+      "dddba336d51499edf8d8a1fbef0177796e2ae655aedc708d924ba191b8f1c8a0c8eb888543672d0cdacb7b167733874e"
+    ],
+    "verifiedBy": [
+      "@undecaf/zbar-wasm",
+      "qr-scanner-wechat"
+    ]
+  },
+  {
+    "id": "web-editor-89",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/89.jpg",
+    "sourceSHA384": "e3eb298a5804c6e76fd7619b4d58283c2347822826051645c19b6120f2c729df31a9a4278e873b9c04630ab3f0cd963a",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-90",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/90.jpg",
+    "sourceSHA384": "dc674f7095512b892c1046f20bc9ef42c67e111904a343138798a67b1dbf1181c00282854ac6c40d9ed2ea28e9e6ab76",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-91",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/91.jpg",
+    "sourceSHA384": "f233c50526e3907993581090410d10472fd5d28f4965108815a24b89c4d2e0fe7992606e4d4ef133282ca3981b62332a",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-92",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/92.jpg",
+    "sourceSHA384": "4ad76e5ec749997eccc2a09ffcdf838141d6e64b4e785905e498e4c74bc9d4a07d4838d0837a96ffe097d42b3a567e8d",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-93",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/93.jpg",
+    "sourceSHA384": "1e098cf07ad70a4673ed0099fb187b19d8515b07da301f184d80dcd2562732e7fd1f02afefa36ac3a61829d6a361d3ba",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-94",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/94.jpg",
+    "sourceSHA384": "b561ad162e89c66843816592e62b74ca790f8ae589a3e504dbcc58085a51a8d3daee45a79d59c3edd6e4929001efeb2e",
+    "expectedSHA384": [
+      "dc3f1a32bb97259a2d04e7b24a27641ec7dea7731ab0bfcd95d6095054a9a67cbf5abaee4cc07fb0ebbe7ff57f88f729"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "zxing-wasm"
+    ]
+  },
+  {
+    "id": "web-editor-95",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/95.jpg",
+    "sourceSHA384": "f0c5dfe3652d815a37743a9aacefbfd419f4dd6bbaa24ac3376bc7cc8e99e00df11a23e5a70013cfb0734b4d166f9d48",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-96",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/96.jpg",
+    "sourceSHA384": "5010f2ce5f80a2a97b3e5d47fafd228509f380d8c26132e6b5c4a8d0406004af2646c24e9479fafa2659d5b6df4d37fa",
+    "expectedSHA384": [
+      "7e7b351cb3ec4f74c0c357081a8e8fde57d65f785a69ef801b66dc1a26cbbb6b48369775769d25ad38d4cb97d45ca05c"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-editor-97",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/97.jpg",
+    "sourceSHA384": "3b679fb2a045db71fca187978d789eed64ec2a414ea34d9783743bac68e8a24ceba0f71cd307d7904012626f046c50ea",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-98",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/98.jpg",
+    "sourceSHA384": "538c2afed4ec605ed11d1bb41aa9e18e90e53c603ea4107350e204ddc6bd2b08f941df6110e51e7f99b534220f41181e",
+    "expectedSHA384": [
+      "e1d75122f90bfb4e31bba13ee5ec277130504745d909239241d17ccc037d00ca867afc82246edfa54c819f08ff14dee0"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-editor-99",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/99.jpg",
+    "sourceSHA384": "461c7bf0cdbf1320f34e892830af88b440a2412f1fc8c95df774d498b89622727d26de2a76db1748b3ba88d378429665",
+    "expectedSHA384": [
+      "af698c80fb13444869ce73f2b85f10ae12747840cf3f6b80025afb5a7a89ae32bb2b7225ee9c236a5cf709d299816e8c"
+    ],
+    "verifiedBy": [
+      "apple-vision",
+      "qr"
+    ]
+  },
+  {
+    "id": "web-editor-100",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/100.jpg",
+    "sourceSHA384": "bae28b5319f61b080af65231804621777cdd75671898e70e58b6cf7df1e153539ab3423dbed432bd4d156e2a93a62437",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-101",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/101.jpg",
+    "sourceSHA384": "469a32666e615a473c06d8b416b1e88f6cf7cbbac55eed271b6744540a10ef254912251876cb949604b4e38ae222d881",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-102",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/102.jpg",
+    "sourceSHA384": "f9003f01da429ad60c4a08f266f4f5847ebc616fc9a5131f688d0930b89921c92bb0c3d877fe868e150c91e1ea9ce35b",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-103",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/103.jpg",
+    "sourceSHA384": "2f92cdbbeb95bc66a1bf76d3bc6e3d5242108bc4cc81ea88772a4877f51ba9b355873c1dc5ea07c6382d65f8b0323ad3",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-104",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/104.jpg",
+    "sourceSHA384": "d631829a6b3206a9a03d6303ba7e701490b9af33a35531f6edb222b132ce307bfb50c0d6ccf8f88ca5d23af30954f435",
+    "unlabeled": true
+  },
+  {
+    "id": "web-editor-105",
+    "group": "HumanQR editor",
+    "source": "https://app.humanqr.com/static/qr_editor/examples/105.jpg",
+    "sourceSHA384": "102e0ca90b5d117040eff1e35a136f75aacb90241e7fcc4e079ae79a489f1c5b4d7a73630a8c12dfe577d1103ab81baf",
+    "unlabeled": true
+  }
+]

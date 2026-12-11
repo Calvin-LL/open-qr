@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import QRCode from "qrcode";
 import { Scanner } from "../../packages/js/dist/scan.js";
 import { cameraFrame } from "./camera.mjs";
-import { datasetRange, fixtureCases } from "./corpus.mjs";
+import { datasetRange, fixtureCases, suiteCases } from "./corpus.mjs";
 import { accumulateTotals, score } from "./score.mjs";
 import { tileSize } from "./styled.mjs";
 
@@ -121,10 +122,39 @@ test("dataset ranges use inclusive positive image numbers from one suite", () =>
   assert.throws(() => datasetRange("1-2", new Set(["barcelona", "opencv"])), /one public dataset/);
 });
 
+test("web QR ranges read checked-in images in manifest order", async () => {
+  const suites = new Set(["web-qr"]);
+  const ids = [];
+  for await (const item of suiteCases(suites, undefined, datasetRange("48-49", suites))) {
+    assert.equal(item.suite, "web-qr");
+    assert.equal(item.frame.data.length, item.frame.width * item.frame.height * 4);
+    ids.push(item.id);
+  }
+  assert.deepEqual(ids, ["web-kyle-qr-code-on-book-cover", "web-andrew-qr"]);
+  await assert.rejects(suiteCases(suites, undefined, datasetRange("163-163", suites)).next(), /only 162 images/);
+});
+
 test("benchmark totals combine hits and negative controls across report parts", () => {
   const totals = {};
   accumulateTotals(totals, [{ suite: "negative", scans: { reader: { status: "clear" } } },
     { suite: "opencv", scans: { reader: { status: "partial" } } }]);
   accumulateTotals(totals, [{ suite: "opencv", scans: { reader: { status: "hit" } } }]);
   assert.deepEqual(totals, { negative: { images: 1, hits: { reader: 1 } }, opencv: { images: 2, hits: { reader: 1 } } });
+});
+
+test("web fixtures score exact payload hashes and keep unlabeled frames out of accuracy", () => {
+  const hash = createHash("sha384").update("  café").digest("hex");
+  const frame = { suite: "web-qr", expectedSHA384: [hash, hash] };
+  assert.equal(score(["  café", "  café"], frame), "hit");
+  assert.equal(score(["  café"], frame), "partial");
+  assert.equal(score(["café"], frame), "other text");
+  assert.equal(score(["  café", "  café", "extra"], frame), "extra text");
+  const unknown = { suite: "web-qr", unlabeled: true };
+  for (const texts of [[], ["candidate"]]) assert.equal(score(texts, unknown), "unlabeled");
+  const totals = {};
+  accumulateTotals(totals, [
+    { ...frame, scans: { reader: { status: "hit" } } },
+    { ...unknown, scans: { reader: { status: "unlabeled" } } },
+  ]);
+  assert.deepEqual(totals["web-qr"], { images: 2, unlabeled: 1, hits: { reader: 1 } });
 });

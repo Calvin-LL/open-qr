@@ -16,7 +16,7 @@ All 565 default benchmark inputs are checked in under [fixtures](fixtures/). The
 
 Use `--images /tmp/qr-frames` to export the selected non-ZXing frames as PNGs. The JSON report records the environment, scanner revision and Wasm hash, npm versions, per-image labels, returned texts, errors and individual timings. The benchmark runs offline after installation.
 
-Additional [public datasets](../datasets/README.md) can be prepared once and selected with `--suite` in both the benchmark and the native frame exporter.
+Both the benchmark and the native frame exporter accept `--suite web-qr` to read the [162 web QR images](fixtures/web-qr/) directly from the checkout. The EU, OpenCV and Barcelona suites read from [separately prepared datasets](../datasets/README.md). The web suite includes artwork, dithered portraits and damaged codes. It retains decoder output for unlabeled images and scores only verified payloads.
 
 ## Apple Vision and ML Kit
 

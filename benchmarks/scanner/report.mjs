@@ -20,6 +20,7 @@ const suites = [
   ["eu-dcc", "EU certificates"],
   ["opencv", "OpenCV"],
   ["barcelona", "Barcelona"],
+  ["web-qr", "Web QR examples"],
 ].filter(([suite]) => totals[suite]);
 const native = metadata.native ?? {};
 
@@ -34,7 +35,12 @@ function label(name) {
 }
 
 const negatives = totals.negative;
-const positives = suites.reduce((sum, [suite]) => sum + totals[suite].images, 0);
+function labeledImages(suite) {
+  return totals[suite].images - (totals[suite].unlabeled ?? 0);
+}
+
+const positives = suites.reduce((sum, [suite]) => sum + labeledImages(suite), 0);
+const unlabeled = suites.reduce((sum, [suite]) => sum + (totals[suite].unlabeled ?? 0), 0);
 const decoders = Object.keys(Object.values(totals)[0].hits)
   .map(name => ({ name, total: suites.reduce((sum, [suite]) => sum + totals[suite].hits[name], 0) }))
   .sort((a, b) => b.total - a.total);
@@ -43,7 +49,7 @@ const timingRows = rows && (totals.synthetic ? rows.filter(row => row.suite === 
 const header = [
   "Decoder",
   "Total (" + positives + ")",
-  ...suites.map(([suite, title]) => title + " (" + totals[suite].images + ")"),
+  ...suites.map(([suite, title]) => title + " (" + labeledImages(suite) + ")"),
   "False positives",
   ...(timingRows ? ["Median ms"] : []),
 ];
@@ -68,6 +74,7 @@ const markdown = [
   ...(metadata.range ? [`Selected dataset images ${metadata.range.first} through ${metadata.range.last}, inclusive.`, ""] : []),
   table,
   "",
+  ...(unlabeled ? [`The run also includes ${unlabeled} images with unverified payloads. Their decoder outputs are in the JSON and excluded from the accuracy totals.`] : []),
   ...(negatives ? [`The false positives column counts reads on the ${negatives.images} negative controls.`] : []),
   timingRows
     ? `The median time covers ${timingRows.length} ${totals.synthetic ? "distortion images (480 by 360 pixels)" : "images in this run"} and includes misses.`

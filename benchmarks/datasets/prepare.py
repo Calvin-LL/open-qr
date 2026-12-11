@@ -2,19 +2,23 @@
 import argparse
 import base64
 import hashlib
+import io
 import json
 import re
 from pathlib import Path
 import shutil
 import sqlite3
 import struct
+import subprocess
 import tempfile
 import urllib.request
+from urllib.parse import urlsplit
 import zlib
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
+WEB_FIXTURES = ROOT.parent / "scanner/fixtures/web-qr"
 EU_REV = "4a62c8d9a9a57c29b3b83ee6bf2b1e03d4d88e79"
 OPENCV_REV = "0727b96905fadb9a4dc586d0b31124738c0956fa"
 EU_URL = f"https://codeload.github.com/eu-digital-green-certificates/dgc-testdata/zip/{EU_REV}"
@@ -122,11 +126,69 @@ def barcelona(source, temporary):
             yield case, png
 
 
-SOURCES = {"eu-dcc": (eu_dcc, 488), "opencv": (opencv, 70), "barcelona": (barcelona, 1_087_310)}
+def web_qr(source, temporary):
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as error:
+        raise RuntimeError("Preparing web-qr requires Pillow. Install it in your Python environment.") from error
+    if shutil.which("rsvg-convert") is None:
+        raise RuntimeError("Preparing web-qr requires rsvg-convert from librsvg.")
+
+    manifest = json.loads((WEB_FIXTURES / "cases.json").read_text(encoding="utf-8"))
+    for case in manifest:
+        name = Path(urlsplit(case["source"]).path).name
+        if source is None:
+            asset = temporary / name
+            request = urllib.request.Request(case["source"], headers={
+                "User-Agent": "oqr-benchmark/1.0 (+https://github.com/Calvin-LL/oqr)",
+            })
+            download(request, asset)
+        else:
+            asset = source / name
+        if hashlib.sha384(asset.read_bytes()).hexdigest() != case["sourceSHA384"]:
+            raise ValueError(f"Source image changed: {case['source']}")
+
+        # SVGs have no single pixel resolution. Render them against the same
+        # white background used for transparent raster images.
+        if asset.suffix.lower() == ".svg":
+            raster = io.BytesIO(subprocess.check_output(["rsvg-convert", "--width", "512", str(asset)]))
+        else:
+            raster = asset
+        with Image.open(raster) as image:
+            frame = ImageOps.exif_transpose(image).convert("RGBA")
+            white = Image.new("RGB", frame.size, "white")
+            white.paste(frame, mask=frame.getchannel("A"))
+            white.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            white.save(output, format="PNG")
+        yield case, output.getvalue()
+
+
+SOURCES = {
+    "eu-dcc": (eu_dcc, 488),
+    "opencv": (opencv, 70),
+    "barcelona": (barcelona, 1_087_310),
+    "web-qr": (web_qr, 162),
+}
 
 
 def prepare(suite, source):
     read_cases, expected_count = SOURCES[suite]
+    if suite == "web-qr":
+        with tempfile.TemporaryDirectory(dir=WEB_FIXTURES) as directory:
+            temporary = Path(directory)
+            files = []
+            for case, image in read_cases(source, temporary):
+                png = temporary / (case["id"] + ".png")
+                png.write_bytes(image)
+                files.append(png)
+            if len(set(files)) != expected_count:
+                raise ValueError(f"{suite}: expected {expected_count} distinct images")
+            for png in files:
+                png.replace(WEB_FIXTURES / png.name)
+        print(f"{suite}: {len(files)} images in {WEB_FIXTURES}", flush=True)
+        return []
+
     CACHE.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=CACHE) as directory:
         temporary = Path(directory)
@@ -138,19 +200,21 @@ def prepare(suite, source):
             count = 0
             for case, image in read_cases(source, temporary):
                 db.execute("INSERT INTO cases VALUES (?, ?)", (json.dumps(case, ensure_ascii=False), image))
+                count += 1
+                if "expected" not in case:
+                    continue
                 labels = case["expected"]
                 for text in labels if isinstance(labels, list) else [labels]:
                     if text not in texts:
                         texts[text] = {"id": suite + "-" + hashlib.sha256(text.encode()).hexdigest()[:16],
                                        "category": suite, "text": text}
-                count += 1
             if count != expected_count:
                 raise ValueError(f"{suite}: expected {expected_count} images, found {count}")
             db.commit()
         finally:
             db.close()
         output.replace(CACHE / output.name)
-        print(f"{suite}: {count:,} images, {len(texts):,} distinct payloads", flush=True)
+        print(f"{suite}: {count:,} images, {len(texts):,} generator payloads", flush=True)
         return sorted(texts.values(), key=lambda item: item["id"])
 
 

@@ -106,8 +106,10 @@ if (split) {
 }
 
 function counts(cases, name) {
-  const hits = cases.filter(row => ["hit", "clear"].includes(row.scans[name].status));
-  return hits.length + "/" + cases.length;
+  const labeled = cases.filter(row => !row.unlabeled);
+  if (cases.length && !labeled.length) return "unlabeled";
+  const hits = labeled.filter(row => ["hit", "clear"].includes(row.scans[name].status));
+  return hits.length + "/" + labeled.length;
 }
 
 async function finishPart() {

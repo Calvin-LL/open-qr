@@ -1,4 +1,11 @@
-export function score(texts, { expected, suite }) {
+import { createHash } from "node:crypto";
+
+export function score(texts, { expected, expectedSHA384, unlabeled, suite }) {
+  if (unlabeled) return "unlabeled";
+  if (expectedSHA384 !== undefined) {
+    expected = expectedSHA384;
+    texts = texts.map(text => createHash("sha384").update(text, "utf8").digest("hex"));
+  }
   if (expected === undefined) return texts.length ? "false positive" : "clear";
   if (Array.isArray(expected)) {
     const unmatched = texts.slice();
@@ -19,9 +26,10 @@ export function score(texts, { expected, suite }) {
 }
 
 export function accumulateTotals(totals, rows) {
-  for (const { suite, scans } of rows) {
+  for (const { suite, scans, unlabeled } of rows) {
     const total = totals[suite] ??= { images: 0, hits: {} };
     total.images++;
+    if (unlabeled) total.unlabeled = (total.unlabeled ?? 0) + 1;
     for (const [name, { status }] of Object.entries(scans)) {
       total.hits[name] = (total.hits[name] ?? 0) + Number(status === "hit" || status === "clear");
     }

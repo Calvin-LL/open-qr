@@ -1,6 +1,6 @@
 # Public QR datasets
 
-The generator's checked-in [corpus](../generator/corpus.json) includes each distinct payload once. The scanner reads each original image at its published resolution. Python 3.9 or newer prepares the scanner data in the ignored `cache/` directory. After preparation, benchmarks run offline.
+The generator's checked-in [corpus](../generator/corpus.json) includes the distinct texts from the EU, OpenCV and Barcelona datasets. The scanner reads those images at their published resolutions. Python 3.9 or newer prepares those three datasets in the ignored `cache/` directory. The scanner loads the [web examples](../scanner/fixtures/web-qr/) directly from the checkout. After preparation, benchmarks run offline.
 
 From the repository root:
 
@@ -13,10 +13,10 @@ node benchmarks/scanner/export-frames.mjs /tmp/eu-frames --suite eu-dcc
 
 The scanner's usual prerequisites and native decoder instructions are in the [scanner README](../scanner/README.md). To rebuild generator payloads after a source update, pass `--update-corpus` to the preparation command.
 
-To prepare and benchmark all three public datasets together:
+To prepare and benchmark the EU, OpenCV and Barcelona datasets together:
 
 ```sh
-python3 benchmarks/datasets/prepare.py
+python3 benchmarks/datasets/prepare.py eu-dcc opencv barcelona
 npm run benchmark --prefix benchmarks/scanner -- --suite eu-dcc --suite opencv --suite barcelona --output /tmp/public-qr.json
 ```
 
@@ -47,3 +47,27 @@ Preparation downloads the 3.5 GB ZIP, checks its published SHA-256, and builds t
 To run just the print/capture experiment, use `--suite barcelona --range 360439-362310`. The archive contains 1,872 PNGs in `batch3/channel_2`. This includes the capture conditions and their controls. One black-and-white reference, `batch1/qr/qr_209_6.png`, declares a 51 by 51 PNG header for 41 by 41 pixel data. Its prepared copy corrects the header dimensions and checksum and records the correction in the result row. The compressed pixels are preserved.
 
 Ismael Benito-Altamirano, David Martínez-Carpena, Olga Casals, Cristian Fàbrega, Andreas Waag, and J. Daniel Prades. *A dataset of color QR Codes generated using back-compatible and random colorization algorithms exposed to different illumination-capture channel conditions*, version 2. [Mendeley Data](https://doi.org/10.17632/35kj4v96cm.2) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+## Artistic and damaged QR codes from the web
+
+The `web-qr` scanner suite reads [162 checked-in PNGs](../scanner/fixtures/web-qr/). Each filename is the case ID plus `.png`. The [fixture manifest](../scanner/fixtures/web-qr/cases.json) records the order, source URL and SHA-384 checksum of each original.
+
+| Source | Images | Verified payloads (images) |
+| --- | ---: | ---: |
+| [Crafting QR Codes](https://kylezhe.ng/writes/crafting-qr-codes) | 48 | 41 |
+| [Dithered QR codes](https://www.andrewt.net/dithered-qr-codes/wtf/) | 5 | 5 |
+| [HumanQR repair article](https://www.humanqr.com/news/qr-code-not-scanning-well-try-to-help/) | 5 | 4 |
+| [HumanQR editor examples](https://app.humanqr.com/qr-editor/embed/?ref=humanqr.com) | 104 | 18 |
+
+The suite uses the articles' QR illustrations and photographs, plus every image in the editor's public [example catalog](https://app.humanqr.com/qr-editor/api/examples/) at the time of collection. Preparation uses the first frame of animations, renders SVGs at 512 pixels wide, applies EXIF orientation, composites transparency on white and fits large rasters within 1,600 by 1,600 pixels while preserving aspect ratio.
+
+The manifest records the readers that corroborated each exact UTF-8 payload. Some references used added margins, inversion or contrast adjustment to recover the label. The benchmark always scans the prepared image. Three photographs or processing stages of the same worn tag inherit the verified text of HumanQR's repaired example. Payloads are stored as SHA-384 digests because the photographs include personal tags and product labels. Each reported occurrence must match, including multiplicity. The 94 images with unverified text or code counts still run through every scanner and their outputs are available in the local JSON. Only the 68 labeled images contribute to accuracy.
+
+The benchmark and frame exporter read the checked-in PNGs offline.
+
+```sh
+npm run benchmark --prefix benchmarks/scanner -- --suite web-qr --output /tmp/web-qr.json
+node benchmarks/scanner/report.mjs /tmp/web-qr.json /tmp/web-qr.md
+```
+
+To rebuild the PNGs in place, run `python3 benchmarks/datasets/prepare.py web-qr` with Pillow (9.1 or newer, with WebP support) and `rsvg-convert` installed. To use local originals, add `--source DIRECTORY` with each asset saved under its URL basename. To select part of the manifest, pass an inclusive range such as `--suite web-qr --range 1-10` to the scanner or the frame exporter.

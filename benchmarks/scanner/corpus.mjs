@@ -5,15 +5,17 @@ import { fileURLToPath } from "node:url";
 import jpeg from "jpeg-js";
 import { PNG } from "pngjs";
 
-export async function* fixtureCases(suite, selectedIds) {
+export async function* fixtureCases(suite, selectedIds, range) {
   const directory = new URL(`./fixtures/${suite}/`, import.meta.url);
   const cases = JSON.parse(await readFile(new URL("cases.json", directory), "utf8"));
-  for (const item of cases) {
+  if (range && range.last > cases.length) throw new Error(`${suite} has only ${cases.length} images`);
+  const selected = range ? cases.slice(range.first - 1, range.last) : cases;
+  for (const item of selected) {
     if (selectedIds && !selectedIds.has(item.id)) continue;
     const bytes = await readFile(new URL(item.id + ".png", directory));
     const { width, height, data } = PNG.sync.read(bytes);
     yield {
-      ...item,
+      ...item, suite,
       frame: { width, height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) },
     };
   }
@@ -70,7 +72,7 @@ export async function* upstreamCases(directory = fileURLToPath(new URL("./fixtur
 }
 
 export const bundledSuites = ["synthetic", "large", "camera", "styled", "negative", "photos", "upstream"];
-export const datasetSuites = ["eu-dcc", "opencv", "barcelona"];
+export const datasetSuites = ["eu-dcc", "opencv", "barcelona", "web-qr"];
 
 export function datasetRange(value, suites) {
   if (value === undefined) return;
@@ -112,8 +114,8 @@ export async function* suiteCases(suites, zxingDirectory, range) {
   for (const suite of suites) {
     if (suite === "photos") yield* photoCases();
     else if (suite === "upstream") yield* upstreamCases(zxingDirectory);
+    else if (suite === "web-qr" || bundledSuites.includes(suite)) yield* fixtureCases(suite, undefined, range);
     else if (datasetSuites.includes(suite)) yield* datasetCases(suite, range);
-    else if (bundledSuites.includes(suite)) yield* fixtureCases(suite);
     else throw new Error("Unknown suite: " + suite);
   }
 }
