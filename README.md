@@ -28,10 +28,10 @@ for code in scanner.scan_rgba(&rgba, width, height)? {
 }
 ```
 
-The `scan` and `generate` features are both on by default. To build with only the scanner, select `scan`. For the generator alone, select `generate`.
+Both the scanner and generator are enabled by default. For a scanner-only build, keep `charsets` for non-UTF-8 text and `metadata` for segments and module grids. For the generator alone, select `generate`.
 
 ```toml
-oqr = { version = "0.1", default-features = false, features = ["scan"] }
+oqr = { version = "0.1", default-features = false, features = ["scan", "metadata", "charsets"] }
 ```
 
 ### JavaScript
