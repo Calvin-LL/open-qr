@@ -202,7 +202,7 @@ The expanded run measured size and readback. In the earlier 33-payload timing ru
 
 ## Scanner benchmark
 
-Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `579530f`, oqr returned the exact expected text on **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
+Thirteen decoders each scanned 3,059 labeled positive images, four negative controls and 94 web examples with unverified payloads. At scanner revision `6e32570`, oqr returned the exact expected text on **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
 
 | Decoder | Total (3,059) | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -251,7 +251,7 @@ Each column counts images whose complete payload the scanner recovered. The four
 | qrcode-reader 1.0.4 | 18 | 16 | 1 | 0 | 1 |
 | quircs-wasm 0.1.1 | 12 | 9 | 0 | 0 | 3 |
 
-On the 240 distortion frames, oqr took a median of 23.4 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
+On the 240 distortion frames, oqr took a median of 18.4 ms with one timed call per image. The earlier three-repeat run measured 21.1 ms. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## How the scanner works
 
