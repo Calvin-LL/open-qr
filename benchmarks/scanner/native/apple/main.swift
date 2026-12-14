@@ -1,10 +1,8 @@
-// Reads every image `export-frames.mjs` wrote with Apple's Vision framework,
-// the QR reader behind the iOS and macOS camera, and prints one JSON object:
-// file name to the texts found and the time each call took.
-//
-//   swiftc -O main.swift -o vision-scan && ./vision-scan <frames> <repeats>
+// Scan the PNGs from export-frames.mjs with Vision and emit one JSON record
+// per file. See the scanner benchmark guide for the iOS Simulator build.
 
 import CoreGraphics
+import CoreML
 import Foundation
 import ImageIO
 import Vision
@@ -17,6 +15,16 @@ struct Scan: Encodable {
 
 func read(_ image: CGImage) throws -> [String] {
     let request = VNDetectBarcodesRequest()
+    #if targetEnvironment(simulator)
+    // On iOS 27.2 Simulator the default device fails to initialize. Revisions
+    // 3 and 4 on CPU return no observations even for the clean control.
+    request.revision = VNDetectBarcodesRequestRevision2
+    for (stage, devices) in try request.supportedComputeStageDevices {
+        for case let .cpu(cpu) in devices {
+            request.setComputeDevice(.cpu(cpu), for: stage)
+        }
+    }
+    #endif
     request.symbologies = [.qr]
     try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
     return (request.results ?? []).compactMap { $0.payloadStringValue }
@@ -32,13 +40,11 @@ let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
     .filter { $0.hasSuffix(".png") }
     .sorted()
 
-var scans: [String: Scan] = [:]
-for file in files {
+func scanFile(_ file: String) -> Scan {
     guard let source = CGImageSourceCreateWithURL(directory.appendingPathComponent(file) as CFURL, nil),
           let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
     else {
-        scans[file] = Scan(texts: [], error: "could not load the image", ms: [])
-        continue
+        return Scan(texts: [], error: "could not load the image", ms: [])
     }
     var scan = Scan(texts: [], error: nil, ms: [])
     for pass in 0..<repeats {
@@ -51,7 +57,12 @@ for file in files {
         }
         scan.ms.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6)
     }
-    scans[file] = scan
+    return scan
+}
+
+var scans: [String: Scan] = [:]
+for file in files {
+    scans[file] = autoreleasepool { scanFile(file) }
 }
 
 let encoder = JSONEncoder()

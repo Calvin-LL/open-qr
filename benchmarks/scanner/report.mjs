@@ -32,10 +32,48 @@ function median(samples) {
   return sorted[Math.ceil(0.5 * sorted.length) - 1];
 }
 
+// Name the decoder and the binding used to call it. For mobile SDKs, the
+// language identifies the client that made the platform request.
+const languages = {
+  rxing: "Rust",
+  rqrr: "Rust",
+  java: "Java",
+  "zxing-cpp": "C++ via Python",
+  zbar: "C via Python",
+  opencv: "C++ via Python",
+  "apple-vision": "Swift",
+  "ml-kit": "Kotlin",
+  "qr-scanner-wechat": "C++ via Wasm",
+  "zxing-wasm": "C++ via Wasm",
+  "@undecaf/zbar-wasm": "C via Wasm",
+  "quircs-wasm": "Rust via Wasm",
+};
+
+function isOqr(name) {
+  return name === "oqr" || name.startsWith("oqr-rust");
+}
+
+function language(name) {
+  if (isOqr(name)) return;
+  return languages[name] ?? (native[name] ? undefined : "JavaScript");
+}
+
+// Older result files included the binding in the saved display names.
+function readerName(name, short = false) {
+  if (name === "oqr") return "oqr";
+  if (!native[name]) return short ? name : name + " " + metadata.versions[name];
+  const title = short ? native[name].chartLabel : native[name].label;
+  if (!isOqr(name) && !languages[name]) return title;
+  return title.replace("oqr (Rust, ", "oqr (").replace(/ \((Rust|Java|Python)\)$/, "");
+}
+
 function label(name) {
-  if (name === "oqr") return "**oqr (Wasm)**";
-  if (name === "oqr-rust") return "**" + native[name].label + "**";
-  return native[name]?.label ?? name + " " + metadata.versions[name];
+  const title = readerName(name);
+  if (isOqr(name)) return "**" + title + "**";
+  const lang = language(name);
+  if (!lang) return title;
+  if (title.endsWith(")")) return title.slice(0, -1) + ", " + lang + ")";
+  return title + " (" + lang + ")";
 }
 
 const negatives = totals.negative;
@@ -45,7 +83,10 @@ function labeledImages(suite) {
 
 const positives = suites.reduce((sum, [suite]) => sum + labeledImages(suite), 0);
 const unlabeled = suites.reduce((sum, [suite]) => sum + (totals[suite].unlabeled ?? 0), 0);
+// Keep the Wasm result for Node-only reports. Use native oqr in a combined run.
+const hasRust = Object.keys(native).some(name => name.startsWith("oqr-rust"));
 const decoders = Object.keys(Object.values(totals)[0].hits)
+  .filter(name => name !== "oqr" || !hasRust)
   .map(name => ({ name, total: suites.reduce((sum, [suite]) => sum + totals[suite].hits[name], 0) }))
   .sort((a, b) => b.total - a.total);
 
@@ -67,7 +108,8 @@ if (means) {
   // Only compare readers timed from in-memory color pixels on the same host.
   const points = decoders.filter(({ name }) => comparable(name))
     .map(({ name, total }) => ({
-      name: native[name]?.chartLabel ?? (name === "oqr" ? "oqr (Wasm)" : name),
+      name: readerName(name, true),
+      language: language(name),
       ms: means.get(name), total,
     }));
   const file = outputFile ? parse(reportPath).name + "-frontier.svg" : "frontier.svg";
@@ -91,7 +133,7 @@ const header = [
 ];
 const lines = decoders.map(({ name, total }) => [
   label(name),
-  name === "oqr" || name === "oqr-rust" ? "**" + total + "**" : total,
+  isOqr(name) ? "**" + total + "**" : total,
   ...(positives ? [(100 * total / positives).toFixed(1) + "%"] : []),
   ...(means ? [timing(name, means.get(name), 2)] : []),
   ...suites.map(([suite]) => totals[suite].hits[name]),
@@ -109,6 +151,7 @@ const markdown = [
   "",
   `Each score counts images that match the [expected text](README.md#scoring-and-timing). The benchmark ran on ${metadata.cpu} (${metadata.platform} ${metadata.arch}) with Node ${metadata.node}, ${metadata.repeats} timed call${metadata.repeats === 1 ? "" : "s"} per image and oqr at revision \`${metadata.revision.slice(0, 7)}\`.`,
   "",
+  ...(metadata.baselineRevision ? [`The oqr and iOS Vision measurements use the same frames as the other readers, whose results come from the run at \`${metadata.baselineRevision.slice(0, 7)}\`.`, ""] : []),
   ...(metadata.range ? [`Selected dataset images ${metadata.range.first} through ${metadata.range.last}, inclusive.`, ""] : []),
   ...chart,
   table,
@@ -121,12 +164,13 @@ const markdown = [
   ...(Object.keys(native).length === 0 ? [] : [
     "",
     ...(Object.values(native).some(decoder => !decoder.chartLabel) ? [
-      "\\* The chart excludes starred timings because the platform APIs use different inputs or execution environments.",
+      "\\* The chart excludes starred entries because their inputs or execution environments differ from the desktop benchmark.",
       "",
     ] : []),
     "### Readers outside Node",
     "",
-    ...Object.values(native).map(({ label, note }) => `- **${label}** ${note}`),
+    ...decoders.filter(({ name }) => native[name])
+      .map(({ name }) => `- **${readerName(name)}** ${native[name].note}`),
   ]),
   "",
 ].join("\n");

@@ -1,5 +1,5 @@
 // Run one Rust reader over the lossless RGBA frames from export-frames.mjs.
-use oqr::scan::Scanner;
+use oqr::scan::{Effort, ScanOptions, Scanner};
 use rxing::common::HybridBinarizer;
 use rxing::multi::{MultipleBarcodeReader, qrcode::QRCodeMultiReader};
 use rxing::{BinaryBitmap, DecodeHints, Exceptions, Luma8LuminanceSource};
@@ -9,7 +9,7 @@ use std::fs::File;
 use std::time::Instant;
 
 enum Reader {
-    Oqr(Scanner),
+    Oqr(Scanner, ScanOptions),
     Rxing(QRCodeMultiReader),
     Rqrr,
 }
@@ -19,8 +19,8 @@ impl Reader {
         // Same luminance weights as ZXing's RGBLuminanceSource.
         let gray = |p: &[u8]| ((p[0] as u16 + 2 * p[1] as u16 + p[2] as u16) / 4) as u8;
         match self {
-            Self::Oqr(scanner) => Ok(scanner
-                .scan_rgba(rgba, width, height)?
+            Self::Oqr(scanner, options) => Ok(scanner
+                .scan_rgba_with(rgba, width, height, options)?
                 .iter()
                 .map(|code| code.text())
                 .collect()),
@@ -61,10 +61,26 @@ impl Reader {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let mut reader = match args.next().as_deref() {
-        Some("oqr") => Reader::Oqr(Scanner::load()?),
+        Some("oqr") => Reader::Oqr(Scanner::load()?, ScanOptions::default()),
+        Some("oqr-medium") => Reader::Oqr(
+            Scanner::load()?,
+            ScanOptions {
+                effort: Effort::Medium,
+            },
+        ),
+        Some("oqr-low") => Reader::Oqr(
+            Scanner::load()?,
+            ScanOptions {
+                effort: Effort::Low,
+            },
+        ),
         Some("rxing") => Reader::Rxing(QRCodeMultiReader::new()),
         Some("rqrr") => Reader::Rqrr,
-        _ => return Err("usage: oqr-scanner-bench <oqr|rxing|rqrr> <frames>".into()),
+        _ => {
+            return Err(
+                "usage: oqr-scanner-bench <oqr|oqr-medium|oqr-low|rxing|rqrr> <frames>".into(),
+            );
+        }
     };
     let directory = std::path::PathBuf::from(args.next().ok_or("expected frames directory")?);
     let manifest: Vec<serde_json::Value> =
