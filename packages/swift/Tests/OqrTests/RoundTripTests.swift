@@ -69,9 +69,16 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(qrCode.maskPattern(), 3)
 
         let image = try rgba(png: qrCode.png(size: 600))
-        let codes = try QrScanner().scanRgba(
+        let scanner = try QrScanner()
+        let codes = try scanner.scanRgba(
             pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
         XCTAssertEqual(codes.first?.text, "https://example.com/menu")
+        for effort in [Effort.low, Effort.medium, Effort.high] {
+            let found = try scanner.scanRgba(
+                pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height),
+                options: ScanOptions(effort: effort))
+            XCTAssertEqual(found.first?.text, "https://example.com/menu")
+        }
     }
 
     func testBytesRoundTripThroughStridedGray() throws {

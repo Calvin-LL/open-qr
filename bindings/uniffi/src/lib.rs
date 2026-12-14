@@ -317,6 +317,47 @@ fn scanned(codes: Result<Vec<scan::Code>, String>) -> Result<Vec<ScannedCode>, O
         .collect())
 }
 
+/// How hard the scanner works on difficult, distorted, or empty frames.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Enum)]
+pub enum Effort {
+    /// Fast mode for live camera feeds and high-throughput scanning.
+    Low,
+    /// Near-maximum accuracy while skipping empty-frame full-frame sweeps and
+    /// per-channel RGB re-scans.
+    Medium,
+    /// Maximum recall with every recovery pass enabled. This is the default.
+    #[default]
+    High,
+}
+
+impl From<Effort> for scan::Effort {
+    fn from(effort: Effort) -> Self {
+        match effort {
+            Effort::Low => Self::Low,
+            Effort::Medium => Self::Medium,
+            Effort::High => Self::High,
+        }
+    }
+}
+
+/// Settings for a single scan call. Every field has a default, so only the
+/// ones that differ need to be given.
+#[derive(Debug, Clone, Default, uniffi::Record)]
+pub struct ScanOptions {
+    /// How hard the scanner works before giving up on a frame. Left out, it
+    /// is `High`.
+    #[uniffi(default = None)]
+    pub effort: Option<Effort>,
+}
+
+impl ScanOptions {
+    fn into_core(self) -> scan::ScanOptions {
+        scan::ScanOptions {
+            effort: self.effort.unwrap_or(Effort::High).into(),
+        }
+    }
+}
+
 /// Finds and reads the QR codes in images. Loading the networks takes a
 /// moment, so make one scanner and reuse it for every frame. It can be
 /// shared between threads.
@@ -335,11 +376,13 @@ impl Scanner {
 
     /// Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
     /// rows packed one after another. Alpha is ignored.
+    #[uniffi::method(default(options))]
     pub fn scan_rgba(
         &self,
         pixels: Vec<u8>,
         width: u32,
         height: u32,
+        options: ScanOptions,
     ) -> Result<Vec<ScannedCode>, OqrError> {
         let (width, height) = (width as usize, height as usize);
         let expected = width
@@ -352,19 +395,22 @@ impl Scanner {
                 pixels.len()
             )));
         }
-        scanned(self.inner.scan_rgba(&pixels, width, height))
+        let opts = options.into_core();
+        scanned(self.inner.scan_rgba_with(&pixels, width, height, &opts))
     }
 
     /// Scans an image of 1 byte a pixel, such as the Y plane of a camera
     /// frame. Each row starts `row_stride` bytes after the one before it,
     /// which is `width` when rows have no padding. The last row may stop
     /// after its `width` pixels.
+    #[uniffi::method(default(options))]
     pub fn scan_gray(
         &self,
         pixels: Vec<u8>,
         width: u32,
         height: u32,
         row_stride: u32,
+        options: ScanOptions,
     ) -> Result<Vec<ScannedCode>, OqrError> {
         let (width, height, row_stride) = (width as usize, height as usize, row_stride as usize);
         if width == 0 || height == 0 {
@@ -387,12 +433,13 @@ impl Scanner {
                 pixels.len()
             )));
         }
+        let opts = options.into_core();
         scanned(if row_stride == width {
             self.inner
-                .scan_gray(&pixels[..width * height], width, height)
+                .scan_gray_with(&pixels[..width * height], width, height, &opts)
         } else {
             self.inner
-                .scan_gray_strided(&pixels, width, height, row_stride)
+                .scan_gray_strided_with(&pixels, width, height, row_stride, &opts)
         })
     }
 }
@@ -418,7 +465,9 @@ mod tests {
         assert!(qr_code.svg().starts_with("<svg"));
 
         let scanner = Scanner::new().unwrap();
-        let codes = scanner.scan_rgba(rgba(&qr_code, 400), 400, 400).unwrap();
+        let codes = scanner
+            .scan_rgba(rgba(&qr_code, 400), 400, 400, ScanOptions::default())
+            .unwrap();
         assert_eq!(codes.len(), 1);
         let code = &codes[0];
         assert_eq!(code.text, "hello from oqr");
@@ -453,8 +502,23 @@ mod tests {
         assert_eq!(qr_code.mask_pattern(), 3);
 
         let scanner = Scanner::new().unwrap();
-        let codes = scanner.scan_rgba(rgba(&qr_code, 600), 600, 600).unwrap();
+        let codes = scanner
+            .scan_rgba(rgba(&qr_code, 600), 600, 600, ScanOptions::default())
+            .unwrap();
         assert_eq!(codes[0].text, "https://example.com/menu");
+        for effort in [Effort::Low, Effort::Medium, Effort::High] {
+            let codes = scanner
+                .scan_rgba(
+                    rgba(&qr_code, 600),
+                    600,
+                    600,
+                    ScanOptions {
+                        effort: Some(effort),
+                    },
+                )
+                .unwrap();
+            assert_eq!(codes[0].text, "https://example.com/menu");
+        }
     }
 
     #[test]
@@ -473,11 +537,25 @@ mod tests {
 
         let scanner = Scanner::new().unwrap();
         let from_padded = scanner
-            .scan_gray(padded, width as u32, height as u32, row_stride as u32)
+            .scan_gray(
+                padded,
+                width as u32,
+                height as u32,
+                row_stride as u32,
+                ScanOptions::default(),
+            )
             .unwrap();
         assert_eq!(from_padded[0].bytes, message);
         let from_packed = scanner
-            .scan_gray(packed, width as u32, height as u32, width as u32)
+            .scan_gray(
+                packed,
+                width as u32,
+                height as u32,
+                width as u32,
+                ScanOptions {
+                    effort: Some(Effort::Low),
+                },
+            )
             .unwrap();
         assert_eq!(from_packed[0].bytes, message);
     }
@@ -538,22 +616,24 @@ mod tests {
         let invalid = |result: Result<Vec<ScannedCode>, OqrError>| {
             matches!(result, Err(OqrError::InvalidArgument(_)))
         };
-        assert!(invalid(scanner.scan_rgba(vec![0; 399], 10, 10)));
-        assert!(invalid(scanner.scan_rgba(vec![], 0, 0)));
-        assert!(invalid(scanner.scan_gray(vec![0; 99], 10, 10, 10)));
-        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 9)));
-        assert!(invalid(scanner.scan_gray(vec![0; 117], 10, 10, 12)));
-        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 0)));
-        assert!(invalid(scanner.scan_gray(vec![0; 16], 0, 4, 4)));
+        let opts = ScanOptions::default();
+        assert!(invalid(scanner.scan_rgba(vec![0; 399], 10, 10, opts.clone())));
+        assert!(invalid(scanner.scan_rgba(vec![], 0, 0, opts.clone())));
+        assert!(invalid(scanner.scan_gray(vec![0; 99], 10, 10, 10, opts.clone())));
+        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 9, opts.clone())));
+        assert!(invalid(scanner.scan_gray(vec![0; 117], 10, 10, 12, opts.clone())));
+        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 0, opts.clone())));
+        assert!(invalid(scanner.scan_gray(vec![0; 16], 0, 4, 4, opts.clone())));
         assert!(invalid(scanner.scan_gray(
             vec![0; 16],
             u32::MAX,
             u32::MAX,
-            u32::MAX
+            u32::MAX,
+            opts.clone(),
         )));
         assert!(
             scanner
-                .scan_gray(vec![0; 118], 10, 10, 12)
+                .scan_gray(vec![0; 118], 10, 10, 12, opts)
                 .unwrap()
                 .is_empty()
         );

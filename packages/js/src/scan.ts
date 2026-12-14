@@ -191,6 +191,17 @@ export interface Segment {
   readonly applicationIndicator?: number;
 }
 
+/**
+ * How hard the scanner works on difficult, distorted, or empty frames.
+ * Defaults to `"high"`.
+ */
+export type Effort = "low" | "medium" | "high";
+
+export interface ScanOptions {
+  /** How hard the scanner works before giving up on a frame. Defaults to `"high"`. */
+  effort?: Effort;
+}
+
 export class Scanner {
   private scratch?: ScratchCanvas;
 
@@ -228,10 +239,10 @@ export class Scanner {
    * Finds and decodes every QR code in an image, a canvas, a video frame or
    * raw RGBA pixels.
    */
-  scan(input: ImageSource): Code[] {
+  scan(input: ImageSource, options?: ScanOptions): Code[] {
     const imageData = getImageData(input, () => this.getScratchCanvas());
     return this.wasm
-      .scan(imageData.data, imageData.width, imageData.height)
+      .scan(imageData.data, imageData.width, imageData.height, options?.effort)
       .map((code) => ({ ...code, imageData }));
   }
 }

@@ -105,6 +105,9 @@ def test_options(scanner: oqr.Scanner) -> None:
 
     pixels, width, height = decode_rgba_png(qr_code.png(600))
     assert scanner.scan_rgba(pixels, width, height)[0].text == "https://example.com/menu"
+    for effort in (oqr.Effort.LOW, oqr.Effort.MEDIUM, oqr.Effort.HIGH):
+        codes = scanner.scan_rgba(pixels, width, height, oqr.ScanOptions(effort=effort))
+        assert codes[0].text == "https://example.com/menu"
 
 
 def test_bytes_round_trip_through_strided_gray(scanner: oqr.Scanner) -> None:

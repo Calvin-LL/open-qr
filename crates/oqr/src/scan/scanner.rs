@@ -117,6 +117,34 @@ pub fn decode_bytes(bytes: &[u8], charset: &str) -> String {
     String::from_utf8_lossy(content).into_owned()
 }
 
+/// How hard the scanner works on difficult, distorted, or empty frames.
+///
+/// Higher effort recovers more damaged, curved, blurred, and low-contrast
+/// symbols at the cost of higher latency, especially on frames where no code
+/// is found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Effort {
+    /// Neural detector with a single fast binarizer and subpixel grayscale
+    /// resampling. Best for live camera feeds and high-throughput scanning.
+    Low,
+    /// Full per-candidate recovery (super-resolution, all binarizers, curved
+    /// and tilted decoders, damaged-finder recovery, and multi-code passes),
+    /// skipping empty-frame full-frame sweeps and per-channel RGB re-scans.
+    Medium,
+    /// Every recovery pass, including empty-frame full-frame fallbacks and
+    /// per-channel RGB re-scans. This is the default.
+    #[default]
+    High,
+}
+
+/// Settings for a single scan call.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ScanOptions {
+    /// How hard the scanner works before giving up on a frame. Defaults to
+    /// [`Effort::High`].
+    pub effort: Effort,
+}
+
 struct DecodeState {
     reader: QRCodeReader,
     block: UnicomBlock,
@@ -136,6 +164,7 @@ impl DecodeState {
         width: usize,
         height: usize,
         projective: bool,
+        binarizers: &[BinarizerKind],
     ) -> (
         Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
@@ -145,7 +174,7 @@ impl DecodeState {
         }
         self.block.reset_for(height, width);
         self.reader.clear_candidates();
-        for kind in BinarizerKind::ROTATE_ORDER {
+        for &kind in binarizers {
             let source = ImgSource::new(Arc::clone(&pixels), width, height);
             let mut binarizer = Binarizer::new(source, kind);
             let results = if projective {
@@ -182,11 +211,16 @@ impl DecodeState {
         pixels: Arc<Vec<u8>>,
         width: usize,
         height: usize,
+        effort: Effort,
     ) -> (
         Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
     ) {
-        self.decode_image_with(pixels, width, height, false)
+        let binarizers: &[BinarizerKind] = match effort {
+            Effort::Low => &[BinarizerKind::Hybrid],
+            Effort::Medium | Effort::High => &BinarizerKind::ROTATE_ORDER,
+        };
+        self.decode_image_with(pixels, width, height, false, binarizers)
     }
 
     fn decode_image_projective(
@@ -198,7 +232,7 @@ impl DecodeState {
         Option<Vec<(DecodeResult, [crate::scan::wxing::result::ResultPoint; 4])>>,
         Vec<GridCandidate>,
     ) {
-        self.decode_image_with(pixels, width, height, true)
+        self.decode_image_with(pixels, width, height, true, &BinarizerKind::ROTATE_ORDER)
     }
 
     fn wrap_single_result(
@@ -361,8 +395,18 @@ impl Scanner {
     }
 
     pub fn scan_gray(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
+        self.scan_gray_with(gray, width, height, &ScanOptions::default())
+    }
+
+    pub fn scan_gray_with(
+        &self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        options: &ScanOptions,
+    ) -> Result<Vec<Code>, String> {
         let mut unused = Vec::new();
-        self.scan_gray_inner(gray, width, height, None, &mut unused)
+        self.scan_gray_inner(gray, width, height, options.effort, None, &mut unused)
     }
 
     fn scan_gray_inner(
@@ -370,10 +414,31 @@ impl Scanner {
         gray: &[u8],
         width: usize,
         height: usize,
+        effort: Effort,
         save_candidates: Option<bool>,
         saved: &mut Vec<(f32, f32, f32, GridCandidate)>,
     ) -> Result<Vec<Code>, String> {
         let collect = save_candidates.unwrap_or(false);
+        if effort != Effort::High && width >= 21 && height >= 21 && width.max(height) <= 180 {
+            if width.checked_mul(height) != Some(gray.len()) {
+                return Err("Image dimensions do not match the grayscale buffer".into());
+            }
+            let mut decode = self
+                .decode
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let mut codes = Vec::new();
+            decode_small_image(
+                &mut decode,
+                gray,
+                width,
+                height,
+                effort,
+                &mut codes,
+                if collect { Some(saved) } else { None },
+            );
+            return Ok(codes);
+        }
         let candidates = self.models.detect(gray, width, height)?;
         let mut decode = self
             .decode
@@ -387,6 +452,7 @@ impl Scanner {
                 width,
                 height,
                 &candidates,
+                effort,
                 &mut codes,
                 if collect { Some(saved) } else { None },
             )?;
@@ -404,10 +470,11 @@ impl Scanner {
                     gray,
                     width,
                     height,
+                    effort,
                     &mut codes,
                     if collect { Some(saved) } else { None },
                 );
-            } else {
+            } else if effort == Effort::High {
                 // When the neural detector finds nothing (for example circular
                 // or dotted finder patterns, or very low contrast) or only
                 // boxes a fragment of a larger symbol, try classical +
@@ -436,7 +503,7 @@ impl Scanner {
         // below the confidence threshold. Erase already-decoded polygons on a
         // scratch copy and re-detect until no new symbols appear, decoding on
         // the masked image so already-found codes do not shadow remaining ones.
-        if codes.len() >= 2 {
+        if effort != Effort::Low && codes.len() >= 2 {
             let mut masked = gray.to_vec();
             let mut masked_count = 0usize;
             for _ in 0..4 {
@@ -459,6 +526,7 @@ impl Scanner {
                     width,
                     height,
                     &fresh,
+                    effort,
                     &mut codes,
                     None,
                 )?;
@@ -478,10 +546,12 @@ impl Scanner {
         width: usize,
         height: usize,
         candidates: &[Corners],
+        effort: Effort,
         codes: &mut Vec<Code>,
         mut saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
     ) -> Result<(), String> {
         const MAX_HEAVY_FALLBACKS: usize = 4;
+        let allow_heavy = effort != Effort::Low;
         let mut heavy_fallbacks = 0usize;
         let mut seen_crops: Vec<(i32, i32, usize, usize)> = Vec::new();
         let mut frame_finders: Vec<(FinderPattern, bool)> = Vec::new();
@@ -507,6 +577,9 @@ impl Scanner {
                 Vec::new();
             let mut crop_finders: Vec<(FinderPattern, bool)> = Vec::new();
             for &scale in scale_list(cw, ch) {
+                if effort == Effort::Low && scale == 2.0 {
+                    continue;
+                }
                 let (pixels, w, h) = if scale == 1.0 {
                     (Arc::clone(&crop_pixels), cw, ch)
                 } else if scale == 2.0 && cw * ch < 160 * 160 {
@@ -529,7 +602,7 @@ impl Scanner {
                         h,
                     )
                 };
-                let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+                let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h, effort);
                 if let Some(results) = results {
                     push_results(codes, results, scale, crop_x as f32, crop_y as f32);
                     decoded_candidate = true;
@@ -543,20 +616,22 @@ impl Scanner {
                     decoded_candidate = true;
                     break;
                 }
-                merge_full_finders(
-                    &mut crop_finders,
-                    decode.reader.take_finders(),
-                    scale,
-                    crop_x as f32,
-                    crop_y as f32,
-                );
+                if allow_heavy {
+                    merge_full_finders(
+                        &mut crop_finders,
+                        decode.reader.take_finders(),
+                        scale,
+                        crop_x as f32,
+                        crop_y as f32,
+                    );
+                }
                 if scale >= 1.0 {
                     scaled_crops.push((scale, pixels, w, h, grid_cands));
                 } else if !grid_cands.is_empty() {
                     downscaled_crops.push((scale, pixels, w, h, grid_cands));
                 }
             }
-            if !decoded_candidate && heavy_fallbacks < MAX_HEAVY_FALLBACKS {
+            if !decoded_candidate && allow_heavy && heavy_fallbacks < MAX_HEAVY_FALLBACKS {
                 heavy_fallbacks += 1;
                 // Soft-decision skewed-threshold + RS erasure retry on saved
                 // homographies after all primary scales have been attempted.
@@ -593,7 +668,8 @@ impl Scanner {
                         }
                         let pixels =
                             Arc::new(resize(&crop_pixels, cw, ch, w, h, Interpolation::Area));
-                        let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+                        let (results, grid_cands) =
+                            decode.decode_image(Arc::clone(&pixels), w, h, effort);
                         if let Some(results) = results {
                             push_results(codes, results, scale, crop_x as f32, crop_y as f32);
                             decoded_candidate = true;
@@ -609,7 +685,7 @@ impl Scanner {
                             let (pad_data, pw, ph) = pad_quiet_zone(&pixels, w, h, pad);
                             let pad_pixels = Arc::new(pad_data);
                             let (results, pad_cands) =
-                                decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
+                                decode.decode_image(Arc::clone(&pad_pixels), pw, ph, effort);
                             let pad_decoded = results.or_else(|| {
                                 decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands)
                             });
@@ -679,7 +755,7 @@ impl Scanner {
                     {
                         let exp_pixels = Arc::new(exp_data);
                         let (results, exp_cands) =
-                            decode.decode_image(Arc::clone(&exp_pixels), ew, eh);
+                            decode.decode_image(Arc::clone(&exp_pixels), ew, eh, effort);
                         if let Some(results) = results {
                             push_results(codes, results, 1.0, ex as f32, ey as f32);
                             decoded_candidate = true;
@@ -706,7 +782,7 @@ impl Scanner {
                         let px = crop_x - pad as i32;
                         let py = crop_y - pad as i32;
                         let (results, pad_cands) =
-                            decode.decode_image(Arc::clone(&pad_pixels), pw, ph);
+                            decode.decode_image(Arc::clone(&pad_pixels), pw, ph, effort);
                         if let Some(results) = results {
                             push_results(codes, results, 1.0, px as f32, py as f32);
                             decoded_candidate = true;
@@ -724,13 +800,15 @@ impl Scanner {
                 }
             }
             if !decoded_candidate {
-                let has_intact_three_finders = scaled_crops
-                    .iter()
-                    .chain(downscaled_crops.iter())
-                    .any(|(_, _, _, _, gc)| gc.first().is_some_and(|c| c.score >= 0.85));
-                if !has_intact_three_finders && !crop_finders.is_empty() {
-                    merge_full_finders(&mut frame_finders, crop_finders, 1.0, 0.0, 0.0);
-                    need_two_finder = true;
+                if allow_heavy {
+                    let has_intact_three_finders = scaled_crops
+                        .iter()
+                        .chain(downscaled_crops.iter())
+                        .any(|(_, _, _, _, gc)| gc.first().is_some_and(|c| c.score >= 0.85));
+                    if !has_intact_three_finders && !crop_finders.is_empty() {
+                        merge_full_finders(&mut frame_finders, crop_finders, 1.0, 0.0, 0.0);
+                        need_two_finder = true;
+                    }
                 }
                 if let Some(ref mut out_saved) = saved {
                     for (scale, _, _, _, grid_cands) in
@@ -743,7 +821,7 @@ impl Scanner {
                 }
             }
         }
-        if need_two_finder && width.min(height) > 64 && frame_finders.len() >= 2 {
+        if allow_heavy && need_two_finder && width.min(height) > 64 && frame_finders.len() >= 2 {
             // Run full-frame two-finder recovery at most once per frame on
             // merged finders from failed candidates lacking a strong 3-finder
             // homography, avoiding repeated full-frame searches on multi-box scenes.
@@ -761,8 +839,19 @@ impl Scanner {
         height: usize,
         row_stride: usize,
     ) -> Result<Vec<Code>, String> {
+        self.scan_gray_strided_with(frame, width, height, row_stride, &ScanOptions::default())
+    }
+
+    pub fn scan_gray_strided_with(
+        &self,
+        frame: &[u8],
+        width: usize,
+        height: usize,
+        row_stride: usize,
+        options: &ScanOptions,
+    ) -> Result<Vec<Code>, String> {
         if width == row_stride {
-            return self.scan_gray(frame, width, height);
+            return self.scan_gray_with(frame, width, height, options);
         }
         let mut guard = self
             .gray_buf
@@ -776,13 +865,24 @@ impl Scanner {
         for (dst, src) in packed.chunks_exact_mut(width).zip(frame.chunks(row_stride)) {
             dst.copy_from_slice(&src[..width]);
         }
-        self.scan_gray(packed, width, height)
+        self.scan_gray_with(packed, width, height, options)
     }
 
     pub fn scan_rgba(&self, rgba: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
+        self.scan_rgba_with(rgba, width, height, &ScanOptions::default())
+    }
+
+    pub fn scan_rgba_with(
+        &self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+        options: &ScanOptions,
+    ) -> Result<Vec<Code>, String> {
         if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
             return Err("RGBA buffer length does not match the image dimensions".into());
         }
+        let effort = options.effort;
         let pixels = width * height;
         let mut guard = self
             .gray_buf
@@ -794,7 +894,8 @@ impl Scanner {
         let gray = &mut guard[..pixels];
         rgba_to_gray_into(rgba, gray);
         let mut saved_cands = Vec::new();
-        let codes = self.scan_gray_inner(gray, width, height, Some(true), &mut saved_cands)?;
+        let codes =
+            self.scan_gray_inner(gray, width, height, effort, Some(true), &mut saved_cands)?;
         if !codes.is_empty() || width < 21 || height < 21 {
             return Ok(codes);
         }
@@ -819,6 +920,10 @@ impl Scanner {
             }
         }
 
+        if effort == Effort::Low {
+            return Ok(codes);
+        }
+
         let mut order: [(u8, usize); 3] = [
             (stats.ranges[0], 0),
             (stats.ranges[1], 1),
@@ -828,12 +933,19 @@ impl Scanner {
 
         if width.max(height) <= 180 {
             let (best_range, best_ch) = order[0];
-            if best_range >= 12 && best_range > stats.gray_range {
+            if effort == Effort::High && best_range >= 12 && best_range > stats.gray_range {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[best_ch];
                 }
                 let mut ch_cands = Vec::new();
-                let ch_codes = self.scan_gray_inner(gray, width, height, Some(true), &mut ch_cands)?;
+                let ch_codes = self.scan_gray_inner(
+                    gray,
+                    width,
+                    height,
+                    effort,
+                    Some(true),
+                    &mut ch_cands,
+                )?;
                 if !ch_codes.is_empty() {
                     return Ok(ch_codes);
                 }
@@ -868,6 +980,7 @@ impl Scanner {
                     gray,
                     width,
                     height,
+                    effort,
                     &mut out,
                     Some(&mut extra_cands),
                 );
@@ -881,7 +994,11 @@ impl Scanner {
                     }
                 }
             }
-            if extra_cands.is_empty() && saved_cands.is_empty() && best_range >= 12 {
+            if effort == Effort::High
+                && extra_cands.is_empty()
+                && saved_cands.is_empty()
+                && best_range >= 12
+            {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[best_ch];
                 }
@@ -890,6 +1007,7 @@ impl Scanner {
                     gray,
                     width,
                     height,
+                    effort,
                     &mut out,
                     Some(&mut extra_cands),
                 );
@@ -906,13 +1024,18 @@ impl Scanner {
             return Ok(codes);
         }
 
+        if effort != Effort::High {
+            return Ok(codes);
+        }
+
         let (best_range, best_ch) = order[0];
         if best_range >= 24 && u32::from(best_range) * 2 > u32::from(stats.gray_range) * 3 {
             for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                 *dst = p[best_ch];
             }
             let mut extra_cands = Vec::new();
-            let codes = self.scan_gray_inner(gray, width, height, Some(true), &mut extra_cands)?;
+            let codes =
+                self.scan_gray_inner(gray, width, height, effort, Some(true), &mut extra_cands)?;
             if !codes.is_empty() {
                 return Ok(codes);
             }
@@ -1159,7 +1282,8 @@ fn decode_full_frame_fallback(
                 scale,
             )
         };
-        let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h);
+        let (results, grid_cands) =
+            decode.decode_image(Arc::clone(&pixels), w, h, Effort::High);
         if let Some(results) = results {
             push_results(codes, results, scale, 0.0, 0.0);
             return;
@@ -1181,6 +1305,7 @@ fn decode_small_image(
     gray: &[u8],
     width: usize,
     height: usize,
+    effort: Effort,
     codes: &mut Vec<Code>,
     saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
 ) {
@@ -1220,8 +1345,11 @@ fn decode_small_image(
         }
     }
     let pixels = Arc::new(padded);
-    let (results, cands) = decode.decode_image(Arc::clone(&pixels), pw, ph);
-    let decoded = results.or_else(|| decode.decode_grayscale(&pixels, pw, ph, &cands));
+    let (results, cands) = decode.decode_image(Arc::clone(&pixels), pw, ph, effort);
+    let decoded = results.or_else(|| match effort {
+        Effort::Low => decode.decode_grayscale_fast(&pixels, pw, ph, &cands),
+        Effort::Medium | Effort::High => decode.decode_grayscale(&pixels, pw, ph, &cands),
+    });
     if let Some(results) = decoded {
         let scale = factor as f32;
         let offset = -(pad as f32) / scale;
@@ -1480,5 +1608,62 @@ mod tests {
         let codes = scanner.scan_gray(&gray, w, h).unwrap();
         assert_eq!(codes.len(), 1);
         assert_eq!(codes[0].text(), payload);
+
+        // Two-finder recovery runs at Medium and High, and is skipped at Low.
+        let medium = scanner
+            .scan_gray_with(
+                &gray,
+                w,
+                h,
+                &ScanOptions {
+                    effort: Effort::Medium,
+                },
+            )
+            .unwrap();
+        assert_eq!(medium.len(), 1);
+        assert_eq!(medium[0].text(), payload);
+
+        let low = scanner
+            .scan_gray_with(
+                &gray,
+                w,
+                h,
+                &ScanOptions {
+                    effort: Effort::Low,
+                },
+            )
+            .unwrap();
+        assert!(low.is_empty());
+    }
+
+    #[cfg(feature = "generate")]
+    #[test]
+    fn effort_levels_decode_clean_and_small_codes() {
+        use crate::generate::qr_code::QrCode;
+        use crate::generate::{GenerateQrCodeInput, InputData};
+
+        let payload = "https://EXAMPLE.COM/effort";
+        let input = GenerateQrCodeInput::new(InputData::Text(payload.to_owned()));
+        let qr = QrCode::new(&input, None).unwrap();
+        let scanner = Scanner::load().unwrap();
+
+        assert_eq!(ScanOptions::default().effort, Effort::High);
+
+        for size in [400u32, 64] {
+            let pixmap = qr.to_pixmap(Some(size));
+            let w = pixmap.width() as usize;
+            let h = pixmap.height() as usize;
+            let gray: Vec<u8> = pixmap.pixels().iter().map(|p| p.red()).collect();
+            for effort in [Effort::Low, Effort::Medium, Effort::High] {
+                let opts = ScanOptions { effort };
+                let rgba_codes = scanner.scan_rgba_with(pixmap.data(), w, h, &opts).unwrap();
+                assert_eq!(rgba_codes.len(), 1, "rgba size={size} effort={effort:?}");
+                assert_eq!(rgba_codes[0].text(), payload);
+
+                let gray_codes = scanner.scan_gray_with(&gray, w, h, &opts).unwrap();
+                assert_eq!(gray_codes.len(), 1, "gray size={size} effort={effort:?}");
+                assert_eq!(gray_codes[0].text(), payload);
+            }
+        }
     }
 }

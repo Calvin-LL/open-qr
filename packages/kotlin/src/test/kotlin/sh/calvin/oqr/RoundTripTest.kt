@@ -77,8 +77,19 @@ class RoundTripTest {
         assertEquals(3.toUByte(), qrCode.maskPattern())
 
         val image = rgba(qrCode.png(600u))
-        val codes = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
+        val scanner = Scanner()
+        val codes = scanner.scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
         assertEquals("https://example.com/menu", codes[0].text)
+        for (effort in listOf(Effort.LOW, Effort.MEDIUM, Effort.HIGH)) {
+            val found =
+                scanner.scanRgba(
+                    image.pixels,
+                    image.width.toUInt(),
+                    image.height.toUInt(),
+                    ScanOptions(effort = effort),
+                )
+            assertEquals("https://example.com/menu", found[0].text)
+        }
     }
 
     @Test

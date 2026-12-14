@@ -1,11 +1,13 @@
 """QR code generator and scanner."""
 
 from ._native import (
+    Effort,
     ErrorCorrectionLevel,
     OqrError,
     Point,
     QrCode,
     QrOptions,
+    ScanOptions,
     ScannedCode,
     Scanner,
     StructuredAppend,
@@ -13,11 +15,13 @@ from ._native import (
 )
 
 __all__ = [
+    "Effort",
     "ErrorCorrectionLevel",
     "OqrError",
     "Point",
     "QrCode",
     "QrOptions",
+    "ScanOptions",
     "ScannedCode",
     "Scanner",
     "StructuredAppend",

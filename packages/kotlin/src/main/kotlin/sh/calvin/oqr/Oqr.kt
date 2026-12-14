@@ -806,9 +806,9 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_oqr_ffi_fn_constructor_scanner_new(uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_oqr_ffi_fn_method_scanner_scan_gray(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`rowStride`: Int,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_method_scanner_scan_gray(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`rowStride`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_oqr_ffi_fn_method_scanner_scan_rgba(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_method_scanner_scan_rgba(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -947,10 +947,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_version() and 0xFFFF) != 61382) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_oqr_ffi_checksum_method_scanner_scan_gray() and 0xFFFF) != 58259) {
+    if ((lib.uniffi_oqr_ffi_checksum_method_scanner_scan_gray() and 0xFFFF) != 54725) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_oqr_ffi_checksum_method_scanner_scan_rgba() and 0xFFFF) != 51056) {
+    if ((lib.uniffi_oqr_ffi_checksum_method_scanner_scan_rgba() and 0xFFFF) != 52630) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes() and 0xFFFF) != 9042) {
@@ -1834,13 +1834,13 @@ public interface ScannerInterface {
      * which is `width` when rows have no padding. The last row may stop
      * after its `width` pixels.
      */
-    fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt): List<ScannedCode>
+    fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt, `options`: ScanOptions = ScanOptions()): List<ScannedCode>
     
     /**
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-    fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): List<ScannedCode>
+    fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `options`: ScanOptions = ScanOptions()): List<ScannedCode>
     
     companion object
 }
@@ -1971,7 +1971,7 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
      * which is `width` when rows have no padding. The last row may stop
      * after its `width` pixels.
      */
-    @Throws(OqrException::class)override fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt): List<ScannedCode> {
+    @Throws(OqrException::class)override fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt, `options`: ScanOptions): List<ScannedCode> {
             return FfiConverterSequenceTypeScannedCode.lift(
     callWithHandle {
     uniffiRustCallWithError(OqrException) { _status ->
@@ -1981,7 +1981,8 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
         FfiConverterByteArray.lower(`pixels`),
         FfiConverterUInt.lower(`width`),
         FfiConverterUInt.lower(`height`),
-        FfiConverterUInt.lower(`rowStride`),_status)
+        FfiConverterUInt.lower(`rowStride`),
+        FfiConverterTypeScanOptions.lower(`options`),_status)
 }
     }
     )
@@ -1993,7 +1994,7 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-    @Throws(OqrException::class)override fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): List<ScannedCode> {
+    @Throws(OqrException::class)override fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `options`: ScanOptions): List<ScannedCode> {
             return FfiConverterSequenceTypeScannedCode.lift(
     callWithHandle {
     uniffiRustCallWithError(OqrException) { _status ->
@@ -2002,7 +2003,8 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
         
         FfiConverterByteArray.lower(`pixels`),
         FfiConverterUInt.lower(`width`),
-        FfiConverterUInt.lower(`height`),_status)
+        FfiConverterUInt.lower(`height`),
+        FfiConverterTypeScanOptions.lower(`options`),_status)
 }
     }
     )
@@ -2185,6 +2187,47 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
 
 
 /**
+ * Settings for a single scan call. Every field has a default, so only the
+ * ones that differ need to be given.
+ */
+data class ScanOptions (
+    /**
+     * How hard the scanner works before giving up on a frame. Left out, it
+     * is `High`.
+     */
+    var `effort`: Effort? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScanOptions: FfiConverterRustBuffer<ScanOptions> {
+    override fun read(buf: ByteBuffer): ScanOptions {
+        return ScanOptions(
+            FfiConverterOptionalTypeEffort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScanOptions) = (
+            FfiConverterOptionalTypeEffort.allocationSize(value.`effort`)
+    )
+
+    override fun write(value: ScanOptions, buf: ByteBuffer) {
+            FfiConverterOptionalTypeEffort.write(value.`effort`, buf)
+    }
+}
+
+
+
+/**
  * One QR code found in an image.
  */
 data class ScannedCode (
@@ -2324,6 +2367,54 @@ public object FfiConverterTypeStructuredAppend: FfiConverterRustBuffer<Structure
             FfiConverterUByte.write(value.`parity`, buf)
     }
 }
+
+
+
+/**
+ * How hard the scanner works on difficult, distorted, or empty frames.
+ */
+
+enum class Effort {
+    
+    /**
+     * Fast mode for live camera feeds and high-throughput scanning.
+     */
+    LOW,
+    /**
+     * Near-maximum accuracy while skipping empty-frame full-frame sweeps and
+     * per-channel RGB re-scans.
+     */
+    MEDIUM,
+    /**
+     * Maximum recall with every recovery pass enabled. This is the default.
+     */
+    HIGH;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEffort: FfiConverterRustBuffer<Effort> {
+    override fun read(buf: ByteBuffer) = try {
+        Effort.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Effort) = 4UL
+
+    override fun write(value: Effort, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -2592,6 +2683,38 @@ public object FfiConverterOptionalTypeStructuredAppend: FfiConverterRustBuffer<S
         } else {
             buf.put(1)
             FfiConverterTypeStructuredAppend.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeEffort: FfiConverterRustBuffer<Effort?> {
+    override fun read(buf: ByteBuffer): Effort? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeEffort.read(buf)
+    }
+
+    override fun allocationSize(value: Effort?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeEffort.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Effort?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeEffort.write(value, buf)
         }
     }
 }

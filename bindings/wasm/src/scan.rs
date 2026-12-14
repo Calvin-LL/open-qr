@@ -1,6 +1,6 @@
 use js_sys::{Array, Object, Reflect, Uint8Array, Uint16Array};
 use oqr::scan::{
-    Scanner,
+    Effort, ScanOptions, Scanner,
     decoder::{Fnc1, TextChunk},
     module_roles,
 };
@@ -59,6 +59,17 @@ fn build_matrix(dimension: i32, data: &JsValue) -> Result<Object, JsError> {
     Ok(obj)
 }
 
+fn parse_effort(effort: Option<&str>) -> Result<Effort, JsError> {
+    match effort {
+        None | Some("high") => Ok(Effort::High),
+        Some("medium") => Ok(Effort::Medium),
+        Some("low") => Ok(Effort::Low),
+        Some(other) => Err(JsError::new(&format!(
+            "Invalid scan effort \"{other}\": expected \"low\", \"medium\", or \"high\""
+        ))),
+    }
+}
+
 #[wasm_bindgen]
 pub struct BrowserScanner(Scanner);
 
@@ -69,10 +80,19 @@ impl BrowserScanner {
         Scanner::load().map(Self).map_err(|e| JsError::new(&e))
     }
 
-    pub fn scan(&self, rgba: &[u8], width: usize, height: usize) -> Result<JsValue, JsError> {
+    pub fn scan(
+        &self,
+        rgba: &[u8],
+        width: usize,
+        height: usize,
+        effort: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        let options = ScanOptions {
+            effort: parse_effort(effort.as_deref())?,
+        };
         let codes = self
             .0
-            .scan_rgba(rgba, width, height)
+            .scan_rgba_with(rgba, width, height, &options)
             .map_err(|e| JsError::new(&e))?;
         let results = Array::new_with_length(codes.len() as u32);
         for (i, code) in codes.into_iter().enumerate() {

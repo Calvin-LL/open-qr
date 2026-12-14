@@ -897,13 +897,13 @@ public protocol QrScannerProtocol: AnyObject, Sendable {
      * which is `width` when rows have no padding. The last row may stop
      * after its `width` pixels.
      */
-    func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32) throws  -> [ScannedCode]
+    func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32, options: ScanOptions) throws  -> [ScannedCode]
     
     /**
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-    func scanRgba(pixels: Data, width: UInt32, height: UInt32) throws  -> [ScannedCode]
+    func scanRgba(pixels: Data, width: UInt32, height: UInt32, options: ScanOptions) throws  -> [ScannedCode]
     
 }
 /**
@@ -978,7 +978,7 @@ public convenience init()throws  {
      * which is `width` when rows have no padding. The last row may stop
      * after its `width` pixels.
      */
-open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32)throws  -> [ScannedCode]  {
+open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32, options: ScanOptions = ScanOptions())throws  -> [ScannedCode]  {
     return try  FfiConverterSequenceTypeScannedCode.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
     uniffi_oqr_ffi_fn_method_scanner_scan_gray(
@@ -986,7 +986,8 @@ open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt3
         FfiConverterData.lower(pixels),
         FfiConverterUInt32.lower(width),
         FfiConverterUInt32.lower(height),
-        FfiConverterUInt32.lower(rowStride),uniffiCallStatus
+        FfiConverterUInt32.lower(rowStride),
+        FfiConverterTypeScanOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -995,14 +996,15 @@ open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt3
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-open func scanRgba(pixels: Data, width: UInt32, height: UInt32)throws  -> [ScannedCode]  {
+open func scanRgba(pixels: Data, width: UInt32, height: UInt32, options: ScanOptions = ScanOptions())throws  -> [ScannedCode]  {
     return try  FfiConverterSequenceTypeScannedCode.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
     uniffi_oqr_ffi_fn_method_scanner_scan_rgba(
             self.uniffiCloneHandle(),
         FfiConverterData.lower(pixels),
         FfiConverterUInt32.lower(width),
-        FfiConverterUInt32.lower(height),uniffiCallStatus
+        FfiConverterUInt32.lower(height),
+        FfiConverterTypeScanOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -1245,6 +1247,68 @@ public func FfiConverterTypeQrOptions_lift(_ buf: RustBuffer) throws -> QrOption
 
 
 /**
+ * Settings for a single scan call. Every field has a default, so only the
+ * ones that differ need to be given.
+ */
+public struct ScanOptions: Equatable, Hashable {
+    /**
+     * How hard the scanner works before giving up on a frame. Left out, it
+     * is `High`.
+     */
+    public var effort: Effort?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * How hard the scanner works before giving up on a frame. Left out, it
+         * is `High`.
+         */effort: Effort? = nil) {
+        self.effort = effort
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ScanOptions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeScanOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScanOptions {
+        return
+            try ScanOptions(
+                effort: FfiConverterOptionTypeEffort.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ScanOptions, into buf: inout [UInt8]) {
+        FfiConverterOptionTypeEffort.write(value.effort, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScanOptions_lift(_ buf: RustBuffer) throws -> ScanOptions {
+    return try FfiConverterTypeScanOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeScanOptions_lower(_ value: ScanOptions) -> RustBuffer {
+    return FfiConverterTypeScanOptions.lower(value)
+}
+
+
+/**
  * One QR code found in an image.
  */
 public struct ScannedCode: Equatable, Hashable {
@@ -1442,6 +1506,92 @@ public func FfiConverterTypeStructuredAppend_lift(_ buf: RustBuffer) throws -> S
 @Sendable public func FfiConverterTypeStructuredAppend_lower(_ value: StructuredAppend) -> RustBuffer {
     return FfiConverterTypeStructuredAppend.lower(value)
 }
+
+
+/**
+ * How hard the scanner works on difficult, distorted, or empty frames.
+ */
+
+public enum Effort: Equatable, Hashable {
+    
+    /**
+     * Fast mode for live camera feeds and high-throughput scanning.
+     */
+    case low
+    /**
+     * Near-maximum accuracy while skipping empty-frame full-frame sweeps and
+     * per-channel RGB re-scans.
+     */
+    case medium
+    /**
+     * Maximum recall with every recovery pass enabled. This is the default.
+     */
+    case high
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Effort: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEffort: FfiConverterRustBuffer {
+    typealias SwiftType = Effort
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Effort {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .low
+        
+        case 2: return .medium
+        
+        case 3: return .high
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Effort, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .low:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .medium:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .high:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEffort_lift(_ buf: RustBuffer) throws -> Effort {
+    return try FfiConverterTypeEffort.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeEffort_lower(_ value: Effort) -> RustBuffer {
+    return FfiConverterTypeEffort.lower(value)
+}
+
 
 
 /**
@@ -1805,6 +1955,30 @@ fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeEffort: FfiConverterRustBuffer {
+    typealias SwiftType = Effort?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeEffort.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeEffort.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeErrorCorrectionLevel: FfiConverterRustBuffer {
     typealias SwiftType = ErrorCorrectionLevel?
 
@@ -1933,10 +2107,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_method_qrcode_version() != 61382) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_method_scanner_scan_gray() != 58259) {
+    if (uniffi_oqr_ffi_checksum_method_scanner_scan_gray() != 54725) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_method_scanner_scan_rgba() != 51056) {
+    if (uniffi_oqr_ffi_checksum_method_scanner_scan_rgba() != 52630) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes() != 9042) {

@@ -55,3 +55,16 @@ test("a style names a base and only what it changes", () => {
   assert.notEqual(svg({ base: "square", finderOuter: { topLeftRadius: 2 } }), svg({ base: "square" }));
   assert.throws(() => svg({ base: "wavy" }));
 });
+
+test("scanner accepts low, medium, and high effort and rejects invalid values", () => {
+  const { png } = generateQrCodeWithPng({ data: { text: "effort test" } }, 400);
+  const image = PNG.sync.read(Buffer.from(png));
+  const frame = { data: image.data, width: image.width, height: image.height };
+
+  for (const effort of ["low", "medium", "high"]) {
+    const [code] = scanner.scan(frame, { effort });
+    assert.equal(code.text, "effort test");
+  }
+  assert.equal(scanner.scan(frame, {})[0].text, "effort test");
+  assert.throws(() => scanner.scan(frame, { effort: "ultra" }), /Invalid scan effort/);
+});
