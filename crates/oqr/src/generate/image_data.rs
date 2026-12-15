@@ -76,7 +76,7 @@ impl ImageData {
         }
     }
 
-    pub fn get_alpha_at(&self, coordinates: XY<u16>) -> u8 {
+    pub(crate) fn get_alpha_at(&self, coordinates: XY<u16>) -> u8 {
         match self {
             Self::NoAlpha { .. } => 255,
             Self::Svg { alpha_data, .. } | Self::WithAlpha { alpha_data, .. } => {
@@ -85,7 +85,7 @@ impl ImageData {
         }
     }
 
-    pub fn get_average_alpha_at_square(&self, coordinates: XY<i32>, size: u16) -> u8 {
+    pub(crate) fn get_average_alpha_at_square(&self, coordinates: XY<i32>, size: u16) -> u8 {
         match self {
             Self::NoAlpha { .. } => 255,
             Self::Svg { alpha_data, .. } | Self::WithAlpha { alpha_data, .. } => {
@@ -94,7 +94,7 @@ impl ImageData {
         }
     }
 
-    pub fn file_url(&self) -> &str {
+    pub(crate) fn file_url(&self) -> &str {
         match self {
             Self::NoAlpha { file_url, .. } => file_url,
             Self::Svg { .. } => panic!("SVG images do not have a file URL"),
@@ -102,7 +102,7 @@ impl ImageData {
         }
     }
 
-    pub fn resized(&self, width: u16) -> Self {
+    pub(crate) fn resized(&self, width: u16) -> Self {
         match self {
             Self::NoAlpha { .. } => {
                 let height =
@@ -143,7 +143,7 @@ impl ImageData {
         }
     }
 
-    pub fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = (XY<u16>, u8)> + 'a> {
+    pub(crate) fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = (XY<u16>, u8)> + 'a> {
         match self {
             Self::NoAlpha { .. } => Box::new(
                 (0..self.width() as usize * self.height() as usize).map(|index| {

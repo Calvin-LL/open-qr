@@ -74,7 +74,7 @@ pub struct ResultRects {
     image: Option<ResultImage>,
 }
 impl ResultRects {
-    pub fn new(qr_code_size: u8, svg_size: f32) -> Self {
+    pub(crate) fn new(qr_code_size: u8, svg_size: f32) -> Self {
         Self {
             qr_code_size,
             svg_size,
@@ -103,7 +103,7 @@ pub struct ResultImage {
     height: f32,
 }
 impl ResultImage {
-    pub fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
+    pub(crate) fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             x,
             y,
@@ -127,7 +127,7 @@ pub struct ResultSquare {
     rotation: i8,
 }
 impl ResultSquare {
-    pub fn new(
+    pub(crate) fn new(
         x: f32,
         y: f32,
         size: f32,
@@ -170,7 +170,7 @@ pub struct ResultFillet {
     color: Color,
 }
 impl ResultFillet {
-    pub fn new(x: f32, y: f32, corner: ResultFilletCorner, radius: f32, color: Color) -> Self {
+    pub(crate) fn new(x: f32, y: f32, corner: ResultFilletCorner, radius: f32, color: Color) -> Self {
         Self {
             x,
             y,
@@ -209,7 +209,7 @@ impl ShapeStylingInput {
         }
     }
 
-    pub fn corner_radius(&self) -> CornerRadius {
+    pub(crate) fn corner_radius(&self) -> CornerRadius {
         CornerRadius::new(
             self.top_left_radius,
             self.top_right_radius,
@@ -218,7 +218,7 @@ impl ShapeStylingInput {
         )
     }
 
-    pub fn is_all_zero(&self) -> bool {
+    pub(crate) fn is_all_zero(&self) -> bool {
         self.top_left_radius == 0.0
             && self.top_right_radius == 0.0
             && self.bottom_right_radius == 0.0
@@ -246,7 +246,7 @@ pub struct ShapeStylingOverrides {
 
 impl ShapeStylingInput {
     /// This styling with the fields `overrides` names replaced.
-    pub fn with(&self, overrides: &ShapeStylingOverrides) -> Self {
+    pub(crate) fn with(&self, overrides: &ShapeStylingOverrides) -> Self {
         Self::new(
             overrides
                 .color
@@ -286,7 +286,7 @@ pub struct ShapeStylingWithRotationOverrides {
 
 impl ShapeStylingInputWithRotation {
     /// This styling with the fields `overrides` names replaced.
-    pub fn with(&self, overrides: &ShapeStylingWithRotationOverrides) -> Self {
+    pub(crate) fn with(&self, overrides: &ShapeStylingWithRotationOverrides) -> Self {
         Self::new(
             overrides
                 .color
@@ -337,7 +337,7 @@ impl ShapeStylingInputWithRotation {
         }
     }
 
-    pub fn corner_radius(&self, rotation_quarter: i8) -> CornerRadius {
+    pub(crate) fn corner_radius(&self, rotation_quarter: i8) -> CornerRadius {
         CornerRadius::new(
             self.top_left_radius,
             self.top_right_radius,
@@ -347,7 +347,7 @@ impl ShapeStylingInputWithRotation {
         .to_rotated(rotation_quarter)
     }
 
-    pub fn is_all_zero(&self) -> bool {
+    pub(crate) fn is_all_zero(&self) -> bool {
         self.top_left_radius == 0.0
             && self.top_right_radius == 0.0
             && self.bottom_right_radius == 0.0
@@ -1289,6 +1289,7 @@ impl QrCode {
     /// searching for the version that allows the largest logo. Errors when the
     /// data does not fit in the given version at the given error correction
     /// level.
+    #[doc(hidden)]
     pub fn probe_max_image_fraction(
         input: &GenerateQrCodeInput,
         version: Version,
@@ -2671,7 +2672,13 @@ mod tests {
             let (luma, width, height) = qr_code.to_luma(image_size_multiplier);
             let codes = self
                 .wechat
-                .scan_gray(&luma, width as usize, height as usize)
+                .scan_gray(
+                    &luma,
+                    width as usize,
+                    height as usize,
+                    width as usize,
+                    &Default::default(),
+                )
                 .unwrap();
             codes.first().map(|code| code.text())
         }

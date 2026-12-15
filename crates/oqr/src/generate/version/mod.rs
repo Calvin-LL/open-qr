@@ -136,7 +136,7 @@ impl Into<u8> for Version {
 
 impl Version {
     /// the width and height of the qr code without the quiet zone
-    pub fn pixel_size(&self) -> u8 {
+    pub(crate) fn pixel_size(&self) -> u8 {
         (*self as u8) * 4 + 17
     }
 }

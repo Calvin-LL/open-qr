@@ -20,7 +20,7 @@ impl Reader {
         let gray = |p: &[u8]| ((p[0] as u16 + 2 * p[1] as u16 + p[2] as u16) / 4) as u8;
         match self {
             Self::Oqr(scanner, options) => Ok(scanner
-                .scan_rgba_with(rgba, width, height, options)?
+                .scan_rgba(rgba, width, height, options)?
                 .iter()
                 .map(|code| code.text())
                 .collect()),

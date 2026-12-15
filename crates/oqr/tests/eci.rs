@@ -226,7 +226,9 @@ fn every_standard_eci_reads_back_as_text() {
         let input = GenerateQrCodeInput::new(InputData::Segments(segments));
         let pixmap = QrCode::new(&input, None).unwrap().to_pixmap(Some(640));
         let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
-        let codes = scanner.scan_rgba(pixmap.data(), width, height).unwrap();
+        let codes = scanner
+            .scan_rgba(pixmap.data(), width, height, &Default::default())
+            .unwrap();
         assert_eq!(codes.len(), 1, "ECI {eci} ({charset})");
         assert_eq!(codes[0].text(), text, "ECI {eci} ({charset})");
     }

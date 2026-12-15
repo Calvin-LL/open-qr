@@ -5,15 +5,16 @@
 //! ```
 //! # #[cfg(all(feature = "generate", feature = "scan"))] {
 //! use oqr::generate::{GenerateQrCodeInput, InputData, QrCode};
-//! use oqr::scan::Scanner;
+//! use oqr::scan::{ScanOptions, Scanner};
 //!
 //! let input = GenerateQrCodeInput::new(InputData::text("https://example.com"));
 //! let qr_code = QrCode::new(&input, None).unwrap();
 //! let pixmap = qr_code.to_pixmap(Some(400));
 //!
 //! let scanner = Scanner::load().unwrap();
+//! let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
 //! let codes = scanner
-//!     .scan_rgba(pixmap.data(), pixmap.width() as usize, pixmap.height() as usize)
+//!     .scan_rgba(pixmap.data(), width, height, &ScanOptions::default())
 //!     .unwrap();
 //! // the host came out in upper case because that made the code smaller
 //! assert_eq!(codes[0].text(), "https://EXAMPLE.COM");

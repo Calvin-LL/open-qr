@@ -119,7 +119,7 @@ impl BrowserScanner {
         };
         let codes = self
             .0
-            .scan_rgba_with(rgba, width, height, &options)
+            .scan_rgba(rgba, width, height, &options)
             .map_err(|e| JsError::new(&e))?;
         to_js(codes, details)
     }
@@ -160,14 +160,11 @@ impl BrowserScanner {
                 gray.len()
             )));
         }
-        let codes = if row_stride == width {
-            self.0
-                .scan_gray_with(&gray[..width * height], width, height, &options)
-        } else {
-            self.0
-                .scan_gray_strided_with(gray, width, height, row_stride, &options)
-        };
-        to_js(codes.map_err(|e| JsError::new(&e))?, details)
+        let codes = self
+            .0
+            .scan_gray(gray, width, height, row_stride, &options)
+            .map_err(|e| JsError::new(&e))?;
+        to_js(codes, details)
     }
 }
 

@@ -22,7 +22,7 @@ pub use models::Models;
 #[cfg(feature = "metadata")]
 #[doc(hidden)]
 pub use roles::module_roles;
-pub use scanner::{Code, Effort, ScanOptions, Scanner};
+pub use scanner::{Code, Effort, ErrorCorrectionLevel, ScanOptions, Scanner};
 /// For the bindings only.
 #[doc(hidden)]
 pub use scanner::{decode_beyond_whatwg, decode_bytes};

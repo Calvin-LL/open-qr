@@ -536,7 +536,12 @@ fn verify<'a>(
     let size = (qr_code.module_count() as u32 + 8) * DECODE_SCALE;
     let pixmap = qr_code.to_pixmap(Some(size));
     let scanned = scanner
-        .scan_rgba(pixmap.data(), size as usize, size as usize)
+        .scan_rgba(
+            pixmap.data(),
+            size as usize,
+            size as usize,
+            &Default::default(),
+        )
         .and_then(|codes| match codes.as_slice() {
             [code] => Ok(code.text()),
             codes => Err(format!("{} codes found", codes.len())),

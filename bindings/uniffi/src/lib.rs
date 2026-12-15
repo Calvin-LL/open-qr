@@ -156,22 +156,6 @@ impl CenterImage {
     }
 }
 
-/// The largest fraction of the code's width, without its padding, that
-/// `image` can take at exactly `version` (1 to 40) with the code still
-/// scanning. `input_json` is the input `QrCode.from_json` takes. Its styling
-/// that only changes the look is ignored.
-#[uniffi::export]
-pub fn probe_image_size(
-    input_json: String,
-    version: u8,
-    image: Arc<CenterImage>,
-) -> Result<f32, OqrError> {
-    let version = Version::try_from(version).map_err(OqrError::InvalidArgument)?;
-    let request = Request::from_json(&input_json, Some(image))?;
-    generate::QrCode::probe_max_image_fraction(&request.input, version, request.image_data())
-        .map_err(OqrError::Generate)
-}
-
 /// How to encode and draw a code. Every field has a default, so only the
 /// ones that differ need to be given.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -715,17 +699,17 @@ pub struct ScannedCode {
 impl ScannedCode {
     fn new(code: scan::Code, details: bool) -> Self {
         let error_correction_level = match code.error_correction_level() {
-            "L" => ErrorCorrectionLevel::Low,
-            "Q" => ErrorCorrectionLevel::Quartile,
-            "H" => ErrorCorrectionLevel::High,
-            _ => ErrorCorrectionLevel::Medium,
+            scan::ErrorCorrectionLevel::L => ErrorCorrectionLevel::Low,
+            scan::ErrorCorrectionLevel::M => ErrorCorrectionLevel::Medium,
+            scan::ErrorCorrectionLevel::Q => ErrorCorrectionLevel::Quartile,
+            scan::ErrorCorrectionLevel::H => ErrorCorrectionLevel::High,
         };
         Self {
             text: code.text(),
             bytes: code.bytes().to_vec(),
             corners: code.corners.iter().map(|&(x, y)| Point { x, y }).collect(),
             version: code.version(),
-            mask: code.mask(),
+            mask: code.mask_pattern(),
             error_correction_level,
             structured_append: code.structured_append().map(|part| StructuredAppend {
                 index: part.index,
@@ -839,7 +823,7 @@ impl Scanner {
         let details = options.details;
         let opts = options.into_core();
         scanned(
-            self.inner.scan_rgba_with(&pixels, width, height, &opts),
+            self.inner.scan_rgba(&pixels, width, height, &opts),
             details,
         )
     }
@@ -880,14 +864,11 @@ impl Scanner {
         }
         let details = options.details;
         let opts = options.into_core();
-        let codes = if row_stride == width {
+        scanned(
             self.inner
-                .scan_gray_with(&pixels[..width * height], width, height, &opts)
-        } else {
-            self.inner
-                .scan_gray_strided_with(&pixels, width, height, row_stride, &opts)
-        };
-        scanned(codes, details)
+                .scan_gray(&pixels, width, height, row_stride, &opts),
+            details,
+        )
     }
 }
 
@@ -1217,13 +1198,6 @@ mod tests {
         );
         let from_json = QrCode::from_json(input_json.clone(), Some(logo.clone())).unwrap();
         assert!(from_json.svg().contains("1d4ed8"));
-        let fraction = probe_image_size(input_json.clone(), from_json.version(), logo.clone());
-        let fraction = fraction.unwrap();
-        assert!(fraction > 0.0 && fraction <= 1.0, "{fraction}");
-        assert!(matches!(
-            probe_image_size(input_json, 41, logo.clone()),
-            Err(OqrError::InvalidArgument(_))
-        ));
 
         let sequence = QrCodeSequence::new(
             text.repeat(3),

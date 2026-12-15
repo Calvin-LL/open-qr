@@ -14,12 +14,12 @@ struct Part {
 ///
 /// ```no_run
 /// # fn frames() -> Vec<(Vec<u8>, usize, usize)> { Vec::new() }
-/// use oqr::scan::{ScannedSequence, Scanner};
+/// use oqr::scan::{ScanOptions, ScannedSequence, Scanner};
 ///
 /// let scanner = Scanner::load()?;
 /// let mut sequence = ScannedSequence::new();
 /// for (rgba, width, height) in frames() {
-///     for code in scanner.scan_rgba(&rgba, width, height)? {
+///     for code in scanner.scan_rgba(&rgba, width, height, &ScanOptions::default())? {
 ///         sequence.add(&code);
 ///     }
 ///     if let Some(message) = sequence.text() {

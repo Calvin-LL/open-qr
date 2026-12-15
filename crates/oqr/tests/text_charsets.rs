@@ -38,7 +38,12 @@ fn read(qr_code: &QrCode) -> [String; 2] {
     let (width, height) = (pixmap.width(), pixmap.height());
     let codes = Scanner::load()
         .unwrap()
-        .scan_rgba(pixmap.data(), width as usize, height as usize)
+        .scan_rgba(
+            pixmap.data(),
+            width as usize,
+            height as usize,
+            &Default::default(),
+        )
         .unwrap();
     assert_eq!(codes.len(), 1);
 

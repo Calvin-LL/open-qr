@@ -46,13 +46,17 @@ impl Code {
     }
 
     /// The mask pattern, 0 to 7.
-    pub fn mask(&self) -> u8 {
+    pub fn mask_pattern(&self) -> u8 {
         self.decoded.mask
     }
 
-    /// The error correction level: `L`, `M`, `Q` or `H`.
-    pub fn error_correction_level(&self) -> &str {
-        &self.decoded.ec_level
+    pub fn error_correction_level(&self) -> ErrorCorrectionLevel {
+        match self.decoded.ec_level.as_str() {
+            "L" => ErrorCorrectionLevel::L,
+            "M" => ErrorCorrectionLevel::M,
+            "Q" => ErrorCorrectionLevel::Q,
+            _ => ErrorCorrectionLevel::H,
+        }
     }
 
     /// Set when the code is one part of a message split over several codes.
@@ -116,6 +120,16 @@ pub fn decode_bytes(bytes: &[u8], charset: &str) -> String {
     let _ = charset;
     let content = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
     String::from_utf8_lossy(content).into_owned()
+}
+
+/// How much of a code may be damaged with the message still read: about 7%
+/// for `L`, 15% for `M`, 25% for `Q` and 30% for `H`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ErrorCorrectionLevel {
+    L,
+    M,
+    Q,
+    H,
 }
 
 /// How hard the scanner works on difficult, distorted, or empty frames.
@@ -387,6 +401,7 @@ pub struct Scanner {
 }
 
 impl Scanner {
+    /// Loads the detector and super-resolution networks.
     pub fn load() -> Result<Self, String> {
         Ok(Self {
             models: Models::load()?,
@@ -395,11 +410,9 @@ impl Scanner {
         })
     }
 
-    pub fn scan_gray(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
-        self.scan_gray_with(gray, width, height, &ScanOptions::default())
-    }
-
-    pub fn scan_gray_with(
+    /// Scans pixels of one byte each whose rows follow one another without
+    /// padding.
+    fn scan_gray_packed(
         &self,
         gray: &[u8],
         width: usize,
@@ -833,17 +846,10 @@ impl Scanner {
         Ok(())
     }
 
-    pub fn scan_gray_strided(
-        &self,
-        frame: &[u8],
-        width: usize,
-        height: usize,
-        row_stride: usize,
-    ) -> Result<Vec<Code>, String> {
-        self.scan_gray_strided_with(frame, width, height, row_stride, &ScanOptions::default())
-    }
-
-    pub fn scan_gray_strided_with(
+    /// Finds and decodes every QR code in pixels of one byte each, such as
+    /// the Y plane of a camera frame. A row starts `row_stride` bytes after
+    /// the one before it, which is `width` for rows without padding.
+    pub fn scan_gray(
         &self,
         frame: &[u8],
         width: usize,
@@ -852,7 +858,8 @@ impl Scanner {
         options: &ScanOptions,
     ) -> Result<Vec<Code>, String> {
         if width == row_stride {
-            return self.scan_gray_with(frame, width, height, options);
+            let packed = frame.get(..width * height).unwrap_or(frame);
+            return self.scan_gray_packed(packed, width, height, options);
         }
         let mut guard = self
             .gray_buf
@@ -866,14 +873,11 @@ impl Scanner {
         for (dst, src) in packed.chunks_exact_mut(width).zip(frame.chunks(row_stride)) {
             dst.copy_from_slice(&src[..width]);
         }
-        self.scan_gray_with(packed, width, height, options)
+        self.scan_gray_packed(packed, width, height, options)
     }
 
-    pub fn scan_rgba(&self, rgba: &[u8], width: usize, height: usize) -> Result<Vec<Code>, String> {
-        self.scan_rgba_with(rgba, width, height, &ScanOptions::default())
-    }
-
-    pub fn scan_rgba_with(
+    /// Finds and decodes every QR code in RGBA pixels of four bytes each.
+    pub fn scan_rgba(
         &self,
         rgba: &[u8],
         width: usize,
@@ -1658,16 +1662,19 @@ mod tests {
             }
         }
         let scanner = Scanner::load().unwrap();
-        let codes = scanner.scan_gray(&gray, w, h).unwrap();
+        let codes = scanner
+            .scan_gray(&gray, w, h, w, &ScanOptions::default())
+            .unwrap();
         assert_eq!(codes.len(), 1);
         assert_eq!(codes[0].text(), payload);
 
         // Two-finder recovery runs at Medium and High, and is skipped at Low.
         let medium = scanner
-            .scan_gray_with(
+            .scan_gray(
                 &gray,
                 w,
                 h,
+                w,
                 &ScanOptions {
                     effort: Effort::Medium,
                 },
@@ -1677,10 +1684,11 @@ mod tests {
         assert_eq!(medium[0].text(), payload);
 
         let low = scanner
-            .scan_gray_with(
+            .scan_gray(
                 &gray,
                 w,
                 h,
+                w,
                 &ScanOptions {
                     effort: Effort::Low,
                 },
@@ -1709,11 +1717,11 @@ mod tests {
             let gray: Vec<u8> = pixmap.pixels().iter().map(|p| p.red()).collect();
             for effort in [Effort::Low, Effort::Medium, Effort::High] {
                 let opts = ScanOptions { effort };
-                let rgba_codes = scanner.scan_rgba_with(pixmap.data(), w, h, &opts).unwrap();
+                let rgba_codes = scanner.scan_rgba(pixmap.data(), w, h, &opts).unwrap();
                 assert_eq!(rgba_codes.len(), 1, "rgba size={size} effort={effort:?}");
                 assert_eq!(rgba_codes[0].text(), payload);
 
-                let gray_codes = scanner.scan_gray_with(&gray, w, h, &opts).unwrap();
+                let gray_codes = scanner.scan_gray(&gray, w, h, w, &opts).unwrap();
                 assert_eq!(gray_codes.len(), 1, "gray size={size} effort={effort:?}");
                 assert_eq!(gray_codes[0].text(), payload);
             }

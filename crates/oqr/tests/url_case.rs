@@ -25,6 +25,7 @@ fn read(qr_code: &QrCode) -> String {
             pixmap.data(),
             pixmap.width() as usize,
             pixmap.height() as usize,
+            &Default::default(),
         )
         .unwrap();
     assert_eq!(codes.len(), 1);

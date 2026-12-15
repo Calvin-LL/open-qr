@@ -47,7 +47,7 @@ pub enum ErrorCorrectionLevel {
 impl ErrorCorrectionLevel {
     /// Get the indicator value for the error correction level
     /// 2 bits for the error correction level
-    pub fn indicator(&self) -> u8 {
+    pub(crate) fn indicator(&self) -> u8 {
         match self {
             ErrorCorrectionLevel::L => 0b01,
             ErrorCorrectionLevel::M => 0b00,
@@ -58,7 +58,7 @@ impl ErrorCorrectionLevel {
 }
 
 impl ErrorCorrectionLevel {
-    pub fn get_error_correction_bytes(&self, blocks: &[&[u8]], version: &Version) -> Vec<Vec<u8>> {
+    pub(crate) fn get_error_correction_bytes(&self, blocks: &[&[u8]], version: &Version) -> Vec<Vec<u8>> {
         let ec_codewords_per_block =
             (self.ec_codewords_count(version) / self.ec_blocks_count(version) as u16) as u8;
 
