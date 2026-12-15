@@ -20,10 +20,6 @@ const MAX_PNG_SIZE: u32 = 16_384;
 const DEFAULT_MAX_IMAGE_SIZE: f32 = 1.0;
 const DEFAULT_IMAGE_MARGIN: f32 = 0.05;
 
-/// The `scan::module_roles` value of the first segment's modules. The next
-/// segment's is one higher, and so on.
-const SEGMENT_ROLE_BASE: u16 = 1000;
-
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum OqrError {
@@ -361,6 +357,16 @@ impl From<&generate::HumanReadableSegment> for EncodedSegment {
     }
 }
 
+/// What `QrCode.details` reports about a generated code.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct QrCodeDetails {
+    /// The segments the message was encoded as, in order.
+    pub segments: Vec<EncodedSegment>,
+    /// Width and height of the SVG in its own units, where a module is 1:
+    /// the modules plus the padding on both sides.
+    pub svg_size: f32,
+}
+
 /// Renders `text` as a plain PNG for low resolution printers, such as
 /// thermal label printers: black square modules, a 4 module quiet zone, and
 /// every module exactly `module_pixels` by `module_pixels` pixels, so no
@@ -428,15 +434,24 @@ impl QrCode {
         self.inner.svg().to_owned()
     }
 
-    /// Width and height of the SVG in its own units, where a module is 1:
-    /// the modules plus the padding on both sides.
-    pub fn svg_size(&self) -> f32 {
-        self.inner.svg_size()
+    /// The code as plain modules, dark or light, without the styling, the
+    /// padding or the image: what to draw it from when neither the SVG nor
+    /// the PNG fits.
+    pub fn modules(&self) -> BitMatrix {
+        let modules = self.inner.modules();
+        BitMatrix {
+            size: modules.size(),
+            packed_bits: modules.packed_bits().to_vec(),
+        }
     }
 
-    /// The segments the message was encoded as, in order.
-    pub fn segments(&self) -> Vec<EncodedSegment> {
-        self.inner.segments().iter().map(Into::into).collect()
+    /// How the message was encoded, for callers that want to show or check
+    /// it.
+    pub fn details(&self) -> QrCodeDetails {
+        QrCodeDetails {
+            segments: self.inner.segments().iter().map(Into::into).collect(),
+            svg_size: self.inner.svg_size(),
+        }
     }
 
     /// The code as a PNG of `size` by `size` pixels, 1 to 16384.
@@ -645,103 +660,44 @@ impl ScannedSegment {
     }
 }
 
-/// What a module of a code is for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum ModuleRole {
-    Unset,
-    Finder,
-    Timing,
-    Alignment,
-    Format,
-    Version,
-    DarkModule,
-    /// The zero bits that end the data.
-    Terminator,
-    /// Filler after the data, up to the code's capacity.
-    Padding,
-    ErrorCorrection,
-    /// Bits left over once every codeword is placed.
-    Remainder,
-    /// Data of the segment at `index` of the code's `segments`.
-    Segment {
-        index: u16,
-    },
-}
-
-impl From<u16> for ModuleRole {
-    fn from(role: u16) -> Self {
-        match role {
-            1 => Self::Finder,
-            2 => Self::Timing,
-            3 => Self::Alignment,
-            4 => Self::Format,
-            5 => Self::Version,
-            6 => Self::DarkModule,
-            7 => Self::Terminator,
-            8 => Self::Padding,
-            9 => Self::ErrorCorrection,
-            10 => Self::Remainder,
-            SEGMENT_ROLE_BASE.. => Self::Segment {
-                index: role - SEGMENT_ROLE_BASE,
-            },
-            _ => Self::Unset,
-        }
-    }
-}
-
-/// The modules of a scanned code as they were sampled from the image.
-#[derive(Debug, uniffi::Object)]
-pub struct ModuleGrid {
-    dimension: u8,
-    /// One bit a module, row by row, the first module in the lowest bit.
-    packed_bits: Vec<u8>,
-    /// One `scan::module_roles` value a module, row by row.
-    roles: Vec<u16>,
-}
-
-impl ModuleGrid {
-    fn new(decoded: &scan::decoder::DecodeResult) -> Arc<Self> {
-        Arc::new(Self {
-            dimension: (17 + 4 * decoded.qrcode_version) as u8,
-            packed_bits: decoded.packed_bits.clone(),
-            roles: scan::module_roles(decoded),
-        })
-    }
-
-    fn index(&self, x: u8, y: u8) -> Result<usize, OqrError> {
-        if x >= self.dimension || y >= self.dimension {
-            return Err(OqrError::InvalidArgument(format!(
-                "Module {x}, {y} is outside a code of {0} by {0} modules",
-                self.dimension
-            )));
-        }
-        Ok(usize::from(y) * usize::from(self.dimension) + usize::from(x))
-    }
-}
-
-#[uniffi::export]
-impl ModuleGrid {
+/// The modules of a code, dark or light.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct BitMatrix {
     /// Number of modules along one side of the code.
-    pub fn dimension(&self) -> u8 {
-        self.dimension
-    }
+    pub size: u8,
+    /// One bit a module, row by row: module `i` is bit `i % 8`, counted from
+    /// the lowest, of byte `i / 8`.
+    pub packed_bits: Vec<u8>,
+}
 
-    /// Whether the module in column `x` of row `y` is dark, counting from
-    /// the code's own top left corner.
-    pub fn is_dark(&self, x: u8, y: u8) -> Result<bool, OqrError> {
-        let index = self.index(x, y)?;
-        Ok(self.packed_bits[index / 8] >> (index % 8) & 1 == 1)
-    }
+/// What `ScanOptions.details` adds to a scanned code.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ScanDetails {
+    /// The stretches of the data bit stream, in order.
+    pub segments: Vec<ScannedSegment>,
+    /// The modules as they were sampled from the image.
+    pub modules: BitMatrix,
+    /// What each module is for, row by row: 0 unset, 1 finder, 2 timing,
+    /// 3 alignment, 4 format, 5 version, 6 dark module, 7 terminator,
+    /// 8 padding, 9 error correction, 10 remainder, and 1000 plus its index
+    /// in `segments` for the data of a segment.
+    pub module_roles: Vec<u16>,
+}
 
-    /// What the module in column `x` of row `y` is for.
-    pub fn role(&self, x: u8, y: u8) -> Result<ModuleRole, OqrError> {
-        Ok(self.roles[self.index(x, y)?].into())
-    }
-
-    /// Every module as one bit, row by row: module `i` is bit `i % 8`,
-    /// counted from the lowest, of byte `i / 8`.
-    pub fn packed_bits(&self) -> Vec<u8> {
-        self.packed_bits.clone()
+impl ScanDetails {
+    fn new(decoded: &scan::decoder::DecodeResult) -> Self {
+        Self {
+            segments: decoded
+                .segments
+                .iter()
+                .filter_map(ScannedSegment::new)
+                .collect(),
+            modules: BitMatrix {
+                size: (17 + 4 * decoded.qrcode_version) as u8,
+                packed_bits: decoded.packed_bits.clone(),
+            },
+            module_roles: scan::module_roles(decoded),
+        }
     }
 }
 
@@ -766,14 +722,13 @@ pub struct ScannedCode {
     pub structured_append: Option<StructuredAppend>,
     /// Set when the code marks its message as GS1 or AIM formatted data.
     pub fnc1: Option<Fnc1>,
-    /// The stretches of the data bit stream, in order.
-    pub segments: Vec<ScannedSegment>,
-    /// The sampled modules and what each one is for.
-    pub modules: Arc<ModuleGrid>,
+    /// The segments and the sampled modules, when `ScanOptions.details`
+    /// asked for them.
+    pub details: Option<ScanDetails>,
 }
 
-impl From<scan::Code> for ScannedCode {
-    fn from(code: scan::Code) -> Self {
+impl ScannedCode {
+    fn new(code: scan::Code, details: bool) -> Self {
         let error_correction_level = match code.error_correction_level() {
             "L" => ErrorCorrectionLevel::Low,
             "Q" => ErrorCorrectionLevel::Quartile,
@@ -798,22 +753,19 @@ impl From<scan::Code> for ScannedCode {
                     application_indicator,
                 },
             }),
-            segments: code
-                .decoded
-                .segments
-                .iter()
-                .filter_map(ScannedSegment::new)
-                .collect(),
-            modules: ModuleGrid::new(&code.decoded),
+            details: details.then(|| ScanDetails::new(&code.decoded)),
         }
     }
 }
 
-fn scanned(codes: Result<Vec<scan::Code>, String>) -> Result<Vec<ScannedCode>, OqrError> {
+fn scanned(
+    codes: Result<Vec<scan::Code>, String>,
+    details: bool,
+) -> Result<Vec<ScannedCode>, OqrError> {
     Ok(codes
         .map_err(OqrError::Scan)?
         .into_iter()
-        .map(ScannedCode::from)
+        .map(|code| ScannedCode::new(code, details))
         .collect())
 }
 
@@ -848,6 +800,10 @@ pub struct ScanOptions {
     /// is `High`.
     #[uniffi(default = None)]
     pub effort: Option<Effort>,
+    /// Also report the segments and the sampled modules of every code,
+    /// which most callers never look at.
+    #[uniffi(default = false)]
+    pub details: bool,
 }
 
 impl ScanOptions {
@@ -895,8 +851,12 @@ impl Scanner {
                 pixels.len()
             )));
         }
+        let details = options.details;
         let opts = options.into_core();
-        scanned(self.inner.scan_rgba_with(&pixels, width, height, &opts))
+        scanned(
+            self.inner.scan_rgba_with(&pixels, width, height, &opts),
+            details,
+        )
     }
 
     /// Scans an image of 1 byte a pixel, such as the Y plane of a camera
@@ -933,14 +893,16 @@ impl Scanner {
                 pixels.len()
             )));
         }
+        let details = options.details;
         let opts = options.into_core();
-        scanned(if row_stride == width {
+        let codes = if row_stride == width {
             self.inner
                 .scan_gray_with(&pixels[..width * height], width, height, &opts)
         } else {
             self.inner
                 .scan_gray_strided_with(&pixels, width, height, row_stride, &opts)
-        })
+        };
+        scanned(codes, details)
     }
 }
 
@@ -991,13 +953,26 @@ mod tests {
         )
         .unwrap();
         let scanner = Scanner::new().unwrap();
-        let codes = scanner
-            .scan_rgba(rgba(&qr_code, 400), 400, 400, ScanOptions::default())
-            .unwrap();
-        let code = &codes[0];
+        let scan = |qr_code: &QrCode, details| {
+            let options = ScanOptions {
+                details,
+                ..ScanOptions::default()
+            };
+            scanner
+                .scan_rgba(rgba(qr_code, 400), 400, 400, options)
+                .unwrap()
+                .remove(0)
+        };
+        assert!(scan(&qr_code, false).details.is_none());
+        let code = scan(&qr_code, true);
         assert_eq!(code.fnc1, Some(Fnc1::Gs1));
+        let details = code.details.unwrap();
 
-        let modes: Vec<_> = code.segments.iter().map(|segment| segment.mode).collect();
+        let modes: Vec<_> = details
+            .segments
+            .iter()
+            .map(|segment| segment.mode)
+            .collect();
         assert_eq!(
             modes,
             [
@@ -1006,54 +981,52 @@ mod tests {
                 SegmentMode::Byte
             ]
         );
-        assert_eq!(code.segments[1].text, "0109506000134352");
-        assert_eq!(code.segments[2].text, "hello");
-        assert_eq!(code.segments[0].start_bit, 0);
-        for pair in code.segments.windows(2) {
+        assert_eq!(details.segments[1].text, "0109506000134352");
+        assert_eq!(details.segments[2].text, "hello");
+        assert_eq!(details.segments[0].start_bit, 0);
+        for pair in details.segments.windows(2) {
             assert_eq!(pair[0].end_bit, pair[1].start_bit);
         }
 
-        let modules = &code.modules;
-        let last = modules.dimension() - 1;
-        assert_eq!(modules.dimension(), qr_code.module_count());
+        // A clean render samples back to exactly the modules it was drawn from
+        assert_eq!(details.modules, qr_code.modules());
+        let size = usize::from(details.modules.size);
+        assert_eq!(size, usize::from(qr_code.module_count()));
+        assert_eq!(details.modules.packed_bits.len(), (size * size).div_ceil(8));
         // A corner of a finder, and the ring of light modules inside it
-        assert!(modules.is_dark(0, 0).unwrap());
-        assert!(!modules.is_dark(1, 1).unwrap());
-        assert_eq!(modules.role(0, 0).unwrap(), ModuleRole::Finder);
-        assert_eq!(modules.role(10, 6).unwrap(), ModuleRole::Timing);
-        assert_eq!(modules.role(8, last - 7).unwrap(), ModuleRole::DarkModule);
+        assert_eq!(details.modules.packed_bits[0] & 1, 1);
+        assert_eq!(
+            details.modules.packed_bits[(size + 1) / 8] >> ((size + 1) % 8) & 1,
+            0
+        );
+        let role = |x: usize, y: usize| details.module_roles[y * size + x];
+        assert_eq!(role(0, 0), 1);
+        assert_eq!(role(10, 6), 2);
+        assert_eq!(role(8, size - 8), 6);
         // The data starts in the bottom right corner
-        assert_eq!(
-            modules.role(last, last).unwrap(),
-            ModuleRole::Segment { index: 0 }
-        );
-        assert_eq!(
-            modules.packed_bits().len(),
-            usize::from(modules.dimension()).pow(2).div_ceil(8)
-        );
-        assert!(modules.is_dark(last + 1, 0).is_err());
-        assert!(modules.role(0, last + 1).is_err());
+        assert_eq!(role(size - 1, size - 1), 1000);
 
         let aim = QrCode::from_json(
             r#"{"data": {"text": "hello"}, "fnc1": {"aim": 37}}"#.into(),
             None,
         );
-        let codes = scanner
-            .scan_rgba(rgba(&aim.unwrap(), 400), 400, 400, ScanOptions::default())
-            .unwrap();
+        let code = scan(&aim.unwrap(), true);
         assert_eq!(
-            codes[0].fnc1,
+            code.fnc1,
             Some(Fnc1::Aim {
                 application_indicator: 37
             })
         );
-        assert_eq!(codes[0].segments[0].application_indicator, Some(37));
+        assert_eq!(
+            code.details.unwrap().segments[0].application_indicator,
+            Some(37)
+        );
     }
 
     #[test]
     fn generated_codes_describe_themselves() {
         let qr_code = QrCode::new("0123456789012345 hello".into(), QrOptions::default()).unwrap();
-        let segments = qr_code.segments();
+        let QrCodeDetails { segments, svg_size } = qr_code.details();
         let modes: Vec<_> = segments.iter().map(|segment| segment.mode).collect();
         assert_eq!(
             modes,
@@ -1064,7 +1037,8 @@ mod tests {
         // 4 bits of mode, 10 of count, then 5 groups of 3 digits and 1 digit
         assert_eq!(segments[0].bit_count, 4 + 10 + 5 * 10 + 4);
         // The rounded style has 1.5 modules of padding on every side
-        assert_eq!(qr_code.svg_size(), f32::from(qr_code.module_count()) + 3.0);
+        assert_eq!(svg_size, f32::from(qr_code.module_count()) + 3.0);
+        assert_eq!(qr_code.modules().size, qr_code.module_count());
 
         let png = square_png("hello".into(), 3).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
@@ -1109,6 +1083,7 @@ mod tests {
                     600,
                     ScanOptions {
                         effort: Some(effort),
+                        ..ScanOptions::default()
                     },
                 )
                 .unwrap();
@@ -1149,6 +1124,7 @@ mod tests {
                 width as u32,
                 ScanOptions {
                     effort: Some(Effort::Low),
+                    ..ScanOptions::default()
                 },
             )
             .unwrap();
