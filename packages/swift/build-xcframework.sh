@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the Rust library for Apple platforms, writes the Swift bindings to
-# Sources/Oqr and assembles OqrFFI.xcframework next to this script.
+# Builds the Rust library for Apple platforms, writes the generated Swift
+# bindings to Sources/OqrBindings and assembles OqrFFI.xcframework next to
+# this script.
 #
 # Usage: build-xcframework.sh [--debug] [--zip] [ios] [ios-sim] [macos]
 #
@@ -76,10 +77,10 @@ cargo run -p oqr-uniffi --features cli --bin uniffi-bindgen -- \
 
 # UniFFI's templates use dashes this repository keeps out of its sources.
 perl -CSD -pi -e 's/ \x{2014} /, /g; s/[\x{2013}\x{2014}]/-/g' \
-    "$work/generated/Oqr.swift" "$work/generated/OqrFFI.h"
+    "$work/generated/OqrBindings.swift" "$work/generated/OqrFFI.h"
 
-mkdir -p "$here/Sources/Oqr"
-cp "$work/generated/Oqr.swift" "$here/Sources/Oqr/Oqr.swift"
+mkdir -p "$here/Sources/OqrBindings"
+cp "$work/generated/OqrBindings.swift" "$here/Sources/OqrBindings/OqrBindings.swift"
 
 # The header and module map sit in a folder named after the module, so they
 # cannot collide with those of another XCFramework in the same app.

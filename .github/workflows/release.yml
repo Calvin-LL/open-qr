@@ -44,7 +44,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Cargo.toml Cargo.lock Package.swift README.md \
             packages/js/package.json packages/js/package-lock.json \
-            packages/kotlin/README.md packages/swift/Sources/Oqr/Oqr.swift
+            packages/kotlin/README.md packages/swift/Sources/OqrBindings/OqrBindings.swift
           git commit -m "Release ${{ inputs.version }}"
           git tag "v${{ inputs.version }}"
           git push origin HEAD "v${{ inputs.version }}"

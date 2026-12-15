@@ -22,9 +22,16 @@ let package = Package(
     ],
     targets: [
         ffi,
+        // What UniFFI generates from the Rust library.
+        .target(
+            name: "OqrBindings",
+            dependencies: ["OqrFFI"],
+            path: "packages/swift/Sources/OqrBindings"
+        ),
+        // The hand-written API apps import.
         .target(
             name: "Oqr",
-            dependencies: ["OqrFFI"],
+            dependencies: ["OqrBindings"],
             path: "packages/swift/Sources/Oqr"
         ),
         .testTarget(

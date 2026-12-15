@@ -4,8 +4,10 @@
 package_name = "sh.calvin.oqr.ffi"
 cdylib_name = "oqr_ffi"
 
+# The generated code is its own module under the hand-written `Oqr` module
+# of packages/swift, which is what apps import.
 [bindings.swift]
-module_name = "Oqr"
+module_name = "OqrBindings"
 ffi_module_name = "OqrFFI"
 ffi_module_filename = "OqrFFI"
 

@@ -4,10 +4,14 @@ import ImageIO
 import Oqr
 import XCTest
 
+private func image(png: Data) throws -> CGImage {
+    let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+    return try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+}
+
 /// Decodes a PNG into packed RGBA pixels.
 private func rgba(png: Data) throws -> (pixels: Data, width: Int, height: Int) {
-    let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
-    let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    let image = try image(png: png)
     var pixels = Data(count: image.width * image.height * 4)
     try pixels.withUnsafeMutableBytes { buffer in
         let context = try XCTUnwrap(
@@ -26,206 +30,224 @@ private func rgba(png: Data) throws -> (pixels: Data, width: Int, height: Int) {
 }
 
 final class RoundTripTests: XCTestCase {
+    private func scan(
+        _ qrCode: QRCode, size: Int, options: QRScanner.Options = QRScanner.Options()
+    ) throws -> ScannedCode {
+        let codes = try QRScanner().scan(image(png: qrCode.png(size: size)), options: options)
+        XCTAssertEqual(codes.count, 1)
+        return try XCTUnwrap(codes.first)
+    }
+
     func testDefaults() throws {
-        let qrCode = try QrCode(text: "hi")
-        XCTAssertTrue(qrCode.svg().hasPrefix("<svg"))
-        XCTAssertEqual(qrCode.version(), 1)
-        XCTAssertEqual(qrCode.moduleCount(), 21)
-        XCTAssertLessThan(qrCode.maskPattern(), 8)
+        let qrCode = try QRCode("hi")
+        XCTAssertTrue(qrCode.svg.hasPrefix("<svg"))
+        XCTAssertEqual(qrCode.version, 1)
+        XCTAssertEqual(qrCode.size, 21)
+        XCTAssertTrue((0..<8).contains(qrCode.maskPattern))
+        XCTAssertTrue(qrCode.description.hasPrefix("QRCode(version: 1, size: 21"))
+    }
+
+    func testMatrix() throws {
+        let qrCode = try QRCode("hello from a matrix")
+        let matrix = qrCode.matrix
+        XCTAssertEqual(matrix.size, qrCode.size)
+        // A corner of a finder, and the ring of light modules inside it
+        XCTAssertTrue(matrix[0, 0])
+        XCTAssertFalse(matrix[1, 1])
+        XCTAssertEqual(matrix.rows.count, matrix.size)
+        XCTAssertEqual(Array(matrix.rows[0].prefix(7)), Array(repeating: true, count: 7))
+        XCTAssertEqual(matrix, qrCode.matrix)
+
+        // Drawn at 8 pixels a module with a 4 module quiet zone, it scans
+        let (scale, quiet) = (8, 4)
+        let side = (matrix.size + 2 * quiet) * scale
+        var gray = Data(repeating: 0xff, count: side * side)
+        for y in 0..<matrix.size {
+            for x in 0..<matrix.size where matrix[x, y] {
+                for line in 0..<scale {
+                    let start = ((y + quiet) * scale + line) * side + (x + quiet) * scale
+                    gray.replaceSubrange(start..<start + scale, with: Data(count: scale))
+                }
+            }
+        }
+        let codes = try QRScanner().scan(gray: gray, width: side, height: side)
+        XCTAssertEqual(codes.first?.text, "hello from a matrix")
     }
 
     func testTextRoundTripsThroughRgba() throws {
-        let qrCode = try QrCode(text: "hello from swift")
+        let qrCode = try QRCode("hello from swift")
         let image = try rgba(png: qrCode.png(size: 400))
         XCTAssertEqual(image.width, 400)
 
-        let codes = try QrScanner().scanRgba(
-            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
+        let codes = try QRScanner().scan(
+            rgba: image.pixels, width: image.width, height: image.height)
         XCTAssertEqual(codes.count, 1)
         let code = try XCTUnwrap(codes.first)
         XCTAssertEqual(code.text, "hello from swift")
         XCTAssertEqual(code.bytes, Data("hello from swift".utf8))
         XCTAssertEqual(code.corners.count, 4)
-        XCTAssertEqual(code.version, qrCode.version())
-        XCTAssertEqual(code.mask, qrCode.maskPattern())
-        XCTAssertEqual(code.errorCorrectionLevel, qrCode.errorCorrectionLevel())
+        XCTAssertEqual(code.version, qrCode.version)
+        XCTAssertEqual(code.maskPattern, qrCode.maskPattern)
+        XCTAssertEqual(code.errorCorrectionLevel, qrCode.errorCorrectionLevel)
         XCTAssertNil(code.structuredAppend)
+        XCTAssertNil(code.fnc1)
+        XCTAssertNil(code.details)
     }
 
     func testOptions() throws {
-        let qrCode = try QrCode(
-            text: "https://example.com/menu",
-            options: QrOptions(
+        let qrCode = try QRCode(
+            "https://example.com/menu",
+            options: QRCode.Options(
                 errorCorrectionLevel: .high,
-                autoUpgradeErrorCorrectionLevel: false,
+                autoUpgradesErrorCorrectionLevel: false,
                 minVersion: 5,
                 maskPattern: 3,
-                autoCapitalizeDomain: false,
+                autoCapitalizesDomain: false,
                 style: .rounded,
                 backgroundPadding: 4
             ))
-        XCTAssertEqual(qrCode.version(), 5)
-        XCTAssertEqual(qrCode.errorCorrectionLevel(), .high)
-        XCTAssertEqual(qrCode.maskPattern(), 3)
+        XCTAssertEqual(qrCode.version, 5)
+        XCTAssertEqual(qrCode.errorCorrectionLevel, .high)
+        XCTAssertEqual(qrCode.maskPattern, 3)
 
-        let image = try rgba(png: qrCode.png(size: 600))
-        let scanner = try QrScanner()
-        let codes = try scanner.scanRgba(
-            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
-        XCTAssertEqual(codes.first?.text, "https://example.com/menu")
-        for effort in [Effort.low, Effort.medium, Effort.high] {
-            let found = try scanner.scanRgba(
-                pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height),
-                options: ScanOptions(effort: effort))
-            XCTAssertEqual(found.first?.text, "https://example.com/menu")
+        XCTAssertEqual(try scan(qrCode, size: 600).text, "https://example.com/menu")
+        for effort in [QRScanner.Effort.low, .medium, .high] {
+            let code = try scan(qrCode, size: 600, options: QRScanner.Options(effort: effort))
+            XCTAssertEqual(code.text, "https://example.com/menu")
         }
     }
 
     func testBytesRoundTripThroughStridedGray() throws {
         let message = Data([0x00, 0xff, 0x80, 0x7f])
-        let image = try rgba(png: QrCode.fromBytes(bytes: message).png(size: 300))
-        let rowStride = image.width + 20
-        var gray = Data(count: rowStride * image.height)
+        let image = try rgba(png: QRCode(message).png(size: 300))
+        let bytesPerRow = image.width + 20
+        var gray = Data(count: bytesPerRow * image.height)
         for y in 0..<image.height {
             for x in 0..<image.width {
-                gray[y * rowStride + x] = image.pixels[(y * image.width + x) * 4]
+                gray[y * bytesPerRow + x] = image.pixels[(y * image.width + x) * 4]
             }
         }
 
-        let codes = try QrScanner().scanGray(
-            pixels: gray, width: UInt32(image.width), height: UInt32(image.height),
-            rowStride: UInt32(rowStride))
+        let codes = try QRScanner().scan(
+            gray: gray, width: image.width, height: image.height, bytesPerRow: bytesPerRow)
         XCTAssertEqual(codes.first?.bytes, message)
     }
 
     func testJsonInput() throws {
-        let qrCode = try QrCode.fromJson(
-            inputJson: #"{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}"#)
-        XCTAssertEqual(qrCode.errorCorrectionLevel(), .high)
+        let qrCode = try QRCode(
+            json: #"{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}"#)
+        XCTAssertEqual(qrCode.errorCorrectionLevel, .high)
     }
 
     func testSequenceRoundTrips() throws {
         let message = String(
             repeating: "A message long enough to be worth splitting over several QR codes. ", count: 4)
-        let sequence = try QrCodeSequence(text: message, symbolCount: 3)
-        let symbols = sequence.symbols()
-        XCTAssertEqual(symbols.count, 3)
+        let sequence = try QRCodeSequence(message, count: 3)
+        XCTAssertEqual(sequence.count, 3)
 
-        let scanner = try QrScanner()
         var text = ""
-        for (index, symbol) in symbols.enumerated() {
-            XCTAssertEqual(symbol.version(), symbols[0].version())
-            let image = try rgba(png: symbol.png(size: 500))
-            let codes = try scanner.scanRgba(
-                pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
-            let code = try XCTUnwrap(codes.first)
+        for (index, qrCode) in sequence.enumerated() {
+            XCTAssertEqual(qrCode.version, sequence[0].version)
+            let code = try scan(qrCode, size: 500)
             XCTAssertEqual(
                 code.structuredAppend,
-                StructuredAppend(index: UInt8(index), total: 3, parity: sequence.parity()))
+                StructuredAppend(index: index, total: 3, parity: sequence.parity))
             text += code.text
         }
         XCTAssertEqual(text, message)
 
+        XCTAssertEqual(try QRCodeSequence(Data(count: 40), count: 2).count, 2)
         XCTAssertEqual(
-            try QrCodeSequence.fromBytes(bytes: Data(count: 40), symbolCount: 2).symbols().count, 2)
-        let fromJson = try QrCodeSequence.fromJson(
-            inputJson: #"{"data": {"text": "hello there"}}"#, symbolCount: 2)
-        XCTAssertEqual(fromJson.symbols().count, 2)
-        XCTAssertThrowsError(try QrCodeSequence(text: "hello", symbolCount: 17)) { error in
-            guard case OqrError.InvalidArgument = error else {
+            try QRCodeSequence(json: #"{"data": {"text": "hello there"}}"#, count: 2).count, 2)
+        XCTAssertThrowsError(try QRCodeSequence("hello", count: 17)) { error in
+            guard case OqrError.invalidArgument = error else {
                 return XCTFail("unexpected error: \(error)")
             }
         }
-        XCTAssertThrowsError(try QrCodeSequence(text: "hello", symbolCount: 6)) { error in
-            guard case OqrError.Generate = error else {
+        XCTAssertThrowsError(try QRCodeSequence("hello", count: 6)) { error in
+            guard case OqrError.generation = error else {
                 return XCTFail("unexpected error: \(error)")
             }
         }
     }
 
-    func testGeneratedMetadata() throws {
-        let qrCode = try QrCode(text: "0123456789012345 hello")
-        let segments = qrCode.segments()
-        XCTAssertEqual(segments.map(\.mode), [.numeric, .byte])
-        XCTAssertEqual(segments[0].text, "0123456789012345")
-        XCTAssertEqual(segments[0].bitCount, 68)
-        XCTAssertEqual(qrCode.svgSize(), Float(qrCode.moduleCount()) + 3)
+    func testGeneratedDetails() throws {
+        let qrCode = try QRCode("0123456789012345 hello")
+        let details = qrCode.details
+        XCTAssertEqual(details.segments.map(\.mode), [.numeric, .byte])
+        XCTAssertEqual(details.segments[0].text, "0123456789012345")
+        XCTAssertEqual(details.segments[0].bitCount, 68)
+        XCTAssertEqual(details.svgSize, Double(qrCode.size) + 3)
 
-        let png = try rgba(png: squarePng(text: "hello", modulePixels: 3))
+        let png = try rgba(png: QRCode.squarePNG("hello", modulePixels: 3))
         XCTAssertEqual(png.width, (21 + 8) * 3)
-        XCTAssertThrowsError(try squarePng(text: "hello", modulePixels: 0))
+        XCTAssertThrowsError(try QRCode.squarePNG("hello", modulePixels: 0))
     }
 
-    func testScanMetadata() throws {
-        let qrCode = try QrCode.fromJson(
-            inputJson:
+    func testScanDetails() throws {
+        let qrCode = try QRCode(
+            json:
                 #"{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"#
         )
-        let image = try rgba(png: qrCode.png(size: 400))
-        let codes = try QrScanner().scanRgba(
-            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
-        let code = try XCTUnwrap(codes.first)
+        let code = try scan(qrCode, size: 400, options: QRScanner.Options(includesDetails: true))
         XCTAssertEqual(code.fnc1, .gs1)
-        XCTAssertEqual(
-            code.segments.map(\.mode), [.fnc1FirstPosition, .numeric, .byte])
-        XCTAssertEqual(code.segments[1].text, "0109506000134352")
-        XCTAssertEqual(code.segments[0].endBit, code.segments[1].startBit)
+        let details = try XCTUnwrap(code.details)
+        XCTAssertEqual(details.segments.map(\.mode), [.fnc1FirstPosition, .numeric, .byte])
+        XCTAssertEqual(details.segments[1].text, "0109506000134352")
+        XCTAssertEqual(details.segments[0].bits.upperBound, details.segments[1].bits.lowerBound)
 
-        let modules = code.modules
-        let last = modules.dimension() - 1
-        XCTAssertEqual(modules.dimension(), qrCode.moduleCount())
-        XCTAssertTrue(try modules.isDark(x: 0, y: 0))
-        XCTAssertFalse(try modules.isDark(x: 1, y: 1))
-        XCTAssertEqual(try modules.role(x: 0, y: 0), .finder)
-        XCTAssertEqual(try modules.role(x: last, y: last), .segment(index: 0))
-        XCTAssertThrowsError(try modules.isDark(x: modules.dimension(), y: 0))
+        // A clean render samples back to exactly the modules it was drawn from
+        XCTAssertEqual(details.matrix, qrCode.matrix)
+        let last = details.matrix.size - 1
+        XCTAssertEqual(details.role(x: 0, y: 0), .finder)
+        XCTAssertEqual(details.role(x: last, y: last), .segment(index: 0))
+
+        let aim = try QRCode(json: #"{"data": {"text": "hello"}, "fnc1": {"aim": 37}}"#)
+        XCTAssertEqual(try scan(aim, size: 400).fnc1, .aim(applicationIndicator: 37))
     }
 
     func testCenterImage() throws {
         let logoSvg =
             ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"##
-        let logo = try CenterImage.fromSvg(
+        let logo = try CenterImage(
             svg: logoSvg, alpha: Data(repeating: 255, count: 1600), width: 40, height: 40)
         let text = "https://example.com/a-menu-with-a-logo-in-the-middle"
-        let qrCode = try QrCode(
-            text: text,
-            options: QrOptions(
-                errorCorrectionLevel: .high, autoCapitalizeDomain: false, image: logo))
-        XCTAssertTrue(qrCode.svg().contains("1d4ed8"))
-        let image = try rgba(png: qrCode.png(size: 600))
-        let codes = try QrScanner().scanRgba(
-            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
-        XCTAssertEqual(codes.first?.text, text)
+        let qrCode = try QRCode(
+            text,
+            options: QRCode.Options(
+                errorCorrectionLevel: .high, autoCapitalizesDomain: false, image: logo))
+        XCTAssertTrue(qrCode.svg.contains("1d4ed8"))
+        XCTAssertEqual(try scan(qrCode, size: 600).text, text)
 
-        let inputJson =
+        let json =
             #"{"data": {"text": "\#(text)"}, "encoding": {"errorCorrectionLevel": "high"}}"#
-        let fromJson = try QrCode.fromJson(inputJson: inputJson, image: logo)
-        XCTAssertTrue(fromJson.svg().contains("1d4ed8"))
-        let fraction = try probeImageSize(
-            inputJson: inputJson, version: fromJson.version(), image: logo)
+        let fromJson = try QRCode(json: json, image: logo)
+        XCTAssertTrue(fromJson.svg.contains("1d4ed8"))
+        let fraction = try logo.largestFraction(inCodeFromJSON: json, version: fromJson.version)
         XCTAssertTrue(fraction > 0 && fraction <= 1)
 
-        let linked = try CenterImage.fromUrl(
-            url: "https://example.com/logo.png", width: 40, height: 40)
-        XCTAssertTrue(
-            try QrCode(text: text, options: QrOptions(errorCorrectionLevel: .high, image: linked))
-                .svg().contains("https://example.com/logo.png"))
+        let linked = try CenterImage(
+            url: XCTUnwrap(URL(string: "https://example.com/logo.png")), width: 40, height: 40)
+        let withLink = try QRCode(
+            text, options: QRCode.Options(errorCorrectionLevel: .high, image: linked))
+        XCTAssertTrue(withLink.svg.contains("https://example.com/logo.png"))
         XCTAssertThrowsError(
-            try CenterImage.fromSvg(svg: logoSvg, alpha: Data(count: 10), width: 40, height: 40))
+            try CenterImage(svg: logoSvg, alpha: Data(count: 10), width: 40, height: 40))
     }
 
     func testErrors() throws {
-        XCTAssertThrowsError(try QrCode(text: "hi", options: QrOptions(minVersion: 41))) { error in
-            guard case OqrError.InvalidArgument = error else {
+        XCTAssertThrowsError(try QRCode("hi", options: QRCode.Options(minVersion: 41))) { error in
+            XCTAssertEqual(
+                (error as? OqrError).map { if case .invalidArgument = $0 { true } else { false } },
+                true)
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+        }
+        XCTAssertThrowsError(try QRCode("hi").png(size: -1))
+        XCTAssertThrowsError(try QRCode(Data(count: 3000))) { error in
+            guard case OqrError.generation = error else {
                 return XCTFail("unexpected error: \(error)")
             }
         }
-        XCTAssertThrowsError(try QrCode.fromBytes(bytes: Data(count: 3000))) { error in
-            guard case OqrError.Generate = error else {
-                return XCTFail("unexpected error: \(error)")
-            }
-        }
-        XCTAssertThrowsError(
-            try QrScanner().scanGray(pixels: Data(count: 99), width: 10, height: 10, rowStride: 10))
+        XCTAssertThrowsError(try QRScanner().scan(gray: Data(count: 99), width: 10, height: 10))
     }
 }
