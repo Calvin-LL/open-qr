@@ -158,14 +158,41 @@ class RoundTripTest {
         val sequence = QrCodeSequence(message, 3)
         assertEquals(3, sequence.size)
 
-        val text = StringBuilder()
-        sequence.forEachIndexed { index, qrCode ->
-            assertEquals(sequence[0].version, qrCode.version)
-            val code = scan(qrCode, 500)
-            assertEquals(StructuredAppend(index, 3, sequence.parity), code.structuredAppend)
-            text.append(code.text)
-        }
-        assertEquals(message, text.toString())
+        val codes =
+            sequence.mapIndexed { index, qrCode ->
+                assertEquals(sequence[0].version, qrCode.version)
+                val code = scan(qrCode, 500)
+                assertEquals(StructuredAppend(index, 3, sequence.parity), code.structuredAppend)
+                code
+            }
+
+        // The parts join whatever order they are scanned in
+        val scanned = ScannedSequence()
+        assertNull(scanned.total)
+        assertNull(scanned.text)
+        assertFalse(scanned.isComplete)
+        assertTrue(scanned.add(codes[2]))
+        assertEquals(3, scanned.total)
+        assertEquals(sequence.parity, scanned.parity)
+        assertEquals(listOf(0, 1), scanned.missing)
+        assertTrue(scanned.add(codes[0]) && scanned.add(codes[0]))
+        assertNull(scanned.text)
+        assertNull(scanned.bytes)
+        assertTrue(scanned.add(codes[1]))
+        assertTrue(scanned.isComplete)
+        assertEquals(emptyList<Int>(), scanned.missing)
+        assertEquals(message, scanned.text)
+        assertArrayEquals(message.toByteArray(), scanned.bytes)
+        assertEquals(message, ScannedSequence(codes).text)
+
+        // Codes that are not parts of this message are refused
+        val other = QrCodeSequence("another message, also split in three", 3)[0]
+        assertFalse(scanned.add(scan(other, 500)))
+        assertFalse(scanned.add(scan(QrCode("on its own"), 300)))
+        assertEquals(message, scanned.text)
+        scanned.clear()
+        assertNull(scanned.total)
+        assertNull(scanned.parity)
 
         assertEquals(2, QrCodeSequence(ByteArray(40), 2).size)
         assertEquals(2, QrCodeSequence.fromJson("""{"data": {"text": "hello there"}}""", 2).size)

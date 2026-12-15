@@ -98,7 +98,19 @@ for index, qr in enumerate(sequence):
     Path(f"part-{index}.png").write_bytes(qr.png(512))
 ```
 
-Every scanned part reports `structured_append.index`, `.total` and `.parity` (the same as `sequence.parity`), so the parts can be joined in order.
+To read the message back, add every scanned code to a `ScannedSequence`. The parts can come in any order and from any number of scans:
+
+```python
+scanned = oqr.ScannedSequence()
+for frame in frames:
+    for code in scanner.scan(frame):
+        scanned.add(code)
+    if scanned.is_complete:
+        print(scanned.text)  # or scanned.bytes
+        break
+```
+
+`add` returns `False` for a code that is not a part of the message being collected. `scanned.total` is the number of parts and `scanned.missing` the positions still to scan. Each part also reports `structured_append.index`, `.total` and `.parity` (the same as `sequence.parity`).
 
 ### Low resolution printers
 

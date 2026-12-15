@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import enum
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Callable, NamedTuple, TypeVar, overload
 
@@ -43,6 +43,7 @@ __all__ = [
     "ScanError",
     "ScannedCode",
     "ScannedSegment",
+    "ScannedSequence",
     "Scanner",
     "SegmentMode",
     "StructuredAppend",
@@ -548,6 +549,93 @@ def _scanned(native: Any) -> ScannedCode:
             _roles=tuple(details.module_roles),
         ),
     )
+
+
+class ScannedSequence:
+    """Collects the scanned codes of one message that was split over several
+    codes, in any order and from any number of scans, and joins them once
+    every part has been seen::
+
+        sequence = oqr.ScannedSequence()
+        for frame in frames:
+            for code in scanner.scan(frame):
+                sequence.add(code)
+            if sequence.is_complete:
+                print(sequence.text)
+                break
+    """
+
+    def __init__(self, codes: Iterable[ScannedCode] = ()) -> None:
+        self._parity = 0
+        self._parts: list[ScannedCode | None] = []
+        for code in codes:
+            self.add(code)
+
+    def add(self, code: ScannedCode) -> bool:
+        """Takes one scanned code and returns whether it is a part of this
+        message.
+
+        That is ``False`` for a code that is not part of a split message, and
+        for a part of another message than the one the first part belonged
+        to. A part that was already added is kept as it was.
+        """
+        header = code.structured_append
+        if header is None or not 0 <= header.index < header.total:
+            return False
+        if not self._parts:
+            self._parity = header.parity
+            self._parts = [None] * header.total
+        elif (len(self._parts), self._parity) != (header.total, header.parity):
+            return False
+        if self._parts[header.index] is None:
+            self._parts[header.index] = code
+        return True
+
+    @property
+    def total(self) -> int | None:
+        """How many codes the message was split over, once a part has
+        arrived."""
+        return len(self._parts) or None
+
+    @property
+    def parity(self) -> int | None:
+        """The byte every part carries to identify the message, once a part
+        has arrived."""
+        return self._parity if self._parts else None
+
+    @property
+    def missing(self) -> tuple[int, ...]:
+        """The positions, starting at 0, of the parts still to be scanned."""
+        return tuple(index for index, part in enumerate(self._parts) if part is None)
+
+    @property
+    def is_complete(self) -> bool:
+        """Whether every part has arrived."""
+        return self._complete() is not None
+
+    @property
+    def text(self) -> str | None:
+        """The whole message as text, once every part has arrived."""
+        parts = self._complete()
+        return None if parts is None else "".join(part.text for part in parts)
+
+    @property
+    def bytes(self) -> bytes | None:
+        """The whole message as the bytes the codes hold, once every part has
+        arrived."""
+        parts = self._complete()
+        return None if parts is None else b"".join(part.bytes for part in parts)
+
+    def clear(self) -> None:
+        """Forgets every part, to collect another message."""
+        self._parts = []
+
+    def _complete(self) -> list[ScannedCode] | None:
+        parts = [part for part in self._parts if part is not None]
+        return parts if parts and len(parts) == len(self._parts) else None
+
+    def __repr__(self) -> str:
+        return f"ScannedSequence(total={self.total}, missing={self.missing})"
 
 
 class Scanner:

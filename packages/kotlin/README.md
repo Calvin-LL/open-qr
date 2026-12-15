@@ -78,7 +78,18 @@ val sequence = QrCodeSequence("a message too long for one small code", 3)
 val pngs = sequence.map { it.png(512) }
 ```
 
-Every scanned part reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity`), so the parts can be joined in order.
+To read the message back, add every scanned code to a `ScannedSequence`. The parts can come in any order and from any number of frames:
+
+```kotlin
+val scanned = ScannedSequence()
+
+fun onCodes(codes: List<ScannedCode>) {
+    codes.forEach { scanned.add(it) }
+    if (scanned.isComplete) println(scanned.text) // or scanned.bytes
+}
+```
+
+`add` returns `false` for a code that is not a part of the message being collected. `scanned.total` is the number of parts and `scanned.missing` the positions still to scan. Each part also reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity`).
 
 `CenterImage` puts an image, such as a logo, in the middle of a code. Pass the SVG markup and its alpha channel, one byte per pixel, which decides the modules the image hides. The image is drawn only as large as the code can take and still scan, so a higher error correction level leaves it more room:
 

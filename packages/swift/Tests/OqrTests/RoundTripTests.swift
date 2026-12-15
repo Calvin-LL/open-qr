@@ -145,16 +145,44 @@ final class RoundTripTests: XCTestCase {
         let sequence = try QRCodeSequence(message, count: 3)
         XCTAssertEqual(sequence.count, 3)
 
-        var text = ""
+        var codes: [ScannedCode] = []
         for (index, qrCode) in sequence.enumerated() {
             XCTAssertEqual(qrCode.version, sequence[0].version)
             let code = try scan(qrCode, size: 500)
             XCTAssertEqual(
                 code.structuredAppend,
                 StructuredAppend(index: index, total: 3, parity: sequence.parity))
-            text += code.text
+            codes.append(code)
         }
-        XCTAssertEqual(text, message)
+
+        // The parts join whatever order they are scanned in
+        var scanned = ScannedSequence()
+        XCTAssertNil(scanned.total)
+        XCTAssertNil(scanned.text)
+        XCTAssertFalse(scanned.isComplete)
+        XCTAssertTrue(scanned.add(codes[2]))
+        XCTAssertEqual(scanned.total, 3)
+        XCTAssertEqual(scanned.parity, sequence.parity)
+        XCTAssertEqual(scanned.missingIndices, [0, 1])
+        XCTAssertTrue(scanned.add(codes[0]))
+        XCTAssertTrue(scanned.add(codes[0]))
+        XCTAssertNil(scanned.text)
+        XCTAssertNil(scanned.bytes)
+        XCTAssertTrue(scanned.add(codes[1]))
+        XCTAssertTrue(scanned.isComplete)
+        XCTAssertEqual(scanned.missingIndices, [])
+        XCTAssertEqual(scanned.text, message)
+        XCTAssertEqual(scanned.bytes, Data(message.utf8))
+        XCTAssertEqual(ScannedSequence(codes).text, message)
+
+        // Codes that are not parts of this message are refused
+        let other = try QRCodeSequence("another message, also split in three", count: 3)[0]
+        XCTAssertFalse(scanned.add(try scan(other, size: 500)))
+        XCTAssertFalse(scanned.add(try scan(QRCode("on its own"), size: 300)))
+        XCTAssertEqual(scanned.text, message)
+        scanned.removeAll()
+        XCTAssertNil(scanned.total)
+        XCTAssertNil(scanned.parity)
 
         XCTAssertEqual(try QRCodeSequence(Data(count: 40), count: 2).count, 2)
         XCTAssertEqual(

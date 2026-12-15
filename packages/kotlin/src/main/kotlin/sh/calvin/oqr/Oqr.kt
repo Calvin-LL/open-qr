@@ -484,6 +484,74 @@ internal constructor(
     override fun toString(): String = "ScannedCode(text=$text, version=$version, corners=$corners)"
 }
 
+/**
+ * Collects the scanned codes of one message that was split over several
+ * codes, in any order and from any number of scans, and joins them once
+ * every part has been seen. It is not safe to share between threads.
+ */
+class ScannedSequence() {
+    private var parts = arrayOfNulls<ScannedCode>(0)
+
+    /** Starts with [codes], as if each had been passed to [add]. */
+    constructor(codes: Iterable<ScannedCode>) : this() {
+        codes.forEach(::add)
+    }
+
+    /** How many codes the message was split over, once a part has arrived. */
+    val total: Int?
+        get() = parts.size.takeIf { it > 0 }
+
+    /** The byte every part carries to identify the message, once a part has arrived. */
+    var parity: Int? = null
+        private set
+
+    /** The positions, starting at 0, of the parts still to be scanned. */
+    val missing: List<Int>
+        get() = parts.indices.filter { parts[it] == null }
+
+    /** Whether every part has arrived. */
+    val isComplete: Boolean
+        get() = complete() != null
+
+    /** The whole message as text, once every part has arrived. */
+    val text: String?
+        get() = complete()?.joinToString("") { it.text }
+
+    /** The whole message as the bytes the codes hold, once every part has arrived. */
+    val bytes: ByteArray?
+        get() = complete()?.fold(ByteArray(0)) { bytes, part -> bytes + part.bytes }
+
+    /**
+     * Takes one scanned code and returns whether it is a part of this
+     * message. That is `false` for a code that is not part of a split
+     * message, and for a part of another message than the one the first part
+     * belonged to. A part that was already added is kept as it was.
+     */
+    fun add(code: ScannedCode): Boolean {
+        val header = code.structuredAppend ?: return false
+        if (header.index !in 0 until header.total) return false
+        if (parts.isEmpty()) {
+            parity = header.parity
+            parts = arrayOfNulls(header.total)
+        } else if (parts.size != header.total || parity != header.parity) {
+            return false
+        }
+        if (parts[header.index] == null) parts[header.index] = code
+        return true
+    }
+
+    /** Forgets every part, to collect another message. */
+    fun clear() {
+        parts = arrayOfNulls(0)
+        parity = null
+    }
+
+    private fun complete(): List<ScannedCode>? =
+        parts.filterNotNull().takeIf { it.isNotEmpty() && it.size == parts.size }
+
+    override fun toString(): String = "ScannedSequence(total=$total, missing=$missing)"
+}
+
 /** Settings for one scan. */
 data class ScanOptions(
     /** How hard the scanner works before giving up on a frame. */

@@ -182,14 +182,37 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
     sequence = oqr.QrCodeSequence(message, 3)
     assert len(sequence) == 3
 
-    text = ""
+    codes = []
     for index, qr_code in enumerate(sequence):
         assert qr_code.version == sequence[0].version
         pixels, width, height = decode_rgba_png(qr_code.png(500))
         code = scanner.scan_rgba(pixels, width, height)[0]
         assert code.structured_append == oqr.StructuredAppend(index, 3, sequence.parity)
-        text += code.text
-    assert text == message
+        codes.append(code)
+
+    # The parts join whatever order they are scanned in
+    scanned = oqr.ScannedSequence()
+    assert (scanned.total, scanned.text, scanned.is_complete) == (None, None, False)
+    assert scanned.add(codes[2])
+    assert (scanned.total, scanned.parity) == (3, sequence.parity)
+    assert scanned.missing == (0, 1)
+    assert scanned.add(codes[0]) and scanned.add(codes[0])
+    assert scanned.text is None and scanned.bytes is None
+    assert scanned.add(codes[1])
+    assert scanned.is_complete and scanned.missing == ()
+    assert scanned.text == message
+    assert scanned.bytes == message.encode()
+    assert oqr.ScannedSequence(codes).text == message
+
+    # Codes that are not parts of this message are refused
+    other = oqr.QrCodeSequence("another message, also split in three", 3)[0]
+    pixels, width, height = decode_rgba_png(other.png(500))
+    assert not scanned.add(scanner.scan_rgba(pixels, width, height)[0])
+    pixels, width, height = decode_rgba_png(oqr.QrCode("on its own").png(300))
+    assert not scanned.add(scanner.scan_rgba(pixels, width, height)[0])
+    assert scanned.text == message
+    scanned.clear()
+    assert scanned.total is None
 
     assert len(oqr.QrCodeSequence(bytes(40), 2)) == 2
     assert len(oqr.QrCodeSequence.from_json({"data": {"text": "hello there"}}, 2)) == 2
