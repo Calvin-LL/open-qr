@@ -1,8 +1,6 @@
 import { loadWasm } from "#load";
-import type { BitMatrix } from "./bitMatrix.js";
 import { createScanner, type WasmSource } from "./wasm/oqr_scan.js";
 
-export { isDark, type BitMatrix } from "./bitMatrix.js";
 export type { WasmSource };
 
 export interface ImageDataLike {
@@ -154,6 +152,16 @@ export interface Code {
 /** A code scanned with `details: true`. */
 export interface DetailedCode extends Code {
   readonly details: CodeDetails;
+}
+
+/**
+ * The modules of a code, one byte each, row by row: the module in column `x`
+ * of row `y` is `data[y * dimension + x]`, 1 when dark and 0 when light.
+ */
+export interface BitMatrix {
+  /** Number of modules along one side. */
+  readonly dimension: number;
+  readonly data: Uint8Array;
 }
 
 /** What `details: true` adds to a scanned code. */

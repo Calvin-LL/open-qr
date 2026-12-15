@@ -175,7 +175,11 @@ fn details_to_js(decoded: &mut DecodeResult) -> Result<Object, JsError> {
         segments.set(index as u32, item.into());
     }
 
-    let bit_data = Uint8Array::from(decoded.packed_bits.as_slice());
+    // One byte per module, like the generator's matrix
+    let modules: Vec<u8> = (0..roles.len())
+        .map(|index| decoded.packed_bits[index / 8] >> (index % 8) & 1)
+        .collect();
+    let bit_data = Uint8Array::from(modules.as_slice());
     let role_data = Uint16Array::from(roles.as_slice());
 
     let details = Object::new();

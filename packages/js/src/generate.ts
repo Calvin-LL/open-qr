@@ -3,7 +3,6 @@ import initWasm, {
   generateQrCode as wasmGenerateQrCode,
   generateQrCodeSequence as wasmGenerateQrCodeSequence,
   generateQrCodeWithPng as wasmGenerateQrCodeWithPng,
-  svgToPng,
   type GenerateQrCodeInput,
   type InitInput,
   type QrCode,
@@ -13,7 +12,6 @@ import initWasm, {
 } from "./wasm/oqr_generate.js";
 
 export * from "./wasm/oqr_generate.js";
-export { isDark } from "./bitMatrix.js";
 
 let ready: Promise<void> | undefined;
 
@@ -116,13 +114,4 @@ export function generateQrCodeWithPng(
   options?: GenerateOptions,
 ): QrCodeWithPng {
   return wasmGenerateQrCodeWithPng(input, imageSize, options?.details ?? false);
-}
-
-/**
- * A PNG of a code that was already generated, such as a symbol of a
- * sequence, `imageSize` pixels wide, or at the SVG's own size when left
- * out.
- */
-export function qrCodeToPng(qrCode: Pick<QrCode, "svg">, imageSize?: number): Uint8Array {
-  return svgToPng(qrCode.svg, imageSize);
 }

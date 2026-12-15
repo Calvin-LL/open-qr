@@ -6,8 +6,7 @@ import {
   generateQrCodeSequence,
   generateQrCodeWithPng,
   init,
-  isDark,
-  qrCodeToPng,
+  svgToPng,
   squarePng,
 } from "oqr/generate";
 import { ScannedSequence, Scanner } from "oqr/scan";
@@ -43,22 +42,25 @@ test("a code is an SVG, a PNG or a bit matrix", () => {
   assert.ok(qrCode.svg.startsWith("<svg"));
   assert.ok(png instanceof Uint8Array);
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
-  assert.deepEqual([...qrCodeToPng(qrCode, 256)], [...png]);
+  assert.deepEqual([...svgToPng(qrCode.svg, 256)], [...png]);
 
   const { bitMatrix } = qrCode;
   assert.equal(bitMatrix.dimension, 17 + 4 * qrCode.version);
   assert.ok(bitMatrix.data instanceof Uint8Array);
   // A corner of a finder, and the ring of light modules inside it
-  assert.equal(isDark(bitMatrix, 0, 0), true);
-  assert.equal(isDark(bitMatrix, 1, 1), false);
-  assert.equal(isDark(bitMatrix, -1, 0), false);
+  const { dimension, data } = bitMatrix;
+  assert.equal(data.length, dimension * dimension);
+  assert.equal(data[0], 1);
+  assert.equal(data[dimension + 1], 0);
 
   // Drawn at 8 pixels a module with a 4 module quiet zone, it scans
-  const side = (bitMatrix.dimension + 8) * 8;
+  const side = (dimension + 8) * 8;
   const gray = new Uint8Array(side * side).fill(255);
   for (let y = 0; y < side; y++) {
     for (let x = 0; x < side; x++) {
-      if (isDark(bitMatrix, (x >> 3) - 4, (y >> 3) - 4)) {
+      const column = (x >> 3) - 4;
+      const row = (y >> 3) - 4;
+      if (column >= 0 && row >= 0 && column < dimension && row < dimension && data[row * dimension + column]) {
         gray[y * side + x] = 0;
       }
     }
@@ -122,7 +124,7 @@ test("a message splits over a sequence of codes", () => {
   assert.throws(() => generateQrCodeSequence({ data: { text: "hello" } }, 6));
 
   function scan(qrCode, size = 500) {
-    const image = PNG.sync.read(Buffer.from(qrCodeToPng(qrCode, size)));
+    const image = PNG.sync.read(Buffer.from(svgToPng(qrCode.svg, size)));
     return scanner.scan({ data: image.data, width: image.width, height: image.height })[0];
   }
   const codes = symbols.map((symbol, index) => {

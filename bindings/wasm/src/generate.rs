@@ -48,9 +48,9 @@ pub fn probe_image_size(input: GenerateQrCodeInput, version: u8) -> Result<f32, 
     })
 }
 
-/// The modules of a code, one bit each, row by row: module `i` is bit
-/// `i % 8`, counted from the lowest, of byte `i / 8`. A set bit is a dark
-/// module.
+/// The modules of a code, one byte each, row by row: the module in column
+/// `x` of row `y` is `data[y * dimension + x]`, 1 when dark and 0 when
+/// light.
 #[derive(Tsify, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BitMatrix {
@@ -102,7 +102,10 @@ impl QrCode {
             svg: qr_code.svg().to_owned(),
             bit_matrix: BitMatrix {
                 dimension: modules.size(),
-                data: modules.packed_bits().to_vec(),
+                data: (0..modules.size())
+                    .flat_map(|y| (0..modules.size()).map(move |x| (x, y)))
+                    .map(|(x, y)| u8::from(modules.get(x, y)))
+                    .collect(),
             },
             version: qr_code.version(),
             error_correction_level: qr_code.error_correction_level(),
