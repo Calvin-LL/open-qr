@@ -40,24 +40,24 @@ Create a scanner once and reuse it across frames. Each example scans RGBA pixels
 
 RGBA uses four bytes per pixel and grayscale uses one. For a camera frame’s Y plane, the row stride is the number of bytes between the starts of consecutive rows, including any padding.
 
-The examples use [low scan effort](#scan-effort) for speed. The default is `High`.
+The examples use the default [scan effort](#scan-effort).
 
 ### Rust
 
 ```rust
-use oqr::scan::{Effort, ScanOptions, Scanner};
+use oqr::scan::Scanner;
 
 let scanner = Scanner::load()?;
-let options = ScanOptions { effort: Effort::Low };
 
-let codes = scanner.scan_rgba_with(&rgba, width, height, &options)?;
-// let codes = scanner.scan_gray_with(&gray, width, height, &options)?;
-// let codes = scanner.scan_gray_strided_with(&y_plane, width, height, row_stride, &options)?;
-
-// Default effort
-// let codes = scanner.scan_rgba(&rgba, width, height)?;
+let codes = scanner.scan_rgba(&rgba, width, height)?;
 // let codes = scanner.scan_gray(&gray, width, height)?;
 // let codes = scanner.scan_gray_strided(&y_plane, width, height, row_stride)?;
+
+// The same calls with a ScanOptions argument.
+// let options = oqr::scan::ScanOptions::default();
+// let codes = scanner.scan_rgba_with(&rgba, width, height, &options)?;
+// let codes = scanner.scan_gray_with(&gray, width, height, &options)?;
+// let codes = scanner.scan_gray_strided_with(&y_plane, width, height, row_stride, &options)?;
 
 for code in codes {
     println!("{} at {:?}", code.text(), code.corners);
@@ -86,14 +86,13 @@ The scanner and generator have separate WebAssembly binaries. `Scanner.load()` l
 import { Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
-const options = { effort: "low" };
 
-const codes = scanner.scan({ data: rgba, width, height }, options);
-// const codes = scanner.scanGray({ data: gray, width, height }, options);
-// const codes = scanner.scanGray({ data: yPlane, width, height, rowStride }, options);
+const codes = scanner.scan({ data: rgba, width, height });
+// const codes = scanner.scanGray({ data: gray, width, height });
+// const codes = scanner.scanGray({ data: yPlane, width, height, rowStride });
 
 // In a browser, pass a video, image, canvas or ImageData.
-// const codes = scanner.scan(videoElement, options);
+// const codes = scanner.scan(videoElement);
 
 for (const code of codes) {
   console.log(code.text, code.corners);
@@ -108,14 +107,13 @@ In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8
 import oqr
 
 scanner = oqr.Scanner()
-effort = oqr.Effort.LOW
 
-codes = scanner.scan_rgba(rgba, width, height, effort=effort)
-# codes = scanner.scan_gray(gray, width, height, effort=effort)
-# codes = scanner.scan_gray(y_plane, width, height, row_stride=row_stride, effort=effort)
+codes = scanner.scan_rgba(rgba, width, height)
+# codes = scanner.scan_gray(gray, width, height)
+# codes = scanner.scan_gray(y_plane, width, height, row_stride=row_stride)
 
 # Pass a Pillow image or a NumPy uint8 array.
-# codes = scanner.scan(image, effort=effort)
+# codes = scanner.scan(image)
 
 for code in codes:
     print(code.text, code.corners)
@@ -127,12 +125,11 @@ for code in codes:
 import sh.calvin.oqr.*
 
 val scanner = Scanner()
-val options = ScanOptions(effort = Effort.LOW)
 
 // Pass pixels as a ByteArray.
-val codes = scanner.scanRgba(rgba, width, height, options)
-// val codes = scanner.scanGray(gray, width, height, options = options)
-// val codes = scanner.scanGray(yPlane, width, height, rowStride, options)
+val codes = scanner.scanRgba(rgba, width, height)
+// val codes = scanner.scanGray(gray, width, height)
+// val codes = scanner.scanGray(yPlane, width, height, rowStride)
 
 for (code in codes) {
     println("${code.text} at ${code.corners}")
@@ -145,13 +142,12 @@ for (code in codes) {
 import Oqr
 
 let scanner = try QRScanner()
-let options = QRScanner.Options(effort: .low)
 
 // Pass raw pixels as Data or scan a CGImage directly.
-let codes = try scanner.scan(rgba: rgba, width: width, height: height, options: options)
-// let codes = try scanner.scan(gray: gray, width: width, height: height, options: options)
-// let codes = try scanner.scan(gray: yPlane, width: width, height: height, bytesPerRow: rowStride, options: options)
-// let codes = try scanner.scan(cgImage, options: options)
+let codes = try scanner.scan(rgba: rgba, width: width, height: height)
+// let codes = try scanner.scan(gray: gray, width: width, height: height)
+// let codes = try scanner.scan(gray: yPlane, width: width, height: height, bytesPerRow: rowStride)
+// let codes = try scanner.scan(cgImage)
 
 for code in codes {
     print(code.text, code.corners)
