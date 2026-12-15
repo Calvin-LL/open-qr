@@ -4,9 +4,7 @@ import { PNG } from "pngjs";
 import {
   generateQrCode,
   generateQrCodeSequence,
-  generateQrCodeWithPng,
   init,
-  svgToPng,
   squarePng,
 } from "oqr/generate";
 import { ScannedSequence, Scanner } from "oqr/scan";
@@ -15,7 +13,7 @@ await init();
 const scanner = await Scanner.load();
 
 function read(input, size = 600) {
-  const { png } = generateQrCodeWithPng(input, size);
+  const png = generateQrCode(input).toPng(size);
   const image = PNG.sync.read(Buffer.from(png));
   return scanner.scan({ data: image.data, width: image.width, height: image.height });
 }
@@ -31,7 +29,8 @@ test("a generated code scans back to its text", () => {
 });
 
 test("a code is an SVG, a PNG or a bit matrix", () => {
-  const { qrCode, png } = generateQrCodeWithPng({ data: { text: "three outputs" } }, 256);
+  const qrCode = generateQrCode({ data: { text: "three outputs" } });
+  const png = qrCode.toPng(256);
   assert.deepEqual(Object.keys(qrCode).sort(), [
     "bitMatrix",
     "errorCorrectionLevel",
@@ -42,7 +41,6 @@ test("a code is an SVG, a PNG or a bit matrix", () => {
   assert.ok(qrCode.svg.startsWith("<svg"));
   assert.ok(png instanceof Uint8Array);
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
-  assert.deepEqual([...svgToPng(qrCode.svg, 256)], [...png]);
 
   const { bitMatrix } = qrCode;
   assert.equal(bitMatrix.dimension, 17 + 4 * qrCode.version);
@@ -79,9 +77,9 @@ test("details come only on request", () => {
   assert.ok(details.statistics.length > 0);
   assert.ok(details.rects.modules.length > 0);
   assert.ok(generateQrCodeSequence(input, 2, { details: true }).symbols.every((symbol) => symbol.details));
-  assert.ok(generateQrCodeWithPng(input, 300, { details: true }).qrCode.details);
 
-  const { qrCode, png } = generateQrCodeWithPng(input, 300);
+  const qrCode = generateQrCode(input);
+  const png = qrCode.toPng(300);
   const image = PNG.sync.read(Buffer.from(png));
   const frame = { data: image.data, width: image.width, height: image.height };
   const [code] = scanner.scan(frame, { details: true });
@@ -124,7 +122,7 @@ test("a message splits over a sequence of codes", () => {
   assert.throws(() => generateQrCodeSequence({ data: { text: "hello" } }, 6));
 
   function scan(qrCode, size = 500) {
-    const image = PNG.sync.read(Buffer.from(svgToPng(qrCode.svg, size)));
+    const image = PNG.sync.read(Buffer.from(qrCode.toPng(size)));
     return scanner.scan({ data: image.data, width: image.width, height: image.height })[0];
   }
   const codes = symbols.map((symbol, index) => {
@@ -159,7 +157,7 @@ test("a message splits over a sequence of codes", () => {
 
 test("raw bytes round trip through a padded grayscale frame", () => {
   const message = Uint8Array.from([0x00, 0xff, 0x80, 0x7f]);
-  const { png } = generateQrCodeWithPng({ data: { bytes: [...message] } }, 300);
+  const png = generateQrCode({ data: { bytes: [...message] } }).toPng(300);
   const { data: rgba, width, height } = PNG.sync.read(Buffer.from(png));
   const rowStride = width + 20;
   const gray = new Uint8Array(rowStride * height);
@@ -202,7 +200,7 @@ test("a style names a base and only what it changes", () => {
 });
 
 test("scanner accepts low, medium, and high effort and rejects invalid values", () => {
-  const { png } = generateQrCodeWithPng({ data: { text: "effort test" } }, 400);
+  const png = generateQrCode({ data: { text: "effort test" } }).toPng(400);
   const image = PNG.sync.read(Buffer.from(png));
   const frame = { data: image.data, width: image.width, height: image.height };
 

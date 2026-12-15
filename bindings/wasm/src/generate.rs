@@ -132,16 +132,6 @@ pub struct QrCodeSequence {
     parity: u8,
 }
 
-#[derive(Tsify, Serialize)]
-#[tsify(into_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub struct QrCodeWithPng {
-    qr_code: QrCode,
-    #[tsify(type = "Uint8Array")]
-    #[serde(serialize_with = "serialize_typed_array")]
-    png: Vec<u8>,
-}
-
 /// serde-wasm-bindgen turns a byte buffer into a `Uint8Array` only when it
 /// is serialized as bytes; a plain `Vec<u8>` becomes an array of numbers.
 fn serialize_typed_array<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
@@ -181,26 +171,11 @@ pub fn generate_qr_code_sequence(
     })
 }
 
-/// The code together with a PNG rendering `image_size` pixels wide, or at
-/// the SVG's own size when left out.
-#[wasm_bindgen(js_name = generateQrCodeWithPng)]
-pub fn generate_qr_code_with_png(
-    input: GenerateQrCodeInput,
-    image_size: Option<u32>,
-    details: bool,
-) -> Result<QrCodeWithPng, String> {
-    let qr_code = generate(&input)?;
-    Ok(QrCodeWithPng {
-        png: qr_code.to_png(image_size),
-        qr_code: QrCode::new(&qr_code, details),
-    })
-}
-
 /// A PNG rendering of the SVG of a code, `image_size` pixels wide, or at
 /// the SVG's own size when left out.
 #[wasm_bindgen(js_name = svgToPng)]
 pub fn svg_to_png(svg: &str, image_size: Option<u32>) -> Vec<u8> {
-    generate::svg_to_png(svg, image_size)
+    generate::qr_code::svg_to_png(svg, image_size)
 }
 
 /// Renders `text` as a plain PNG for low resolution printers, such as

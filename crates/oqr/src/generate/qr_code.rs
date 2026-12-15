@@ -1423,7 +1423,10 @@ fn render_svg(svg: &str, image_size: Option<u32>) -> tiny_skia::Pixmap {
 }
 
 /// A PNG of the SVG of a code (`QrCode::svg`), `image_size` pixels wide, or
-/// at the SVG's own size when left out.
+/// at the SVG's own size when left out. Not part of the API: it is public
+/// only for the JavaScript binding, whose codes cross into JavaScript as
+/// plain data and so cannot call `QrCode::to_png`.
+#[doc(hidden)]
 pub fn svg_to_png(svg: &str, image_size: Option<u32>) -> Vec<u8> {
     render_svg(svg, image_size).encode_png().unwrap()
 }

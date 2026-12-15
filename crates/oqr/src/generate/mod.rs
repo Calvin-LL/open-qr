@@ -34,7 +34,6 @@ pub use mask::MaskPattern;
 pub use qr_code::{
     ImageConfig, ModuleRectNeighborStyle, QrCode, ResultRects, ShapeStylingInput,
     ShapeStylingInputWithRotation, ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
-    svg_to_png,
 };
 pub use segment::{HumanReadableSegment, SegmentKind};
 pub use sequence::{QrCodeSequence, structured_append_inputs};

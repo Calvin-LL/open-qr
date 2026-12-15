@@ -2,16 +2,15 @@ import { loadWasm } from "#load";
 import initWasm, {
   generateQrCode as wasmGenerateQrCode,
   generateQrCodeSequence as wasmGenerateQrCodeSequence,
-  generateQrCodeWithPng as wasmGenerateQrCodeWithPng,
+  svgToPng,
   type GenerateQrCodeInput,
   type InitInput,
-  type QrCode,
   type QrCodeDetails,
-  type QrCodeSequence,
-  type QrCodeWithPng,
+  type QrCode as WasmQrCode,
 } from "./wasm/oqr_generate.js";
 
-export * from "./wasm/oqr_generate.js";
+export type * from "./wasm/oqr_generate.js";
+export { probeImageSize, removeImage, setImage, setImageSvg, squarePng } from "./wasm/oqr_generate.js";
 
 let ready: Promise<void> | undefined;
 
@@ -46,9 +45,39 @@ interface WithDetails {
   details: true;
 }
 
+/** One generated QR code. */
+export interface QrCode extends WasmQrCode {}
+export class QrCode {
+  /** Codes come from `generateQrCode` and `generateQrCodeSequence`. */
+  constructor(code: WasmQrCode) {
+    Object.assign(this, code);
+  }
+
+  /**
+   * The code as a PNG `size` pixels wide, or at the SVG's own size when left
+   * out.
+   */
+  toPng(size?: number): Uint8Array {
+    return svgToPng(this.svg, size);
+  }
+}
+
 /** A code generated with `details: true`. */
 export interface DetailedQrCode extends QrCode {
   details: QrCodeDetails;
+}
+
+/**
+ * The symbols of one message spread over several QR codes with Structured
+ * Append, in the order readers put them back together.
+ */
+export interface QrCodeSequence {
+  symbols: QrCode[];
+  /**
+   * The byte every symbol carries to identify the message: every byte of it
+   * XORed together.
+   */
+  parity: number;
 }
 
 /** A sequence generated with `details: true`. */
@@ -56,19 +85,14 @@ export interface DetailedQrCodeSequence extends QrCodeSequence {
   symbols: DetailedQrCode[];
 }
 
-/** A code and its PNG generated with `details: true`. */
-export interface DetailedQrCodeWithPng extends QrCodeWithPng {
-  qrCode: DetailedQrCode;
-}
-
 /**
- * Generates one code: its `svg`, its `bitMatrix` and what the encoder chose
- * for it. Throws when the message cannot be encoded.
+ * Generates one code: its `svg`, its `bitMatrix`, `toPng()` and what the
+ * encoder chose for it. Throws when the message cannot be encoded.
  */
 export function generateQrCode(input: GenerateQrCodeInput, options: GenerateOptions & WithDetails): DetailedQrCode;
 export function generateQrCode(input: GenerateQrCodeInput, options?: GenerateOptions): QrCode;
 export function generateQrCode(input: GenerateQrCodeInput, options?: GenerateOptions): QrCode {
-  return wasmGenerateQrCode(input, options?.details ?? false);
+  return new QrCode(wasmGenerateQrCode(input, options?.details ?? false));
 }
 
 /**
@@ -91,27 +115,6 @@ export function generateQrCodeSequence(
   symbolCount: number,
   options?: GenerateOptions,
 ): QrCodeSequence {
-  return wasmGenerateQrCodeSequence(input, symbolCount, options?.details ?? false);
-}
-
-/**
- * The code together with a PNG of it, `imageSize` pixels wide, or at the
- * SVG's own size when left out.
- */
-export function generateQrCodeWithPng(
-  input: GenerateQrCodeInput,
-  imageSize: number | undefined,
-  options: GenerateOptions & WithDetails,
-): DetailedQrCodeWithPng;
-export function generateQrCodeWithPng(
-  input: GenerateQrCodeInput,
-  imageSize?: number,
-  options?: GenerateOptions,
-): QrCodeWithPng;
-export function generateQrCodeWithPng(
-  input: GenerateQrCodeInput,
-  imageSize?: number,
-  options?: GenerateOptions,
-): QrCodeWithPng {
-  return wasmGenerateQrCodeWithPng(input, imageSize, options?.details ?? false);
+  const { symbols, parity } = wasmGenerateQrCodeSequence(input, symbolCount, options?.details ?? false);
+  return { symbols: symbols.map((symbol) => new QrCode(symbol)), parity };
 }
