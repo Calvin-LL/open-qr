@@ -67,7 +67,7 @@ const codes = scanner.scan(videoElement); // or an image, a canvas, or ImageData
 console.log(codes[0]?.text, codes[0]?.corners);
 ```
 
-In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA bytes in a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
+In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA bytes in a `Uint8Array` or `Uint8ClampedArray`. For pixels of one byte each, such as the Y plane of a camera frame, call `scanner.scanGray({ data, width, height, rowStride })`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
 
 ### Python
 
@@ -124,7 +124,7 @@ oqr implements the WeChat QR pipeline in Rust. A neural detector locates candida
 
 The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM. It needs no separate model download or machine learning runtime.
 
-All bindings return the text, four corners in source pixels, version, mask, error correction level and any Structured Append header. Rust and JavaScript also expose FNC1, segments and the sampled module grid. In Rust, the segments and grid require the `metadata` feature. For raw payload bytes, use `code.bytes()` in Rust or `code.bytes` in Python, Kotlin and Swift.
+All bindings return the text, raw payload bytes, four corners in source pixels, version, mask, error correction level, any Structured Append header, the FNC1 marker, the segments of the data bit stream and the sampled module grid with the role of every module. In Rust, the segments and grid require the `metadata` feature. The grid is `bitMatrix` and `moduleRoles` in JavaScript and `modules` in Python, Kotlin and Swift.
 
 ## Scanner benchmark
 
@@ -229,7 +229,7 @@ await init();
 const { svg, version } = generateQrCode({ data: { text: "https://example.com/menu" } });
 ```
 
-For a PNG, call `generateQrCodeWithPng(input, 512)` from `oqr/generate`. It returns `{ qrCode, png }`, where `png` is a `Uint8Array`. You can also import both namespaces with `import { scan, generate } from "oqr"`.
+For a PNG, call `generateQrCodeWithPng(input, 512)` from `oqr/generate`. It returns `{ qrCode, png }`, where `png` is a `Uint8Array`. `qrCodeToPng(qrCode, 512)` renders a code you already have, such as one of a sequence. You can also import both namespaces with `import { scan, generate } from "oqr"`.
 
 The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `oqr/generate.wasm` yourself, pass a URL or bytes to `init`.
 
@@ -275,6 +275,24 @@ Structured Append spreads one message over up to 16 codes of the same version. E
 | Swift | `try QrCodeSequence(text: text, symbolCount: 3).symbols()` |
 
 Text is only cut between characters. Python, Kotlin and Swift also have `from_bytes` and `from_json` constructors (`fromBytes` and `fromJson` in Kotlin and Swift), which take the same arguments as those of `QrCode` followed by the number of codes.
+
+### Putting an image in the middle
+
+A center image hides the modules under its opaque pixels. oqr draws it only as large as the code can take and still scan, so raise the error correction level to leave it more room. Along with the image, pass its alpha channel at the stated width and height, one byte per pixel.
+
+| Language | Image from SVG markup |
+| --- | --- |
+| Rust | `QrCode::new(&input, Some(&ImageData::new_svg(svg, &alpha, width, height)))` with `input.image` set |
+| JavaScript | `setImageSvg(svg, alpha, width, height)`, then generate with `image: { maxImageSize: 1, imageMargin: 0.05 }` |
+| Python | `oqr.QrCode(text, oqr.QrOptions(image=oqr.CenterImage.from_svg(svg, alpha, width, height)))` |
+| Kotlin | `QrCode(text, QrOptions(image = CenterImage.fromSvg(svg, alpha, width, height)))` |
+| Swift | `try QrCode(text: text, options: QrOptions(image: CenterImage.fromSvg(svg: svg, alpha: alpha, width: width, height: height)))` |
+
+Every language can also link the image by URL instead of inlining SVG, and can ask how large an image fits a given version before generating (`QrCode::probe_max_image_fraction` in Rust, `probeImageSize` in JavaScript, Kotlin and Swift, `probe_image_size` in Python).
+
+### PNGs for low resolution printers
+
+`square_png` (`squarePng` in JavaScript, Kotlin and Swift) renders black square modules with a four-module quiet zone, each module an exact number of pixels wide, so no module edge falls between two printer dots. In Rust it is `oqr::generate::presets::square_png`.
 
 ### Styling
 

@@ -69,6 +69,20 @@ val pngs = sequence.symbols().map { it.png(512u) }
 
 Every scanned part reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity()`), so the parts can be joined in order.
 
+`CenterImage` puts an image, such as a logo, in the middle of a code. Pass the SVG markup and its alpha channel, one byte per pixel, which decides the modules the image hides. The image is drawn only as large as the code can take and still scan, so a higher error correction level leaves it more room:
+
+```kotlin
+val logo = CenterImage.fromSvg(svg, alpha, width.toUShort(), height.toUShort())
+val qr = QrCode(
+    "https://example.com/menu",
+    QrOptions(errorCorrectionLevel = ErrorCorrectionLevel.HIGH, image = logo),
+)
+```
+
+`QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it, `QrCode.fromJson(json, logo)` takes the image next to the JSON input, and `probeImageSize(json, version, logo)` reports how large the image can be at a given version.
+
+A generated code describes itself with `qr.segments()` (the mode, text and bit count of each segment) and `qr.svgSize()`. `squarePng(text, modulePixels)` renders a plain code for low resolution printers, with every module exactly `modulePixels` wide.
+
 ## Scan camera frames
 
 Make one `Scanner` and reuse it for every frame. It is safe to share between threads. The Y plane of a CameraX `YUV_420_888` frame is already a grayscale image, so it goes to `scanGray` with the plane's row stride and no color conversion:
@@ -109,13 +123,13 @@ Corners are in the pixels of the frame as the sensor delivers it, so rotate them
 
 Pass `ScanOptions(effort = Effort.LOW)` or `ScanOptions(effort = Effort.MEDIUM)` to `scanGray` or `scanRgba` when you want faster frame times on live camera feeds (the default is `Effort.HIGH`).
 
-Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `errorCorrectionLevel` and `structuredAppend`.
+Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `errorCorrectionLevel`, `structuredAppend`, `fnc1`, `segments` (the stretches of the data bit stream, each with a `mode`, `text` and bit range) and `modules`. `modules` is the sampled grid: `modules.isDark(x, y)` and `modules.role(x, y)` describe one module, and `modules.packedBits()` returns them all.
 
 ## Errors and memory
 
 Everything throws a subclass of `OqrException`: `InvalidArgument`, `Generate`, `ModelLoad` or `Scan`.
 
-`QrCode` and `Scanner` hold native memory that is freed when they are garbage collected. Both are `AutoCloseable`, so `close()` or `use { }` frees it sooner.
+`QrCode`, `QrCodeSequence`, `CenterImage`, `Scanner` and the `modules` of a scanned code hold native memory that is freed when they are garbage collected. All are `AutoCloseable`, so `close()` or `use { }` frees it sooner.
 
 ## Development
 

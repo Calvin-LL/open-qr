@@ -74,6 +74,20 @@ for index, qr in enumerate(sequence.symbols()):
 
 Every scanned part reports `structured_append.index`, `.total` and `.parity` (the same as `sequence.parity()`), so the parts can be joined in order.
 
+`oqr.CenterImage` puts an image, such as a logo, in the middle of a code. Pass the SVG markup and its alpha channel, one byte per pixel, which decides the modules the image hides. The image is drawn only as large as the code can take and still scan, so a higher error correction level leaves it more room:
+
+```python
+logo = oqr.CenterImage.from_svg(svg, alpha, width, height)
+qr = oqr.QrCode(
+    "https://example.com/menu",
+    oqr.QrOptions(error_correction_level=oqr.ErrorCorrectionLevel.HIGH, image=logo),
+)
+```
+
+`QrOptions` also takes `max_image_size` (default `1.0`) and `image_margin` (default `0.05`), both fractions of the code's width. `CenterImage.from_url` links an image instead of inlining it, `QrCode.from_json(json, logo)` takes the image next to the JSON input, and `oqr.probe_image_size(json, version, logo)` reports how large the image can be at a given version.
+
+A generated code describes itself with `qr.segments()` (the mode, text and bit count of each segment) and `qr.svg_size()`. `oqr.square_png(text, module_pixels)` renders a plain code for low resolution printers, with every module exactly `module_pixels` wide.
+
 ## Scan
 
 Make one `Scanner` and reuse it. It takes raw pixels, either RGBA or one byte per grayscale pixel. This example uses [Pillow](https://pypi.org/project/pillow/) to decode a JPEG.
@@ -97,7 +111,7 @@ fast_codes = scanner.scan_rgba(
 )
 ```
 
-`ScanOptions(effort=...)` accepts `Effort.LOW`, `Effort.MEDIUM`, or `Effort.HIGH` (the default). Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction_level` and `structured_append`.
+`ScanOptions(effort=...)` accepts `Effort.LOW`, `Effort.MEDIUM`, or `Effort.HIGH` (the default). Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction_level`, `structured_append`, `fnc1`, `segments` (the stretches of the data bit stream, each with a `mode`, `text` and bit range) and `modules`. `modules` is the sampled grid: `modules.is_dark(x, y)` and `modules.role(x, y)` describe one module, and `modules.packed_bits()` returns them all.
 
 ## Errors
 
