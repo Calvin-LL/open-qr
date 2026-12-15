@@ -36,15 +36,30 @@ See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 
 ## Scanning QR codes
 
-Create a scanner once and reuse it across frames. The scanner returns an empty list if it finds no readable codes. The RGBA examples expect rows of raw pixels, four bytes per pixel.
+Create a scanner once and reuse it across frames. Each example scans RGBA pixels. Swap in one of the commented calls for other inputs. If no code is readable, the scanner returns an empty list.
+
+RGBA uses four bytes per pixel and grayscale uses one. For a camera frame’s Y plane, the row stride is the number of bytes between the starts of consecutive rows, including any padding.
+
+The examples use [low scan effort](#scan-effort) for speed. The default is `High`.
 
 ### Rust
 
 ```rust
-use oqr::scan::Scanner;
+use oqr::scan::{Effort, ScanOptions, Scanner};
 
 let scanner = Scanner::load()?;
-for code in scanner.scan_rgba(&rgba, width, height)? {
+let options = ScanOptions { effort: Effort::Low };
+
+let codes = scanner.scan_rgba_with(&rgba, width, height, &options)?;
+// let codes = scanner.scan_gray_with(&gray, width, height, &options)?;
+// let codes = scanner.scan_gray_strided_with(&y_plane, width, height, row_stride, &options)?;
+
+// Default effort
+// let codes = scanner.scan_rgba(&rgba, width, height)?;
+// let codes = scanner.scan_gray(&gray, width, height)?;
+// let codes = scanner.scan_gray_strided(&y_plane, width, height, row_stride)?;
+
+for code in codes {
     println!("{} at {:?}", code.text(), code.corners);
 }
 ```
@@ -71,11 +86,21 @@ The scanner and generator have separate WebAssembly binaries. `Scanner.load()` l
 import { Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
-const codes = scanner.scan(videoElement); // or an image, a canvas, or ImageData
-console.log(codes[0]?.text, codes[0]?.corners);
+const options = { effort: "low" };
+
+const codes = scanner.scan({ data: rgba, width, height }, options);
+// const codes = scanner.scanGray({ data: gray, width, height }, options);
+// const codes = scanner.scanGray({ data: yPlane, width, height, rowStride }, options);
+
+// In a browser, pass a video, image, canvas or ImageData.
+// const codes = scanner.scan(videoElement, options);
+
+for (const code of codes) {
+  console.log(code.text, code.corners);
+}
 ```
 
-In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA bytes in a `Uint8Array` or `Uint8ClampedArray`. For pixels of one byte each, such as the Y plane of a camera frame, call `scanner.scanGray({ data, width, height, rowStride })`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
+In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
 
 ### Python
 
@@ -83,11 +108,18 @@ In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA b
 import oqr
 
 scanner = oqr.Scanner()
-for code in scanner.scan(image):  # a Pillow image or a NumPy array
+effort = oqr.Effort.LOW
+
+codes = scanner.scan_rgba(rgba, width, height, effort=effort)
+# codes = scanner.scan_gray(gray, width, height, effort=effort)
+# codes = scanner.scan_gray(y_plane, width, height, row_stride=row_stride, effort=effort)
+
+# Pass a Pillow image or a NumPy uint8 array.
+# codes = scanner.scan(image, effort=effort)
+
+for code in codes:
     print(code.text, code.corners)
 ```
-
-For raw pixels, call `scan_rgba(pixels, width, height)` or `scan_gray(pixels, width, height)`.
 
 ### Kotlin
 
@@ -95,8 +127,16 @@ For raw pixels, call `scan_rgba(pixels, width, height)` or `scan_gray(pixels, wi
 import sh.calvin.oqr.*
 
 val scanner = Scanner()
-// Pass the Y plane of each camera frame as a ByteArray.
-val codes = scanner.scanGray(yPlane, width, height, rowStride)
+val options = ScanOptions(effort = Effort.LOW)
+
+// Pass pixels as a ByteArray.
+val codes = scanner.scanRgba(rgba, width, height, options)
+// val codes = scanner.scanGray(gray, width, height, options = options)
+// val codes = scanner.scanGray(yPlane, width, height, rowStride, options)
+
+for (code in codes) {
+    println("${code.text} at ${code.corners}")
+}
 ```
 
 ### Swift
@@ -105,14 +145,22 @@ val codes = scanner.scanGray(yPlane, width, height, rowStride)
 import Oqr
 
 let scanner = try QRScanner()
-let codes = try scanner.scan(cgImage)
-```
+let options = QRScanner.Options(effort: .low)
 
-For raw pixels, call `scan(rgba:width:height:)`, or `scan(gray:width:height:bytesPerRow:)` with the luma plane of a camera frame.
+// Pass raw pixels as Data or scan a CGImage directly.
+let codes = try scanner.scan(rgba: rgba, width: width, height: height, options: options)
+// let codes = try scanner.scan(gray: gray, width: width, height: height, options: options)
+// let codes = try scanner.scan(gray: yPlane, width: width, height: height, bytesPerRow: rowStride, options: options)
+// let codes = try scanner.scan(cgImage, options: options)
+
+for code in codes {
+    print(code.text, code.corners)
+}
+```
 
 ### Scan effort
 
-Every scan call defaults to `High` effort for maximum recall on distorted, blurred, curved, damaged, and low-contrast codes. For live camera feeds or high-throughput scanning where empty and unreadable frames should return faster, pass a lower effort level per call on the same scanner:
+You can change the effort on each call without reloading the scanner.
 
 | Effort | When to use it |
 | --- | --- |
@@ -120,32 +168,11 @@ Every scan call defaults to `High` effort for maximum recall on distorted, blurr
 | `Medium` | Near-maximum recall at roughly half the mean latency, skipping empty-frame full-frame sweeps and per-channel RGB re-scans. |
 | `Low` | Fast mode for live camera streams and bulk scanning: runs the neural detector with a single fast binarizer and subpixel grayscale resampling, skipping super-resolution and heavy geometric recovery. |
 
-| Language | Low effort call |
-| --- | --- |
-| Rust | `scanner.scan_rgba_with(&rgba, width, height, &ScanOptions { effort: Effort::Low })` |
-| JavaScript | `scanner.scan(videoElement, { effort: "low" })` |
-| Python | `scanner.scan(image, effort=oqr.Effort.LOW)` |
-| Kotlin | `scanner.scanGray(yPlane, width, height, rowStride, ScanOptions(effort = Effort.LOW))` |
-| Swift | `try scanner.scan(cgImage, options: QRScanner.Options(effort: .low))` |
-
 ## How the scanner works
 
-oqr implements the WeChat QR pipeline in Rust. A neural detector locates candidate regions, and a super-resolution network can enlarge small codes. If the detector misses a code, the decoder can retry on the full frame. It handles perspective, curved surfaces and mirrored codes. The scanner removes duplicate detections.
+A neural detector locates candidate regions, and a super-resolution network can enlarge small codes. If the detector misses a code, the decoder can retry on the full frame. It handles perspective, curved surfaces and mirrored codes. The scanner removes duplicate detections.
 
 The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM. It needs no separate model download or machine learning runtime.
-
-All bindings return the text, raw payload bytes, four corners in source pixels, version, mask, error correction level, any Structured Append header and the FNC1 marker.
-
-### Scan details
-
-The segments of the data bit stream and the sampled module grid, with the role of every module, come only when a scan asks for them. Each code then has them as `details`. In Rust they are always on the result and require the `metadata` feature.
-
-| Language | Scan with details |
-| --- | --- |
-| JavaScript | `scanner.scan(videoElement, { details: true })` |
-| Python | `scanner.scan(image, details=True)` |
-| Kotlin | `scanner.scanGray(yPlane, width, height, rowStride, ScanOptions(details = true))` |
-| Swift | `try scanner.scan(cgImage, options: QRScanner.Options(includesDetails: true))` |
 
 ## Scanner benchmark
 
