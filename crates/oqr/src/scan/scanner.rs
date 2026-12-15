@@ -1106,9 +1106,12 @@ fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
     let i = rgba_to_gray_simd128(rgba, out);
     #[cfg(target_arch = "aarch64")]
     let i = unsafe { rgba_to_gray_neon(rgba, out) };
+    #[cfg(target_arch = "x86_64")]
+    let i = unsafe { rgba_to_gray_sse2(rgba, out) };
     #[cfg(not(any(
         all(target_arch = "wasm32", target_feature = "simd128"),
-        target_arch = "aarch64"
+        target_arch = "aarch64",
+        target_arch = "x86_64"
     )))]
     let i = 0usize;
 
@@ -1116,6 +1119,55 @@ fn rgba_to_gray_into(rgba: &[u8], out: &mut [u8]) {
         *dst = ((9798 * u32::from(p[0]) + 19235 * u32::from(p[1]) + 3735 * u32::from(p[2]) + 16384)
             >> 15) as u8;
     }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "sse2")]
+unsafe fn rgba_to_gray_sse2(rgba: &[u8], out: &mut [u8]) -> usize {
+    use core::arch::x86_64::*;
+    let zero = _mm_setzero_si128();
+    let weights = _mm_setr_epi16(9798, 19235, 3735, 0, 9798, 19235, 3735, 0);
+    let bias = _mm_set1_epi32(16384);
+    let src_ptr = rgba.as_ptr();
+    let dst_ptr = out.as_mut_ptr();
+    let n = out.len();
+    let mut i = 0usize;
+
+    while i + 8 <= n {
+        unsafe {
+            let v0 = _mm_loadu_si128(src_ptr.add(i * 4) as *const __m128i);
+            let d0_lo = _mm_madd_epi16(_mm_unpacklo_epi8(v0, zero), weights);
+            let d0_hi = _mm_madd_epi16(_mm_unpackhi_epi8(v0, zero), weights);
+            let rg0 = _mm_castps_si128(_mm_shuffle_ps::<0x88>(
+                _mm_castsi128_ps(d0_lo),
+                _mm_castsi128_ps(d0_hi),
+            ));
+            let b0 = _mm_castps_si128(_mm_shuffle_ps::<0xDD>(
+                _mm_castsi128_ps(d0_lo),
+                _mm_castsi128_ps(d0_hi),
+            ));
+            let y0 = _mm_srli_epi32::<15>(_mm_add_epi32(_mm_add_epi32(rg0, b0), bias));
+
+            let v1 = _mm_loadu_si128(src_ptr.add(i * 4 + 16) as *const __m128i);
+            let d1_lo = _mm_madd_epi16(_mm_unpacklo_epi8(v1, zero), weights);
+            let d1_hi = _mm_madd_epi16(_mm_unpackhi_epi8(v1, zero), weights);
+            let rg1 = _mm_castps_si128(_mm_shuffle_ps::<0x88>(
+                _mm_castsi128_ps(d1_lo),
+                _mm_castsi128_ps(d1_hi),
+            ));
+            let b1 = _mm_castps_si128(_mm_shuffle_ps::<0xDD>(
+                _mm_castsi128_ps(d1_lo),
+                _mm_castsi128_ps(d1_hi),
+            ));
+            let y1 = _mm_srli_epi32::<15>(_mm_add_epi32(_mm_add_epi32(rg1, b1), bias));
+
+            let narrowed = _mm_packs_epi32(y0, y1);
+            let packed = _mm_packus_epi16(narrowed, narrowed);
+            _mm_storel_epi64(dst_ptr.add(i) as *mut __m128i, packed);
+        }
+        i += 8;
+    }
+    i
 }
 
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]

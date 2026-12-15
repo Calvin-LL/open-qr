@@ -9,9 +9,11 @@ pub enum Activation {
 pub struct F32x4(
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))] core::arch::wasm32::v128,
     #[cfg(target_arch = "aarch64")] core::arch::aarch64::float32x4_t,
+    #[cfg(target_arch = "x86_64")] core::arch::x86_64::__m128,
     #[cfg(not(any(
         all(target_arch = "wasm32", target_feature = "simd128"),
-        target_arch = "aarch64"
+        target_arch = "aarch64",
+        target_arch = "x86_64"
     )))]
     [f32; 4],
 );
@@ -27,9 +29,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vdupq_n_f32(v))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_set1_ps(v))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             Self([v; 4])
@@ -48,9 +55,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vld1q_f32(ptr))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_loadu_ps(ptr))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         unsafe {
             Self([*ptr, *ptr.add(1), *ptr.add(2), *ptr.add(3)])
@@ -67,9 +79,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vld1q_dup_f32(ptr))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_set1_ps(*ptr))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         unsafe {
             Self([*ptr; 4])
@@ -86,9 +103,14 @@ impl F32x4 {
         unsafe {
             core::arch::aarch64::vst1q_f32(ptr, self.0);
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            core::arch::x86_64::_mm_storeu_ps(ptr, self.0);
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         unsafe {
             *ptr = self.0[0];
@@ -108,9 +130,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vaddq_f32(self.0, rhs.0))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_add_ps(self.0, rhs.0))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             Self([
@@ -132,9 +159,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vmulq_f32(self.0, rhs.0))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_mul_ps(self.0, rhs.0))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             Self([
@@ -159,9 +191,21 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vfmaq_f32(self.0, a.0, b.0))
         }
+        #[cfg(all(target_arch = "x86_64", target_feature = "fma"))]
+        unsafe {
+            Self(core::arch::x86_64::_mm_fmadd_ps(a.0, b.0, self.0))
+        }
+        #[cfg(all(target_arch = "x86_64", not(target_feature = "fma")))]
+        unsafe {
+            Self(core::arch::x86_64::_mm_add_ps(
+                self.0,
+                core::arch::x86_64::_mm_mul_ps(a.0, b.0),
+            ))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             Self([
@@ -183,9 +227,14 @@ impl F32x4 {
         unsafe {
             Self(core::arch::aarch64::vmaxq_f32(self.0, rhs.0))
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            Self(core::arch::x86_64::_mm_max_ps(self.0, rhs.0))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             Self([
@@ -225,9 +274,18 @@ impl F32x4 {
         unsafe {
             core::arch::aarch64::vaddvq_f32(self.0)
         }
+        #[cfg(target_arch = "x86_64")]
+        unsafe {
+            use core::arch::x86_64::*;
+            let shuf = _mm_movehl_ps(self.0, self.0);
+            let sums = _mm_add_ps(self.0, shuf);
+            let shuf2 = _mm_shuffle_ps::<0x55>(sums, sums);
+            _mm_cvtss_f32(_mm_add_ss(sums, shuf2))
+        }
         #[cfg(not(any(
             all(target_arch = "wasm32", target_feature = "simd128"),
-            target_arch = "aarch64"
+            target_arch = "aarch64",
+            target_arch = "x86_64"
         )))]
         {
             (self.0[0] + self.0[1]) + (self.0[2] + self.0[3])
