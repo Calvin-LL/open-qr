@@ -1,6 +1,6 @@
 use js_sys::{Array, Object, Reflect, Uint8Array, Uint16Array};
 use oqr::scan::{
-    Effort, ScanOptions, Scanner,
+    Code, Effort, ScanOptions, Scanner,
     decoder::{Fnc1, TextChunk},
     module_roles,
 };
@@ -94,78 +94,134 @@ impl BrowserScanner {
             .0
             .scan_rgba_with(rgba, width, height, &options)
             .map_err(|e| JsError::new(&e))?;
-        let results = Array::new_with_length(codes.len() as u32);
-        for (i, code) in codes.into_iter().enumerate() {
-            let decoded = code.decoded;
-            let dimension = 17 + 4 * decoded.qrcode_version;
-            let roles = module_roles(&decoded);
-
-            let segments = Array::new_with_length(decoded.segments.len() as u32);
-            for (j, s) in decoded.segments.into_iter().enumerate() {
-                let seg = Object::new();
-                let data = decode_bytes(&s.data, s.charset);
-                set_prop(&seg, "data", &JsValue::from_str(&data))?;
-                set_prop(&seg, "startIndex", &JsValue::from(s.start as f64))?;
-                set_prop(&seg, "endIndex", &JsValue::from(s.end as f64))?;
-                set_prop(&seg, "modeName", &JsValue::from_str(s.mode_name))?;
-                if let Some(value) = s.value {
-                    let key = if s.mode_name == "ECI" {
-                        "eci"
-                    } else {
-                        "applicationIndicator"
-                    };
-                    set_prop(&seg, key, &JsValue::from(value))?;
-                }
-                segments.set(j as u32, seg.into());
-            }
-
-            let points = Array::new_with_length(4);
-            for (j, (x, y)) in code.corners.into_iter().enumerate() {
-                let pair = Array::new_with_length(2);
-                pair.set(0, JsValue::from(x));
-                pair.set(1, JsValue::from(y));
-                points.set(j as u32, pair.into());
-            }
-
-            let bit_data = Uint8Array::from(decoded.packed_bits.as_slice());
-            let bit_matrix = build_matrix(dimension, &bit_data.into())?;
-
-            let role_data = Uint16Array::from(roles.as_slice());
-            let module_roles_obj = build_matrix(dimension, &role_data.into())?;
-
-            let text = decode_chunks(&decoded.text_chunks);
-            let item = Object::new();
-            set_prop(&item, "text", &JsValue::from_str(&text))?;
-            set_prop(&item, "version", &JsValue::from(decoded.qrcode_version))?;
-            set_prop(&item, "mask", &JsValue::from(decoded.mask))?;
-            set_prop(
-                &item,
-                "errorCorrectionLevel",
-                &JsValue::from_str(&decoded.ec_level),
-            )?;
-            if let Some(structured_append) = decoded.structured_append {
-                let header = Object::new();
-                set_prop(&header, "index", &JsValue::from(structured_append.index))?;
-                set_prop(&header, "total", &JsValue::from(structured_append.total))?;
-                set_prop(&header, "parity", &JsValue::from(structured_append.parity))?;
-                set_prop(&item, "structuredAppend", &header.into())?;
-            }
-            match decoded.fnc1 {
-                Some(Fnc1::Gs1) => set_prop(&item, "fnc1", &JsValue::from_str("gs1"))?,
-                Some(Fnc1::Aim(indicator)) => {
-                    let aim = Object::new();
-                    set_prop(&aim, "aim", &JsValue::from(indicator))?;
-                    set_prop(&item, "fnc1", &aim.into())?;
-                }
-                None => {}
-            }
-            set_prop(&item, "segments", &segments.into())?;
-            set_prop(&item, "corners", &points.into())?;
-            set_prop(&item, "bitMatrix", &bit_matrix.into())?;
-            set_prop(&item, "moduleRoles", &module_roles_obj.into())?;
-
-            results.set(i as u32, item.into());
-        }
-        Ok(results.into())
+        to_js(codes)
     }
+
+    /// Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
+    /// after the one before it, and the last row may stop after its `width`
+    /// pixels.
+    #[wasm_bindgen(js_name = scanGray)]
+    pub fn scan_gray(
+        &self,
+        gray: &[u8],
+        width: usize,
+        height: usize,
+        row_stride: usize,
+        effort: Option<String>,
+    ) -> Result<JsValue, JsError> {
+        let options = ScanOptions {
+            effort: parse_effort(effort.as_deref())?,
+        };
+        if width == 0 || height == 0 {
+            return Err(JsError::new(&format!(
+                "The image is {width} by {height} pixels"
+            )));
+        }
+        if row_stride < width {
+            return Err(JsError::new(&format!(
+                "The row stride {row_stride} is shorter than the width {width}"
+            )));
+        }
+        let needed = row_stride
+            .checked_mul(height - 1)
+            .and_then(|bytes| bytes.checked_add(width));
+        if needed.is_none_or(|needed| gray.len() < needed) {
+            return Err(JsError::new(&format!(
+                "A {width} by {height} grayscale image with row stride {row_stride} needs {} bytes, not {}",
+                needed.map_or("too many".to_owned(), |bytes| bytes.to_string()),
+                gray.len()
+            )));
+        }
+        let codes = if row_stride == width {
+            self.0
+                .scan_gray_with(&gray[..width * height], width, height, &options)
+        } else {
+            self.0
+                .scan_gray_strided_with(gray, width, height, row_stride, &options)
+        };
+        to_js(codes.map_err(|e| JsError::new(&e))?)
+    }
+}
+
+/// The codes as the array of plain objects the TypeScript `Code` describes,
+/// without its `imageData`.
+fn to_js(codes: Vec<Code>) -> Result<JsValue, JsError> {
+    let results = Array::new_with_length(codes.len() as u32);
+    for (i, code) in codes.into_iter().enumerate() {
+        let decoded = code.decoded;
+        let dimension = 17 + 4 * decoded.qrcode_version;
+        let roles = module_roles(&decoded);
+
+        let segments = Array::new_with_length(decoded.segments.len() as u32);
+        for (j, s) in decoded.segments.into_iter().enumerate() {
+            let seg = Object::new();
+            let data = decode_bytes(&s.data, s.charset);
+            set_prop(&seg, "data", &JsValue::from_str(&data))?;
+            set_prop(&seg, "startIndex", &JsValue::from(s.start as f64))?;
+            set_prop(&seg, "endIndex", &JsValue::from(s.end as f64))?;
+            set_prop(&seg, "modeName", &JsValue::from_str(s.mode_name))?;
+            if let Some(value) = s.value {
+                let key = if s.mode_name == "ECI" {
+                    "eci"
+                } else {
+                    "applicationIndicator"
+                };
+                set_prop(&seg, key, &JsValue::from(value))?;
+            }
+            segments.set(j as u32, seg.into());
+        }
+
+        let points = Array::new_with_length(4);
+        for (j, (x, y)) in code.corners.into_iter().enumerate() {
+            let pair = Array::new_with_length(2);
+            pair.set(0, JsValue::from(x));
+            pair.set(1, JsValue::from(y));
+            points.set(j as u32, pair.into());
+        }
+
+        let bit_data = Uint8Array::from(decoded.packed_bits.as_slice());
+        let bit_matrix = build_matrix(dimension, &bit_data.into())?;
+
+        let role_data = Uint16Array::from(roles.as_slice());
+        let module_roles_obj = build_matrix(dimension, &role_data.into())?;
+
+        let text = decode_chunks(&decoded.text_chunks);
+        let item = Object::new();
+        set_prop(&item, "text", &JsValue::from_str(&text))?;
+        set_prop(
+            &item,
+            "bytes",
+            &Uint8Array::from(decoded.text.as_slice()).into(),
+        )?;
+        set_prop(&item, "version", &JsValue::from(decoded.qrcode_version))?;
+        set_prop(&item, "mask", &JsValue::from(decoded.mask))?;
+        set_prop(
+            &item,
+            "errorCorrectionLevel",
+            &JsValue::from_str(&decoded.ec_level),
+        )?;
+        if let Some(structured_append) = decoded.structured_append {
+            let header = Object::new();
+            set_prop(&header, "index", &JsValue::from(structured_append.index))?;
+            set_prop(&header, "total", &JsValue::from(structured_append.total))?;
+            set_prop(&header, "parity", &JsValue::from(structured_append.parity))?;
+            set_prop(&item, "structuredAppend", &header.into())?;
+        }
+        match decoded.fnc1 {
+            Some(Fnc1::Gs1) => set_prop(&item, "fnc1", &JsValue::from_str("gs1"))?,
+            Some(Fnc1::Aim(indicator)) => {
+                let aim = Object::new();
+                set_prop(&aim, "aim", &JsValue::from(indicator))?;
+                set_prop(&item, "fnc1", &aim.into())?;
+            }
+            None => {}
+        }
+        set_prop(&item, "segments", &segments.into())?;
+        set_prop(&item, "corners", &points.into())?;
+        set_prop(&item, "bitMatrix", &bit_matrix.into())?;
+        set_prop(&item, "moduleRoles", &module_roles_obj.into())?;
+
+        results.set(i as u32, item.into());
+    }
+    Ok(results.into())
 }

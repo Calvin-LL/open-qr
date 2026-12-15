@@ -1,4 +1,4 @@
-use oqr::generate::{GenerateQrCodeInput, ImageData, QrCode, QrCodeSequence, Version};
+use oqr::generate::{GenerateQrCodeInput, ImageData, QrCode, QrCodeSequence, Version, presets};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use tsify::Tsify;
@@ -96,4 +96,25 @@ pub fn generate_qr_code_with_png(
     let qr_code = generate_qr_code(input)?;
     let png = qr_code.to_png(image_size);
     Ok(QrCodeWithPng { qr_code, png })
+}
+
+/// A PNG rendering of a code that was already generated, such as a symbol
+/// of a sequence, `image_size` pixels wide, or at the SVG's own size when
+/// left out.
+#[wasm_bindgen(js_name = qrCodeToPng)]
+pub fn qr_code_to_png(qr_code: QrCode, image_size: Option<u32>) -> Vec<u8> {
+    qr_code.to_png(image_size)
+}
+
+/// Renders `text` as a plain PNG for low resolution printers, such as
+/// thermal label printers: black square modules, a 4 module quiet zone, and
+/// every module exactly `module_pixels` by `module_pixels` pixels, so no
+/// module edge falls between two printer dots. The image is as wide as the
+/// code needs.
+#[wasm_bindgen(js_name = squarePng)]
+pub fn square_png(text: &str, module_pixels: u32) -> Result<Vec<u8>, String> {
+    if module_pixels == 0 {
+        return Err("A module must be at least 1 pixel wide".to_owned());
+    }
+    presets::square_png(text, module_pixels)
 }

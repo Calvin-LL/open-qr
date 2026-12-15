@@ -90,6 +90,19 @@ function getImageData(input: ImageSource, getScratch?: () => ScratchCanvas | und
   }
 }
 
+/** Pixels of one byte each, such as the Y plane of a camera frame. */
+export interface GrayImage {
+  data: Uint8ClampedArray | Uint8Array;
+  width: number;
+  height: number;
+  /**
+   * How many bytes after a row the next one starts. Defaults to `width`,
+   * for rows without padding. The last row may stop after its `width`
+   * pixels.
+   */
+  rowStride?: number;
+}
+
 export interface BitMatrix {
   readonly dimension: number;
   readonly data: Uint8Array;
@@ -125,7 +138,10 @@ export interface Code {
   readonly moduleRoles: ModuleRoles;
   readonly segments: Segment[];
   readonly version: number;
+  /** The message as text. Bytes in Shift JIS, GB18030 and other charsets are converted. */
   readonly text: string;
+  /** The message as the bytes the code holds, before any charset conversion. */
+  readonly bytes: Uint8Array;
   readonly errorCorrectionLevel: "L" | "M" | "Q" | "H";
   readonly mask: number;
   /**
@@ -244,5 +260,19 @@ export class Scanner {
     return this.wasm
       .scan(imageData.data, imageData.width, imageData.height, options?.effort)
       .map((code) => ({ ...code, imageData }));
+  }
+
+  /**
+   * Finds and decodes every QR code in pixels of one byte each. The codes
+   * come without `imageData`, which is always RGBA.
+   */
+  scanGray(image: GrayImage, options?: ScanOptions): Omit<Code, "imageData">[] {
+    return this.wasm.scanGray(
+      image.data,
+      image.width,
+      image.height,
+      image.rowStride ?? image.width,
+      options?.effort,
+    );
   }
 }
