@@ -1,6 +1,6 @@
 // Every kind of QR code the generator makes, read back with an independent
 // decoder (rxing).
-use oqr::generate::qr_code::QrCode;
+use oqr::generate::QrCode;
 use oqr::generate::{
     Fnc1, GenerateQrCodeInput, InputData, InputSegment, StructuredAppend, structured_append_inputs,
 };

@@ -1,10 +1,10 @@
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use oqr::generate::canvas::color::Color;
-use oqr::generate::error_correction::ErrorCorrectionLevel;
-use oqr::generate::qr_code::{
+use oqr::generate::Color;
+use oqr::generate::ErrorCorrectionLevel;
+use oqr::generate::{
     ImageConfig, ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
 };
-use oqr::generate::version::Version;
+use oqr::generate::Version;
 use oqr::generate::{
     EncodingOptions, GenerateQrCodeInput, ImageData, InputData, Segmentation, Style, SvgOptions,
 };

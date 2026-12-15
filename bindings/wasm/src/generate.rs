@@ -211,5 +211,5 @@ pub fn generate_qr_code_sequence(
 /// own size when left out.
 #[wasm_bindgen(js_name = svgToPng)]
 pub fn svg_to_png(svg: &str, size: Option<u32>) -> Vec<u8> {
-    generate::qr_code::svg_to_png(svg, size)
+    generate::svg_to_png(svg, size)
 }

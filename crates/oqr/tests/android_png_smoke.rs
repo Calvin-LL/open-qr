@@ -1,11 +1,11 @@
 // Host-side mirror of src/android.rs generate_png: same config, then a
 // decode round-trip so we know the PNGs the Android app prints will scan.
-use oqr::generate::canvas::color::Color;
-use oqr::generate::error_correction::ErrorCorrectionLevel;
-use oqr::generate::qr_code::{
+use oqr::generate::Color;
+use oqr::generate::ErrorCorrectionLevel;
+use oqr::generate::{
     ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
 };
-use oqr::generate::version::Version;
+use oqr::generate::Version;
 use oqr::generate::{
     EncodingOptions, GenerateQrCodeInput, InputData, Segmentation, Style, SvgOptions,
 };

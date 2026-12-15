@@ -14,7 +14,8 @@ use std::sync::{Arc, Mutex};
 
 /// One QR code found in an image.
 pub struct Code {
-    /// Everything the decoder reports about the symbol.
+    /// Everything the decoder reports about the symbol, for the bindings.
+    #[doc(hidden)]
     pub decoded: DecodeResult,
     /// The corners of the symbol in source pixels: top left, top right,
     /// bottom right, bottom left, as the code itself is oriented.
@@ -1635,8 +1636,8 @@ mod tests {
     #[cfg(feature = "generate")]
     #[test]
     fn recovers_qr_code_with_destroyed_top_right_finder() {
-        use crate::generate::error_correction::ErrorCorrectionLevel;
-        use crate::generate::qr_code::QrCode;
+        use crate::generate::ErrorCorrectionLevel;
+        use crate::generate::QrCode;
         use crate::generate::{EncodingOptions, GenerateQrCodeInput, InputData};
 
         let payload = "https://example.org/two-finder-recovery-test";
@@ -1691,7 +1692,7 @@ mod tests {
     #[cfg(feature = "generate")]
     #[test]
     fn effort_levels_decode_clean_and_small_codes() {
-        use crate::generate::qr_code::QrCode;
+        use crate::generate::QrCode;
         use crate::generate::{GenerateQrCodeInput, InputData};
 
         let payload = "https://EXAMPLE.COM/effort";

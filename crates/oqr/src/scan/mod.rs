@@ -14,10 +14,20 @@ mod sequence;
 #[allow(dead_code)]
 mod wxing;
 
-pub use models::{Corners, Models};
+pub use models::Corners;
+/// The networks on their own, for the tests and benchmarks.
+#[doc(hidden)]
+pub use models::Models;
+/// For the bindings only.
 #[cfg(feature = "metadata")]
+#[doc(hidden)]
 pub use roles::module_roles;
-pub use scanner::{Code, Effort, ScanOptions, Scanner, decode_beyond_whatwg, decode_bytes};
+pub use scanner::{Code, Effort, ScanOptions, Scanner};
+/// For the bindings only.
+#[doc(hidden)]
+pub use scanner::{decode_beyond_whatwg, decode_bytes};
 pub use sequence::ScannedSequence;
-/// The decoder's own result types, which [`Code::decoded`] is made of.
+/// The decoder's own result types, for the bindings only.
+#[doc(hidden)]
 pub use wxing::result as decoder;
+pub use wxing::result::{Fnc1, StructuredAppend};
