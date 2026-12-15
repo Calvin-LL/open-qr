@@ -4,11 +4,22 @@ The best QR code library for Rust, JavaScript, Python, Kotlin and Swift.
 
 See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
 
+<p align="center">
+  <img src="docs/images/star.svg" width="23%" alt="Purple QR code with a star">
+  <img src="docs/images/center-logo.svg" width="23%" alt="QR code wrapped around a Wi-Fi symbol">
+  <img src="docs/images/outer-points.svg" width="23%" alt="Dotted QR code with outward-pointing corners">
+  <img src="docs/images/inner-points.svg" width="23%" alt="Dotted QR code with inward-pointing corners">
+  <img src="docs/images/joined-leaves.svg" width="23%" alt="QR code with joined modules and leaf-shaped corners">
+  <img src="docs/images/joined.svg" width="23%" alt="QR code with joined modules and rounded corners">
+  <img src="docs/images/dots.svg" width="23%" alt="QR code with dots and circular corners">
+  <img src="docs/images/classic.svg" width="23%" alt="Classic square QR code">
+</p>
+
 ## Features
 
 - **[Scan QR codes](#scanning-qr-codes)** in photos and camera frames, including small, blurred, curved and partially damaged codes. [Scanner benchmark](#scanner-benchmark)
 - **[Generate QR codes](#generating-qr-codes)** as SVG or PNG. oqr mixes Numeric, Alphanumeric, Byte and Kanji segments to fit the message in fewer modules. [Generator benchmark](#generator-benchmark)
-- **[Style the output](#styling)** with custom colors, rounded modules and finder patterns. [Wrap the modules around your logo](#wrap-the-qr-code-around-your-logo) while keeping the code scannable.
+- **[Style the output](#styling)** with custom colors, rounded modules and finder patterns.
 - **Encode structured data** with ECI and FNC1 (GS1 and AIM). Use Structured Append to split a message across up to 16 symbols.
 
 ## Installation
@@ -300,16 +311,6 @@ input.style.modules = input.style.modules.with(&ShapeStylingOverrides {
 ```
 
 For custom styles in other bindings, pass the full JSON input to `QrCode.fromJson(json)` in [Kotlin](packages/kotlin/README.md), `oqr.QrCode.from_json(json)` in [Python](packages/python/README.md) or `QrCode.fromJson(inputJson: json)` in Swift.
-
-### Wrap the QR code around your logo
-
-Give oqr a logo with a transparent background and choose its width. oqr wraps the modules around the logo’s outline. Notice how the dots follow the curves of the Wi-Fi symbol and fill the space on either side of its base.
-
-<img src="docs/images/center-logo.svg" width="280" height="280" alt="QR code with dots following the outline of a Wi-Fi symbol in the center">
-
-To keep the code scannable, oqr looks for a QR mask that lets error correction recover the data hidden by the logo and its margin. For this logo at **45% of the grid width**, the smallest fit is **version 5 (37 × 37)**.
-
-Scan the code to open [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
 
 ## Why the codes are smaller
 
