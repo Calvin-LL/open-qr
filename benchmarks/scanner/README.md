@@ -1,6 +1,6 @@
 # QR decoder benchmark
 
-The latest results are in [RESULTS.md](RESULTS.md). To run it yourself you need Node 24 or newer and the Rust toolchain in `rust-toolchain.toml`. From the repository root:
+The [scanner comparison](../../README.md#scanner-benchmark) measures exact matches and mean time per image. To run it, install Node 24 or newer and the Rust toolchain in `rust-toolchain.toml`, then run these commands from the repository root.
 
 ```sh
 npm ci --prefix packages/js
@@ -31,11 +31,11 @@ node run.mjs "$@" --repeats 1 --output /tmp/qr-results.json
 node report.mjs /tmp/qr-results.json
 ```
 
-The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. The first report covers Node only. The commands below add the other readers and regenerate the report.
+The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. The first report covers Node only. Once native oqr results are available, the comparison table and chart show only the Rust build of oqr. The raw Node results stay in the JSON for reference.
 
 ## Rust, Java and Python readers
 
-Continue in `benchmarks/scanner` after the one-call run above. Use a fresh export directory. All seven readers start from decoded color pixels, warm up three times on the first frame, then time one call per image including any luminance conversion and text extraction. Run them sequentially on the same machine as Node.
+Continue in `benchmarks/scanner` after the one-call run above. Use a fresh export directory. All nine configurations start from decoded color pixels, warm up three times on the first frame, then time one call per image including any luminance conversion and text extraction. Run them sequentially on the same machine as Node.
 
 - [Rust](native/rust/src/main.rs) uses the workspace toolchain and locked crates. Native oqr enables the default scanner features, including `charsets` for text conversion. The WebAssembly binding uses the JavaScript `TextDecoder` API for those character sets.
 - [Java](native/java/Scan.java) needs JDK 17 or newer. Set `ZXING_CP` to the classpath containing [ZXing core 3.5.4](https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.4/) and [Gson 2.13.2](https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/). The published run used Temurin 27.0.1.1.
@@ -46,7 +46,7 @@ frames=/tmp/qr-frames
 results=/tmp/qr-results.json
 node export-frames.mjs "$frames" "$@"
 cargo build --locked --release -p oqr-scanner-bench
-for reader in oqr rxing rqrr; do
+for reader in oqr-low oqr-medium oqr rxing rqrr; do
   ../../target/release/oqr-scanner-bench "$reader" "$frames" > "/tmp/$reader.json"
 done
 java -Djava.awt.headless=true -cp "$ZXING_CP" native/java/Scan.java "$frames" > /tmp/java.json
@@ -54,38 +54,47 @@ for reader in zxing-cpp zbar opencv; do
   python3 native/python/scan.py "$reader" "$frames" "/tmp/$reader.json"
 done
 
-node add-native.mjs "$results" "$frames" oqr-rust /tmp/oqr.json 'oqr (Rust)' 'Scanner::scan_rgba in a release build.' 'oqr (Rust)'
-node add-native.mjs "$results" "$frames" rxing /tmp/rxing.json 'rxing 0.9.4 (Rust)' 'QRCodeMultiReader with hybrid binarization and TryHarder.' rxing
-node add-native.mjs "$results" "$frames" rqrr /tmp/rqrr.json 'rqrr 0.11.0 (Rust)' 'PreparedImage::detect_grids followed by Grid::decode for each grid.' rqrr
-node add-native.mjs "$results" "$frames" java /tmp/java.json 'ZXing 3.5.4 (Java)' 'QRCodeMultiReader with hybrid binarization and TRY_HARDER.' 'ZXing (Java)'
-node add-native.mjs "$results" "$frames" zxing-cpp /tmp/zxing-cpp.json 'ZXing-C++ 3.2.2 (Python)' 'read_barcodes with QR format and plain text.' ZXing-C++
-node add-native.mjs "$results" "$frames" zbar /tmp/zbar.json 'ZBar 0.23.95 (Python)' 'pyzbar 0.1.9 with grayscale input and only QR enabled.' ZBar
-node add-native.mjs "$results" "$frames" opencv /tmp/opencv.json 'OpenCV 5.1.0 (Python)' 'QRCodeDetector.detectAndDecodeMulti on BGR pixels.' OpenCV
+node add-native.mjs "$results" "$frames" oqr-rust /tmp/oqr.json 'oqr (High)' 'Scanner::scan_rgba_with at High effort in a release build.' 'oqr (High)'
+node add-native.mjs "$results" "$frames" oqr-rust-medium /tmp/oqr-medium.json 'oqr (Medium)' 'Scanner::scan_rgba_with at Medium effort in a release build.' 'oqr (Medium)'
+node add-native.mjs "$results" "$frames" oqr-rust-low /tmp/oqr-low.json 'oqr (Low)' 'Scanner::scan_rgba_with at Low effort in a release build.' 'oqr (Low)'
+node add-native.mjs "$results" "$frames" rxing /tmp/rxing.json 'rxing 0.9.4' 'QRCodeMultiReader with hybrid binarization and TryHarder.' rxing
+node add-native.mjs "$results" "$frames" rqrr /tmp/rqrr.json 'rqrr 0.11.0' 'PreparedImage::detect_grids followed by Grid::decode for each grid.' rqrr
+node add-native.mjs "$results" "$frames" java /tmp/java.json 'ZXing 3.5.4' 'QRCodeMultiReader with hybrid binarization and TRY_HARDER.' 'ZXing'
+node add-native.mjs "$results" "$frames" zxing-cpp /tmp/zxing-cpp.json 'ZXing-C++ 3.2.2' 'read_barcodes with QR format and plain text.' ZXing-C++
+node add-native.mjs "$results" "$frames" zbar /tmp/zbar.json 'ZBar 0.23.95' 'pyzbar 0.1.9 with grayscale input and only QR enabled.' ZBar
+node add-native.mjs "$results" "$frames" opencv /tmp/opencv.json 'OpenCV 5.1.0' 'QRCodeDetector.detectAndDecodeMulti on BGR pixels.' OpenCV
 node report.mjs "$results"
 ```
 
-The last argument to `add-native.mjs` is an optional short name for the chart. Supply it only for timings collected with the same color-pixel input, warmup, repeat count and host as the Node run. Update labels to match installed versions.
+The last argument to `add-native.mjs` is an optional short name for the chart. Supply it only for timings collected with the same color-pixel input, warmup, repeat count and host as the Node run. Update labels to match installed versions. The report adds language labels to the other readers. For Apple Vision and ML Kit, Swift and Kotlin identify the clients that call each SDK.
 
 ## Apple Vision and ML Kit
 
-The readers built into phones do not run in Node. They read the same images as PNG files in their own process, and their results are added to the results file as two more decoders. This needs a Mac with Xcode's command line tools and the Android SDK with a running emulator or a connected device. Use the same frame export as above and match the repeat count of the Node run.
+Both readers use the PNGs from the same frame export. The chart excludes both readers because Vision takes a `CGImage` in an iOS simulator and ML Kit takes a bitmap in an Android emulator. These measurements do not predict latency on a phone.
+
+The [Vision runner](native/apple/main.swift) uses `VNDetectBarcodesRequest` with only QR enabled. On the iOS 27.2 Simulator the default request failed to initialize. On CPU, revisions 3 and 4 missed even the clean control. The published run used revision 2 on CPU. It measures that configuration only.
+
+On an Apple silicon Mac with Xcode, boot an iOS 27.2 simulator. Set `simulator` to its identifier from `xcrun simctl list devices booted`. Run these commands in `benchmarks/scanner` after exporting the frames.
 
 ```sh
-swiftc -O native/apple/main.swift -o /tmp/vision-scan
-/tmp/vision-scan /tmp/qr-frames 1 > /tmp/apple.json
-native/android/run.sh /tmp/qr-frames /tmp/android.json 1
-
-node add-native.mjs /tmp/qr-results.json /tmp/qr-frames apple-vision /tmp/apple.json "<label>" "<note>"
-node add-native.mjs /tmp/qr-results.json /tmp/qr-frames ml-kit /tmp/android.json "<label>" "<note>"
-node report.mjs /tmp/qr-results.json
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+xcrun --sdk iphonesimulator swiftc -sdk "$sdk" -target arm64-apple-ios17.0-simulator \
+  -O native/apple/main.swift -o /tmp/vision-ios
+xcrun simctl spawn "$simulator" /tmp/vision-ios "$frames" 1 > /tmp/apple.json
+node add-native.mjs "$results" "$frames" apple-vision /tmp/apple.json \
+  'Apple Vision (iOS 27.2 Simulator, rev. 2)' \
+  'VNDetectBarcodesRequest revision 2 on the CPU, QR only, on an iPhone 18 Pro simulator. The default revision failed on the control.'
 ```
 
-- [native/apple](native/apple/main.swift) runs `VNDetectBarcodesRequest` limited to QR codes.
-- [native/android](native/android/) is an instrumented test that runs ML Kit's bundled barcode model (`com.google.mlkit:barcode-scanning`) limited to QR codes.
-- The label and note are what [RESULTS.md](RESULTS.md) prints for the decoder: its version and where it ran.
-- `report.mjs` writes [RESULTS.md](RESULTS.md) from the results file, with or without these two.
+The [Android runner](native/android/) needs the Android SDK and a running emulator or connected device. It uses ML Kit's bundled model with only QR enabled. Update both labels and notes to match your devices and OS versions. Leave off the optional chart label for both readers.
 
-Apple Vision starts with a CGImage and ML Kit runs on an Android bitmap. Their accuracy counts alongside the other readers. Their timings appear separately from the desktop comparison.
+```sh
+native/android/run.sh "$frames" /tmp/android.json 1
+node add-native.mjs "$results" "$frames" ml-kit /tmp/android.json \
+  'ML Kit barcode-scanning 17.3.0 (Android 17)' \
+  'The bundled QR reader ran on an arm64 Android 17 emulator on the same Mac. Time covers one process call on a decoded bitmap.'
+node report.mjs "$results"
+```
 
 ## Accuracy and time
 

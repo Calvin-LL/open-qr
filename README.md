@@ -1,21 +1,31 @@
-# oqr
+# <img src="docs/images/logo.svg" width="40" height="40" align="absmiddle" alt=""> oqr
 
-A QR code scanner and generator written in Rust, with packages for JavaScript, Python, Kotlin and Swift.
+The best QR code library for Rust, JavaScript, Python, Kotlin and Swift.
 
-- **A scanner that reads hard codes.** Steep angles, curved labels, blur, low contrast, tiny symbols and full version 40 payloads. [Scan a QR code](#scanning-qr-codes) · [Scanner benchmark](#scanner-benchmark)
-- **Smaller codes.** The generator picks the encoding that needs the fewest modules for your data, so codes print larger and scan from further away. [Generate a QR code](#generating-qr-codes) · [Generator benchmark](#generator-benchmark)
-- **Styled output.** SVG and PNG with rounded modules, custom finder shapes, colors and a center logo that the generator checks stays scannable.
-- **The whole standard.** Numeric, Alphanumeric, Byte and Kanji modes, ECI, FNC1 (GS1 and AIM) and Structured Append, in both directions.
+See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
+
+## Features
+
+- **[Scan QR codes](#scanning-qr-codes)** in photos and camera frames, including small, blurred, curved and partially damaged codes. [Scanner benchmark](#scanner-benchmark)
+- **[Generate QR codes](#generating-qr-codes)** as SVG or PNG. oqr mixes Numeric, Alphanumeric, Byte and Kanji segments to fit the message in fewer modules. [Generator benchmark](#generator-benchmark)
+- **[Style the output](#styling)** with custom colors, rounded modules and finder patterns. [Wrap the modules around your logo](#wrap-the-qr-code-around-your-logo) while keeping the code scannable.
+- **Encode structured data** with ECI and FNC1 (GS1 and AIM). Use Structured Append to split a message across up to 16 symbols.
+
+## Installation
+
+[Build from source](#building-from-source) to try oqr before the first release. The install commands below require a published package or Swift release tag.
 
 | Language | Package | Install |
 | --- | --- | --- |
-| Rust | [`oqr`](https://crates.io/crates/oqr) | `cargo add oqr` |
-| JavaScript and TypeScript | [`oqr`](https://www.npmjs.com/package/oqr) | `npm install oqr` |
-| Python | [`oqr`](https://pypi.org/project/oqr/) | `pip install oqr` |
-| Kotlin (Android) | `sh.calvin.oqr:oqr` | `implementation("sh.calvin.oqr:oqr:0.1.0")` |
-| Swift | `Oqr` | `.package(url: "https://github.com/Calvin-LL/oqr", from: "0.1.0")` |
+| Rust | [`oqr`](crates/oqr/) | `cargo add oqr` |
+| JavaScript and TypeScript | [`oqr`](packages/js/) | `npm install oqr` |
+| Python 3.9+ | [`oqr`](packages/python/README.md) | `pip install oqr` |
+| Kotlin (Android 7.0+) | [`sh.calvin.oqr:oqr`](packages/kotlin/README.md) | `implementation("sh.calvin.oqr:oqr:0.1.0")` |
+| Swift (iOS 13+, macOS 11+) | [`Oqr`](Package.swift) | `.package(url: "https://github.com/Calvin-LL/oqr", from: "0.1.0")` |
 
 ## Scanning QR codes
+
+Create a scanner once and reuse it across frames. The scanner returns an empty list if it finds no readable codes. The RGBA examples expect rows of raw pixels, four bytes per pixel. Decode PNG or JPEG files first.
 
 ### Rust
 
@@ -36,7 +46,7 @@ oqr = { version = "0.1", default-features = false, features = ["scan", "metadata
 
 ### JavaScript
 
-The scanner and generator have separate WebAssembly binaries. Importing only `oqr/scan` loads just the scanner.
+The scanner and generator have separate WebAssembly binaries. `Scanner.load()` loads only the scanner.
 
 ```js
 import { Scanner } from "oqr/scan";
@@ -46,15 +56,16 @@ const codes = scanner.scan(videoElement); // or an image, a canvas, or ImageData
 console.log(codes[0]?.text, codes[0]?.corners);
 ```
 
-Pass a URL or bytes to `Scanner.load` to host `oqr/scan.wasm` yourself.
+In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA bytes in a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
 
 ### Python
 
 ```python
 import oqr
 
-codes = oqr.Scanner().scan_rgba(pixels, width, height)
-print(codes[0].text)
+scanner = oqr.Scanner()
+for code in scanner.scan_rgba(pixels, width, height):
+    print(code.text, code.corners)
 ```
 
 ### Kotlin
@@ -62,67 +73,96 @@ print(codes[0].text)
 ```kotlin
 import sh.calvin.oqr.*
 
-// the Y plane of a camera frame
-val codes = Scanner().scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt())
+val scanner = Scanner()
+// Pass the Y plane of each camera frame as a ByteArray.
+val codes = scanner.scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt())
 ```
 
 ### Swift
 
+Pass the RGBA buffer as `Data` and its width and height as `UInt32`.
+
 ```swift
 import Oqr
 
-let codes = try QrScanner().scanRgba(pixels: data, width: 400, height: 400)
+let scanner = try QrScanner()
+let codes = try scanner.scanRgba(pixels: data, width: width, height: height)
 ```
+
+### Scan effort
+
+Every scan call defaults to `High` effort for maximum recall on distorted, blurred, curved, damaged, and low-contrast codes. For live camera feeds or high-throughput scanning where empty and unreadable frames should return faster, pass a lower effort level per call on the same scanner:
+
+| Effort | When to use it |
+| --- | --- |
+| `High` (default) | Maximum recall across all recovery passes, including empty-frame full-frame sweeps and per-channel RGB re-scans. |
+| `Medium` | Near-maximum recall at roughly half the mean latency, skipping empty-frame full-frame sweeps and per-channel RGB re-scans. |
+| `Low` | Fast mode for live camera streams and bulk scanning: runs the neural detector with a single fast binarizer and subpixel grayscale resampling, skipping super-resolution and heavy geometric recovery. |
+
+| Language | Low effort call |
+| --- | --- |
+| Rust | `scanner.scan_rgba_with(&rgba, width, height, &ScanOptions { effort: Effort::Low })` |
+| JavaScript | `scanner.scan(videoElement, { effort: "low" })` |
+| Python | `scanner.scan_rgba(pixels, width, height, oqr.ScanOptions(effort=oqr.Effort.LOW))` |
+| Kotlin | `scanner.scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt(), ScanOptions(effort = Effort.LOW))` |
+| Swift | `try scanner.scanRgba(pixels: data, width: width, height: height, options: ScanOptions(effort: .low))` |
 
 ## How the scanner works
 
-The scanner is a Rust implementation of the WeChat QR pipeline. A small neural detector finds every code in the frame, a super-resolution network enlarges the small ones, and a decoder descended from ZXing reads them, with added handling for perspective, curved surfaces, mirrored codes and duplicates. The two networks are about 1 MB together and ship inside the library, so there is nothing to download at run time. The forward pass is written for this library with SIMD on WebAssembly and ARM, and has no machine learning runtime as a dependency.
+oqr implements the WeChat QR pipeline in Rust. A neural detector locates candidate regions, and a super-resolution network can enlarge small codes. If the detector misses a code, the decoder can retry on the full frame. It handles perspective, curved surfaces and mirrored codes. The scanner removes duplicate detections.
 
-Each result has the text, the four corners in source pixels, the version, mask and error correction level, and the FNC1 and Structured Append headers. Rust and JavaScript also get the segments and the sampled module grid.
+The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM. It needs no separate model download or machine learning runtime.
+
+All bindings return the text, four corners in source pixels, version, mask, error correction level and any Structured Append header. Rust and JavaScript also expose FNC1, segments and the sampled module grid. In Rust, the segments and grid require the `metadata` feature. For raw payload bytes, use `code.bytes()` in Rust or `code.bytes` in Python, Kotlin and Swift.
 
 ## Scanner benchmark
 
-We tested 20 scanner configurations on 3,059 labeled images, four negative controls and 94 web examples with unverified payloads. The native Rust and WebAssembly builds of oqr (revision `e4a80be`) both recovered **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
+We tested 21 scanner configurations on 3,059 labeled images, four negative controls and 94 web examples with unverified payloads. At High effort, oqr (revision `08957d3`) recovered **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
 
-![QR scanner accuracy versus mean time per image. The Pareto frontier connects rxing, ZXing-C++, qr and native oqr.](benchmarks/scanner/frontier.svg)
+The Barcelona print set accounts for 1,872 of the 3,059 images, all with the same payload. At High effort, oqr decoded 1,368 of those images (73.1%) and 1,117 of the other 1,187 (94.1%).
 
-On the **Pareto frontier**, each highlighted scanner recovered more images than every faster scanner. ZXing-C++ through Python averaged **0.36 ms** at **61.0%** accuracy. Native oqr averaged **39.53 ms** and matched 618 more images.
+![Accuracy versus mean scan time. The Pareto frontier connects rxing, ZXing-C++, qr and the Low, Medium and High effort settings of oqr.](benchmarks/scanner/frontier.svg)
 
-Both axes use the same 3,059 labeled images, including misses. The logarithmic time axis shows the mean of one timed call per image on an Apple M2 Pro, starting from decoded color pixels. Apple Vision takes a CGImage and ML Kit ran on an Android emulator, so their timings appear only in the [full results](benchmarks/scanner/RESULTS.md).
+Each point on the **Pareto frontier** recovered more images than every faster configuration. oqr averaged **6.18 ms** at Low effort (77.0% accuracy), **18.32 ms** at Medium (80.7%) and **41.12 ms** at High (81.2%). High recovered 16 images that Medium missed, including 13 Barcelona captures and three web examples.
+
+Both axes use the same 3,059 labeled images, including misses. The logarithmic time axis shows the mean of one timed call per image on an Apple M2 Pro, starting from decoded color pixels. We reran oqr and Apple Vision on the same frames used for the other readers at revision `e4a80be`.
+
+We called Apple Vision from Swift in the iOS 27.2 Simulator and ML Kit from Kotlin in an Android 17 emulator. The tables include their accuracy scores. The chart omits both because their timings are not comparable to the desktop runs. Vision used revision 2 of `VNDetectBarcodesRequest` on the CPU because the default request failed to initialize in the simulator.
 
 | Decoder | Total (3,059) | Accuracy | Mean ms | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU certificates (488) | OpenCV (70) | Barcelona print/capture (1,872) | Web QR (68) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **oqr (Wasm)** | **2,485** | 81.2% | 64.50 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
-| **oqr (Rust)** | **2,485** | 81.2% | 39.53 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
-| Apple Vision (macOS 27.2.1) | 2,025 | 66.2% | N/A | 101 | 38 | 55 | 142 | 1 | 53 | 488 | 69 | 1,022 | 56 |
-| qr 0.7.2 | 1,900 | 62.1% | 1.14 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
-| ZXing-C++ 3.2.2 (Python) | 1,867 | 61.0% | 0.36 | 103 | 40 | 53 | 84 | 2 | 52 | 488 | 63 | 951 | 31 |
-| zxing-wasm 3.1.8 | 1,863 | 60.9% | 0.75 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
-| qr-scanner-wechat 0.1.3 | 1,828 | 59.8% | 49.17 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
-| qr-scanner 1.4.2 | 1,781 | 58.2% | 9.92 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
-| @nuintun/qrcode 5.1.0 | 1,778 | 58.1% | 2.74 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
-| jsqr 1.4.0 | 1,763 | 57.6% | 16.17 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
-| @zxing/library 0.23.0 | 1,722 | 56.3% | 2.20 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 867 | 28.3% | N/A | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
-| ZBar 0.23.95 (Python) | 842 | 27.5% | 1.76 | 63 | 40 | 43 | 93 | 1 | 41 | 488 | 45 | 0 | 28 |
-| @undecaf/zbar-wasm 0.11.0 | 840 | 27.5% | 3.17 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
+| **oqr (High)** | **2,485** | 81.2% | 41.12 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,368** | **67** |
+| **oqr (Medium)** | **2,469** | 80.7% | 18.32 | **187** | **40** | **62** | **144** | **4** | **55** | **488** | **70** | **1,355** | **64** |
+| **oqr (Low)** | **2,354** | 77.0% | 6.18 | **105** | **37** | **57** | **144** | **2** | **55** | **488** | **62** | **1,354** | **50** |
+| Apple Vision (iOS 27.2 Simulator, rev. 2, Swift) | 1,976 | 64.6% | N/A | 88 | 23 | 44 | 137 | 0 | 54 | 488 | 65 | 1,023 | 54 |
+| qr 0.7.2 (JavaScript) | 1,900 | 62.1% | 1.14 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
+| ZXing-C++ 3.2.2 (C++ via Python) | 1,867 | 61.0% | 0.36 | 103 | 40 | 53 | 84 | 2 | 52 | 488 | 63 | 951 | 31 |
+| zxing-wasm 3.1.8 (C++ via Wasm) | 1,863 | 60.9% | 0.75 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
+| qr-scanner-wechat 0.1.3 (C++ via Wasm) | 1,828 | 59.8% | 49.17 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
+| qr-scanner 1.4.2 (JavaScript) | 1,781 | 58.2% | 9.92 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
+| @nuintun/qrcode 5.1.0 (JavaScript) | 1,778 | 58.1% | 2.74 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
+| jsqr 1.4.0 (JavaScript) | 1,763 | 57.6% | 16.17 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
+| @zxing/library 0.23.0 (JavaScript) | 1,722 | 56.3% | 2.20 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
+| ML Kit barcode-scanning 17.3.0 (Android 17, Kotlin) | 867 | 28.3% | N/A | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
+| ZBar 0.23.95 (C via Python) | 842 | 27.5% | 1.76 | 63 | 40 | 43 | 93 | 1 | 41 | 488 | 45 | 0 | 28 |
+| @undecaf/zbar-wasm 0.11.0 (C via Wasm) | 840 | 27.5% | 3.17 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
 | ZXing 3.5.4 (Java) | 761 | 24.9% | 0.39 | 58 | 32 | 33 | 60 | 0 | 49 | 488 | 23 | 0 | 18 |
 | rqrr 0.11.0 (Rust) | 750 | 24.5% | 1.89 | 70 | 32 | 28 | 11 | 0 | 30 | 488 | 54 | 27 | 10 |
 | rxing 0.9.4 (Rust) | 741 | 24.2% | 0.25 | 58 | 16 | 26 | 60 | 0 | 51 | 488 | 23 | 0 | 19 |
-| quircs-wasm 0.1.1 | 740 | 24.2% | 5.80 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
-| qrcode-reader 1.0.4 | 510 | 16.7% | 2.19 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
-| OpenCV 5.1.0 (Python) | 483 | 15.8% | 7.19 | 56 | 12 | 26 | 15 | 0 | 21 | 303 | 47 | 0 | 3 |
+| quircs-wasm 0.1.1 (Rust via Wasm) | 740 | 24.2% | 5.80 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
+| qrcode-reader 1.0.4 (JavaScript) | 510 | 16.7% | 2.19 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
+| OpenCV 5.1.0 (C++ via Python) | 483 | 15.8% | 7.19 | 56 | 12 | 26 | 15 | 0 | 21 | 303 | 47 | 0 | 3 |
 
 - **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
 - **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
 - **Camera artifacts:** simulated defocus, motion blur, sensor noise and JPEG compression.
-- **Styled:** codes drawn by oqr's own generator with rounded modules and center logos, with and without a quiet zone. This suite favors scanners that tolerate those styles.
+- **Styled:** codes drawn by qr.rs 1.0.67, the predecessor of oqr's generator, with and without center logos and quiet zones. This suite favors scanners that tolerate those styles.
 - **Photos** and the **ZXing set:** real photographs, including the 55 images of ZXing's own test suite.
 - **EU certificates** are 488 distinct public test vectors. **OpenCV** includes curved, close-up and multi-code images. On a multi-code frame, every labeled occurrence must match.
 - **Barcelona** covers all 1,872 published print/capture frames, at their original 37 by 37 pixels. All encode `color-sensing.com/#000` under different conditions, including 72 reference controls. The full Barcelona suite contains 1,087,310 images. [Dataset selection and reproduction commands](benchmarks/datasets/README.md)
 - **Web QR** covers artwork, dithered portraits and damaged codes. All 162 images run through every scanner. The accuracy column counts the 68 images with verified payloads. [Source pages, labels and reproduction command](benchmarks/datasets/README.md#artistic-and-damaged-qr-codes-from-the-web)
 
-All 20 configurations cleared the four negative controls. Errors count as misses on labeled images. ML Kit rejected eight OpenCV inputs and one web image below its 32-pixel minimum. quircs-wasm returned errors on one simulated camera frame and six web images. The Python OpenCV binding raised a text decoding error on one ZXing image.
+All 21 configurations cleared the four negative controls. Errors count as misses on labeled images. ML Kit rejected eight OpenCV inputs and one web image below its 32-pixel minimum. quircs-wasm returned errors on one simulated camera frame and six web images. The Python OpenCV binding raised a text decoding error on one ZXing image.
 
 ### Scanner accuracy by web source
 
@@ -130,30 +170,33 @@ Each column counts images whose complete payload the scanner recovered. The four
 
 | Scanner | Total (68) | Crafting QR Codes (41) | Dithered QR Codes (5) | HumanQR repair article (4) | HumanQR editor (18) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **oqr (Wasm)** | **67** | **41** | **5** | **3** | **18** |
-| **oqr (Rust)** | **67** | **41** | **5** | **3** | **18** |
-| Apple Vision (macOS 27.2.1) | 56 | 39 | 2 | 1 | 14 |
-| qr-scanner-wechat 0.1.3 | 47 | 30 | 5 | 0 | 12 |
-| qr 0.7.2 | 46 | 38 | 2 | 0 | 6 |
-| ZXing-C++ 3.2.2 (Python) | 31 | 24 | 1 | 0 | 6 |
-| zxing-wasm 3.1.8 | 30 | 24 | 1 | 0 | 5 |
-| ML Kit barcode-scanning 17.3.0 (Android 17) | 30 | 27 | 1 | 0 | 2 |
-| ZBar 0.23.95 (Python) | 28 | 24 | 1 | 0 | 3 |
-| @undecaf/zbar-wasm 0.11.0 | 27 | 24 | 1 | 0 | 2 |
-| @zxing/library 0.23.0 | 27 | 22 | 2 | 0 | 3 |
-| @nuintun/qrcode 5.1.0 | 26 | 19 | 4 | 0 | 3 |
-| qr-scanner 1.4.2 | 22 | 21 | 0 | 0 | 1 |
-| jsqr 1.4.0 | 20 | 18 | 0 | 0 | 2 |
+| **oqr (High)** | **67** | **41** | **5** | **3** | **18** |
+| **oqr (Medium)** | **64** | **39** | **5** | **3** | **17** |
+| Apple Vision (iOS 27.2 Simulator, rev. 2, Swift) | 54 | 38 | 2 | 1 | 13 |
+| **oqr (Low)** | **50** | **32** | **5** | **0** | **13** |
+| qr-scanner-wechat 0.1.3 (C++ via Wasm) | 47 | 30 | 5 | 0 | 12 |
+| qr 0.7.2 (JavaScript) | 46 | 38 | 2 | 0 | 6 |
+| ZXing-C++ 3.2.2 (C++ via Python) | 31 | 24 | 1 | 0 | 6 |
+| zxing-wasm 3.1.8 (C++ via Wasm) | 30 | 24 | 1 | 0 | 5 |
+| ML Kit barcode-scanning 17.3.0 (Android 17, Kotlin) | 30 | 27 | 1 | 0 | 2 |
+| ZBar 0.23.95 (C via Python) | 28 | 24 | 1 | 0 | 3 |
+| @undecaf/zbar-wasm 0.11.0 (C via Wasm) | 27 | 24 | 1 | 0 | 2 |
+| @zxing/library 0.23.0 (JavaScript) | 27 | 22 | 2 | 0 | 3 |
+| @nuintun/qrcode 5.1.0 (JavaScript) | 26 | 19 | 4 | 0 | 3 |
+| qr-scanner 1.4.2 (JavaScript) | 22 | 21 | 0 | 0 | 1 |
+| jsqr 1.4.0 (JavaScript) | 20 | 18 | 0 | 0 | 2 |
 | rxing 0.9.4 (Rust) | 19 | 18 | 0 | 0 | 1 |
-| qrcode-reader 1.0.4 | 18 | 16 | 1 | 0 | 1 |
+| qrcode-reader 1.0.4 (JavaScript) | 18 | 16 | 1 | 0 | 1 |
 | ZXing 3.5.4 (Java) | 18 | 17 | 0 | 0 | 1 |
-| quircs-wasm 0.1.1 | 12 | 9 | 0 | 0 | 3 |
+| quircs-wasm 0.1.1 (Rust via Wasm) | 12 | 9 | 0 | 0 | 3 |
 | rqrr 0.11.0 (Rust) | 10 | 9 | 0 | 0 | 1 |
-| OpenCV 5.1.0 (Python) | 3 | 2 | 0 | 0 | 1 |
+| OpenCV 5.1.0 (C++ via Python) | 3 | 2 | 0 | 0 | 1 |
 
-On the 240 distortion frames, the median scan time was 11.1 ms for native oqr and 19.1 ms for oqr in WebAssembly. [Current results](benchmarks/scanner/RESULTS.md) · [Earlier timing results](https://github.com/Calvin-LL/oqr/blob/abe2fef7f8bfa72bc017ee1da6fae0ceb9a84475/benchmarks/scanner/RESULTS.md) · [Scanner benchmark method](benchmarks/scanner/README.md)
+On the 240 distortion frames, the median scan time for oqr was 3.8 ms at Low effort, 11.7 ms at Medium and 11.4 ms at High. [Scanner benchmark method](benchmarks/scanner/README.md)
 
 ## Generating QR codes
+
+By default, oqr may [uppercase a URL host](#why-the-codes-are-smaller) to reduce the symbol size or improve error correction. To preserve the exact input text, set `input.encoding.auto_capitalize_domain = false` in Rust or pass `encoding: { autoCapitalizeDomain: false }` in JavaScript. In `QrOptions`, use `auto_capitalize_domain=False` in Python, `autoCapitalizeDomain = false` in Kotlin or `autoCapitalizeDomain: false` in Swift.
 
 ### Rust
 
@@ -175,16 +218,19 @@ await init();
 const { svg, version } = generateQrCode({ data: { text: "https://example.com/menu" } });
 ```
 
-`import { scan, generate } from "oqr"` gives both as namespaces. By default, the binaries load from next to the package's files in Node and in bundlers that understand `new URL(..., import.meta.url)` (Vite, webpack 5, Rollup, esbuild). To host `oqr/generate.wasm` yourself, pass a URL or bytes to `init`.
+For a PNG, call `generateQrCodeWithPng(input, 512)` from `oqr/generate`. It returns `{ qrCode, png }`, where `png` is a `Uint8Array`. You can also import both namespaces with `import { scan, generate } from "oqr"`.
+
+The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `oqr/generate.wasm` yourself, pass a URL or bytes to `init`.
 
 ### Python
 
 ```python
+from pathlib import Path
 import oqr
 
 qr = oqr.QrCode("https://example.com/menu")
-open("menu.svg", "w").write(qr.svg())
-open("menu.png", "wb").write(qr.png(512))
+Path("menu.svg").write_text(qr.svg(), encoding="utf-8")
+Path("menu.png").write_bytes(qr.png(512))
 ```
 
 ### Kotlin
@@ -205,11 +251,33 @@ let qr = try QrCode(text: "https://example.com/menu")
 let png = try qr.png(size: 512)
 ```
 
+### Splitting a message over several codes
+
+Structured Append spreads one message over up to 16 codes of the same version. Each scanned code reports its `index`, the `total` and a shared `parity` byte, so a reader can put the parts back in order.
+
+| Language | Three codes for one message |
+| --- | --- |
+| Rust | `QrCodeSequence::new(&input, 3, None)?.symbols()` |
+| JavaScript | `generateQrCodeSequence({ data: { text } }, 3).symbols` |
+| Python | `oqr.QrCodeSequence(text, 3).symbols()` |
+| Kotlin | `QrCodeSequence(text, 3u).symbols()` |
+| Swift | `try QrCodeSequence(text: text, symbolCount: 3).symbols()` |
+
+Text is only cut between characters. Python, Kotlin and Swift also have `from_bytes` and `from_json` constructors (`fromBytes` and `fromJson` in Kotlin and Swift), which take the same arguments as those of `QrCode` followed by the number of codes.
+
 ### Styling
 
-Every binding starts from the defaults of the [calvin.sh QR tool](https://calvin.sh/tools/qr): rounded finders and modules on a rounded white background, error correction level L raised as far as the version has room for, and the host of a web address in upper case when that helps. For a plain code with square modules and a full quiet zone, pass `Style::square()` in Rust or `style: Style.SQUARE` in Kotlin, Swift and Python.
+The default style uses rounded finders and modules on a white background with 1.5 modules of padding. The square style uses black square modules and a four-module quiet zone.
 
-To change part of a style, name a base and only what differs. Every part (finders, alignment patterns, modules, background) has its own color and four corner radii, and anything left out keeps the base's value:
+| Language | Square style |
+| --- | --- |
+| Rust | `input.style = Style::square();` on a mutable input |
+| JavaScript | `style: { base: "square" }` |
+| Python | `oqr.QrOptions(style=oqr.Style.SQUARE)` |
+| Kotlin | `QrOptions(style = Style.SQUARE)` |
+| Swift | `QrOptions(style: .square)` |
+
+In JavaScript and JSON, omitted colors and corner radii inherit from the base style.
 
 ```js
 // the default rounded style, with blue modules
@@ -219,37 +287,43 @@ const radius = { topLeftRadius: 2.8, topRightRadius: 2.8, bottomRightRadius: 2.8
 generateQrCode({ data: { text: "hello" }, style: { base: "square", finderOuter: radius } });
 ```
 
-In Rust the same is `Style { modules: Style::default().modules.with(&overrides), ..Style::square() }`, or the JSON form through serde.
+In Rust, use `with` to change the module color while keeping the default radii.
 
-In Kotlin, Swift and Python, `QrCode.fromJson` (`from_json` in Python) takes the full input of the Rust and JavaScript generators as JSON, for every styling option the short form leaves out. More detail is in [packages/kotlin](packages/kotlin/README.md) and [packages/python](packages/python/README.md).
+```rust
+use oqr::generate::{Color, GenerateQrCodeInput, InputData, ShapeStylingOverrides};
+
+let mut input = GenerateQrCodeInput::new(InputData::text("hello"));
+input.style.modules = input.style.modules.with(&ShapeStylingOverrides {
+    color: Some(Color::from_hex("#1d4ed8")?),
+    ..Default::default()
+});
+```
+
+For custom styles in other bindings, pass the full JSON input to `QrCode.fromJson(json)` in [Kotlin](packages/kotlin/README.md), `oqr.QrCode.from_json(json)` in [Python](packages/python/README.md) or `QrCode.fromJson(inputJson: json)` in Swift.
+
+### Wrap the QR code around your logo
+
+Give oqr a logo with a transparent background and choose its width. oqr wraps the modules around the logo’s outline. Notice how the dots follow the curves of the Wi-Fi symbol and fill the space on either side of its base.
+
+<img src="docs/images/center-logo.svg" width="280" height="280" alt="QR code with dots following the outline of a Wi-Fi symbol in the center">
+
+To keep the code scannable, oqr looks for a QR mask that lets error correction recover the data hidden by the logo and its margin. For this logo at **45% of the grid width**, the smallest fit is **version 5 (37 × 37)**.
+
+Scan the code to open [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
 
 ## Why the codes are smaller
 
 A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. oqr gets to a lower version in two ways.
 
-**Mixed encoding.** A QR code can switch between modes: digits take 3.3 bits each, upper case letters and a few symbols 5.5, Kanji 13, and any other byte 8. oqr searches every way to split your text into modes and keeps the shortest. Many generators put the whole text in one mode, or split it with a simple rule that misses cases.
+**Mixed encoding.** Numeric mode uses about 3.3 bits per digit, Alphanumeric about 5.5 per character, Kanji 13 per character and Byte 8 per byte. oqr uses a shortest-path search to choose segment boundaries, including the cost of switching modes.
 
-**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL oqr tries `https://EXAMPLE.COM/your/Path`, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://example.com` goes from 25 modules a side to 21 this way. Set `autoCapitalizeDomain: false` (`auto_capitalize_domain` in Rust) to never change case.
+**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL oqr tries `https://EXAMPLE.COM/your/Path`, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://example.com` goes from 25 modules a side to 21 this way. See [how to preserve the original case](#generating-qr-codes).
 
-Either way, when a version has room to spare oqr raises the error correction level for free.
-
-### What oqr does not do by default: ECIs
-
-A Byte segment can hold a smaller charset than UTF-8 if an ECI declares it: Shift JIS takes two bytes a kanji where UTF-8 takes three, and ISO-8859-5 one byte a Cyrillic letter where UTF-8 takes two. oqr stays with plain UTF-8, because readers cannot be trusted with ECIs. One symbol per charset, for 20 charsets, read by eleven decoders (the ten npm alternatives in the scanner benchmark and oqr):
-
-| Byte segment | Decoders that returned the right text |
-| --- | ---: |
-| UTF-8, no ECI | 9 or 10 of 11 |
-| Another charset behind its ECI | 6 of 11 at best (the ISO-8859 family, Shift JIS, Big5), down to 2 of 11 (GB18030) |
-| Another charset with no ECI | 0 of 11 for most, 5 of 11 at best |
-
-jsQR, qr-scanner, quirc and qr-scanner-wechat ignore the ECI and decode the bytes as something else, and qrcode-reader fails outright. So no ECI is in the search by default. Where every module counts and the reader is known, `autoEci: true` (`auto_eci` in Rust) adds them to the search: the ISO 8859 family, Windows-1250, 1251, 1252 and 1256, code page 437, Shift JIS, GB2312 and UTF-16. A charset is used only when the code comes out a version smaller or gains an error correction level, and the code then declares it with its ECI.
-
-Kanji mode is part of the base standard and needs no ECI, so it stays on: a kanji or kana takes 13 bits where UTF-8 takes 24. It is not universal either. In the same test a code in Kanji mode alone was read by 7 of the 11 decoders, and one mixing Kanji mode with UTF-8 bytes by 5. When a code has to work in every reader, `kanjiMode: "never"` (`KanjiMode::Never`) writes Japanese text as UTF-8 bytes, which 10 of the 11 read, at the cost of a larger code.
+By default, oqr starts at error correction level L and raises it as far as the selected version allows. In JavaScript, set `encoding.autoUpgradeErrorCorrectionLevel` to `false` to keep the requested level.
 
 ## Generator benchmark
 
-At the same minimum error correction level, oqr tied for the smallest symbol in **6,214 of 6,252 cases (99.4%)**. The benchmark compares 21 configurations of 18 other generators on 1,563 distinct texts at levels L, M, Q and H. Size is the number of modules along one side.
+At the same minimum error correction level, oqr (revision `89bfd18`) tied for the smallest symbol in **6,214 of 6,252 cases (99.4%)**. The benchmark compares 21 configurations of 18 other generators on 1,563 distinct texts at levels L, M, Q and H. Size is the number of modules along one side.
 
 | Payload source | Distinct texts | Cases | oqr smallest or tied |
 | --- | ---: | ---: | ---: |
@@ -258,7 +332,12 @@ At the same minimum error correction level, oqr tied for the smallest symbol in 
 | OpenCV fixtures | 42 | 168 | 140 |
 | Barcelona messages | 1,000 | 4,000 | 4,000 |
 
-Barcelona's 1,000 messages differ only in the three digits after `color-sensing.com/#`. On the more varied OpenCV texts, a competitor produced a smaller symbol in 28 cases. For example, rxing in compact mode encoded the Cyrillic sentence below in 33 modules per side at level M. oqr used 41 by default and 33 with `autoEci` enabled. [Character encodings and scanner compatibility](#what-oqr-does-not-do-by-default-ecis)
+Another generator produced a smaller code in **38 cases**. Each case pairs a text with an error correction level.
+
+- **23 cases with non-ASCII text.** oqr uses UTF-8 for Byte segments by default. With `encoding: { autoEci: true }`, it matched the smallest code in all 23 cases by choosing a more compact character set. For the Cyrillic sentence below, the width fell from 41 to 33 modules at level M.
+- **15 cases with URLs.** `qr-image` with `parse_url` uppercases both the scheme and the host, so `HTTPS://EXAMPLE.COM` fits in Alphanumeric mode. oqr preserves the scheme as written. Passing an uppercase scheme to oqr matched the smallest code in all 15 cases.
+
+The 1,000 Barcelona messages differ only in the three digits after `color-sensing.com/#`.
 
 **Symbol width in modules at level M**
 
@@ -274,41 +353,32 @@ Barcelona's 1,000 messages differ only in the three digits after `color-sensing.
 | OpenCV Cyrillic sentence (55 characters) | **41** | 41 | 41 | 41 | 41 | 41 | 41 | 41 | 33 |
 | `color-sensing.com/#000` (Barcelona) | **25** | 25 | 25 | 25 | 25 | 25 | 25 | 25 | 25 |
 
-**Generator comparisons across all 6,252 cases.** Total area sums the squared symbol widths over the cases both generators encoded. Positive percentages mean the generator used more modules than oqr.
-
-| Generator | Same size as oqr | Larger | Smaller | Could not encode | Total area vs. oqr |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| **oqr** | 6,252 | 0 | 0 | 0 | **baseline** |
-| oqr, text as given | 6,239 | 13 | 0 | 0 | +0.02% |
-| oqr, single mode | 6,211 | 41 | 0 | 0 | +0.07% |
-| oqr, ECIs on | 6,229 | 0 | 23 | 0 | -0.06% |
-| rxing 0.9.4, `QR_COMPACT` | 6,216 | 13 | 23 | 0 | -0.04% |
-| zxing-wasm 3.1.8 (zxing-cpp) | 6,238 | 13 | 1 | 0 | +0.02% |
-| lean-qr 2.7.4 (npm) | 6,237 | 15 | 0 | 0 | +0.02% |
-| lean-qr 2.7.4, Shift JIS on | 6,237 | 15 | 0 | 0 | +0.02% |
-| qr-image 3.2.0, `parse_url` | 6,203 | 34 | 15 | 0 | +0.04% |
-| qr_code 2.0.0 (Rust) | 6,223 | 29 | 0 | 0 | +0.05% |
-| qrcode 1.5.4 (npm) | 6,223 | 29 | 0 | 0 | +0.05% |
-| segno 1.6.6 (Python) | 6,213 | 38 | 1 | 0 | +0.06% |
-| qrcode 0.15.0 (Rust) | 6,218 | 34 | 0 | 0 | +0.06% |
-| qrcode 8.2 (Python) | 6,207 | 45 | 0 | 0 | +0.07% |
-| fast_qr 0.14.0 (Rust) | 6,201 | 51 | 0 | 0 | +0.08% |
-| qrcodegen 1.8.0 (Rust) | 6,201 | 51 | 0 | 0 | +0.08% |
-| rxing 0.9.4, default | 6,201 | 51 | 0 | 0 | +0.08% |
-| qr 0.7.2 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
-| uqr 0.1.3 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
-| qr-image 3.2.0 (npm) | 6,201 | 51 | 0 | 0 | +0.08% |
-| @zxing/library 0.23.0 (npm) | 6,136 | 116 | 0 | 0 | +0.28% |
-| qrcode-generator 2.0.4 (npm) | 4,205 | 2,047 | 0 | 0 | +35.33% |
-| @nuintun/qrcode 5.1.0 (npm) | 4,205 | 2,047 | 0 | 0 | +35.33% |
-| qr.js 0.0.0 (npm) | 4,181 | 2,031 | 0 | 40 | +35.39% |
-| qrcode-svg 1.1.0 (npm) | 3,146 | 3,106 | 0 | 0 | +37.30% |
-
 Keeping URL hosts exactly as written increased the symbol width in 13 cases. Keeping the text as written and requiring a single encoding mode increased it in 41. Enabling ECIs let oqr produce a smaller symbol in 23 cases.
 
-For each case, the benchmark rendered both the default and the text-as-given oqr symbols. The oqr scanner and the independent rxing decoder each recovered the expected text from all **12,504** symbols. The independent rqrr decoder recovered it from 12,432. [Benchmark method and commands](benchmarks/generator/README.md)
+The expanded run measured size and readback. In the earlier 33-payload timing run on an Apple M2 Pro, encoding a 48-character URL to SVG took a median of 39.2 microseconds for oqr, 104 for fast_qr and 503 for the Rust qrcode crate.
 
-The expanded run measured size and readback. In the earlier 33-payload timing run on an Apple M2 Pro, encoding a 48-character URL to SVG took a median of 39.2 microseconds for oqr, 104 for fast_qr and 503 for the Rust qrcode crate. [Timing results](benchmarks/generator/RESULTS.md)
+For each case, the benchmark rendered both the default and the text-as-given encodings with square modules and a four-module quiet zone. The oqr scanner and the independent rxing decoder each recovered the expected text from all **12,504** symbols. The independent rqrr decoder recovered it from 12,432. [Benchmark method and commands](benchmarks/generator/README.md)
+
+## Building from source
+
+Use rustup with the toolchain pinned in `rust-toolchain.toml`. Run these commands from the repository root.
+
+```sh
+# Rust library and native bindings
+cargo test --locked --release -p oqr -p oqr-uniffi
+
+# JavaScript and WebAssembly (Node.js 20 or later)
+npm ci --prefix packages/js
+npm run build --prefix packages/js
+npm test --prefix packages/js
+```
+
+For [Android](packages/kotlin/README.md#development) and [Python](packages/python/README.md#development), follow the package build instructions. For Swift on macOS with Xcode, build the local XCFramework before running the tests.
+
+```sh
+packages/swift/build-xcframework.sh macos
+OQR_LOCAL_XCFRAMEWORK=1 swift test
+```
 
 ## Repository layout
 
@@ -320,11 +390,6 @@ The expanded run measured size and readback. In the earlier 33-payload timing ru
 | `bindings/uniffi` | The UniFFI facade behind Kotlin, Swift and Python |
 | `packages/kotlin`, `packages/swift`, `packages/python` | The packages for each |
 | `benchmarks` | Both benchmarks and their fixtures |
-
-```sh
-cargo test --release                       # Rust
-npm ci --prefix packages/js && npm run build --prefix packages/js && npm test --prefix packages/js
-```
 
 ## License
 

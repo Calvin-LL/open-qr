@@ -5,8 +5,10 @@ for the same text and the same minimum error correction level. The question
 is which generator makes the smallest symbol. Speed is measured too, as a
 secondary result.
 
-The last published run is in [RESULTS.md](RESULTS.md), with every number in
-[results.json](results.json).
+The [generator comparison](../../README.md#generator-benchmark) covers 1,563
+texts at four error correction levels, or 6,252 cases. That run measured
+size and checked that the codes decoded correctly. [results.json](results.json)
+contains the earlier timing run on the 33 original texts (132 cases).
 
 ## What "smaller" means
 
@@ -24,10 +26,9 @@ level when the chosen version has room to spare. That never changes the
 version, so the size comparison is fair, and the level each symbol really has
 is reported next to it.
 
-## Why oqr is reported twice
+## Which oqr settings are compared
 
-oqr has two ways to save space, and the two columns show how much comes from
-each:
+The report compares other generators against two baselines.
 
 - **oqr** uses the defaults. It splits the text into Numeric, Alphanumeric,
   Kanji and Byte segments with a shortest-path search, and it writes the
@@ -41,9 +42,10 @@ each:
   symbol holds exactly the text passed in, and only the segmentation search is
   left.
 
-Compare other generators with the second column to see segmentation alone.
-`qr-image` has a similar URL option (`parse_url`), which is measured as its
-own column.
+The summary also measures two settings against the default. **Single mode**
+preserves the input text and uses one encoding mode. **ECIs on** allows
+the encoder to try other character sets for Byte segments. These two
+variants are excluded from the headline comparison with other generators.
 
 ## What is measured
 
@@ -55,7 +57,7 @@ own column.
   expanded corpus. Published results record the payload count at the time of the run.
 - Every library is called through its automatic entry point,
   with only the level set. The exact call for each is
-  in the last table of RESULTS.md. Where a library has a documented switch for
+  in the generated report. Where a library has a documented switch for
   a smarter encoder (ZXing's `QR_COMPACT`, lean-qr's Shift JIS mode,
   qr-image's `parse_url`), that is a second column.
 - A library that cannot encode a payload at all gets `n/a` and is left out of
@@ -63,20 +65,18 @@ own column.
 
 ## How oqr's symbols are checked
 
-A smaller symbol is worth nothing if it does not read back. Every symbol oqr
-makes in the benchmark is drawn at 8 pixels a module with a 4 module quiet
-zone and read by three decoders: oqr's own scanner, and `rxing` and `rqrr`,
-which share no code with oqr. The text must come back exactly as given. The
-only exception is the default column, where the host of a URL may
-come back in upper case. The benchmark works out that expected text with its
-own few lines of code, not with oqr's.
+The Rust runner draws both baselines as square codes at eight pixels per
+module with a four-module quiet zone. It decodes each image with oqr,
+`rxing` and `rqrr`. The text must match the input exactly, except that the
+default encoding may uppercase a URL host. The runner derives that allowed
+spelling independently of the generator.
 
-`rqrr` returns text as a UTF-8 string and gives up on symbols that use Kanji
-mode, so it fails on the two Japanese payloads. That is a limit of that
-decoder: the other two read those symbols.
+In the expanded run, oqr and `rxing` each recovered the expected text from
+all 12,504 symbols. `rqrr` missed 72 symbols across the two original Japanese
+examples and seven OpenCV texts.
 
-The symbols of the other generators are not decoded. For them the benchmark
-only records the version they report.
+For the other generators and the two additional oqr settings, the runner
+compares symbol sizes without decoding the output.
 
 ## What is timed
 
@@ -96,19 +96,38 @@ them.
 
 ## Rerun it
 
-From this directory:
+To reproduce the expanded size and readback comparison, run all three
+runners from `benchmarks/generator`. The report command overwrites
+the Markdown report and `results.json` in this directory.
+
+```sh
+npm ci
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+mkdir -p out
+cargo run --locked --release -p oqr-generator-bench -- corpus.json --no-timing > out/rust.json
+node run.mjs --no-timing > out/js.json
+.venv/bin/python run.py --no-timing > out/python.json
+npm run report
+```
+
+### Include timings
+
+To measure speed on the current corpus, run the following commands from the
+same directory.
 
 ```sh
 npm ci                # the JavaScript libraries, pinned in package.json
 npm run bench:rust    # writes out/rust.json (builds the workspace in release mode)
 npm run bench:js      # writes out/js.json
-npm run report        # writes results.json and RESULTS.md
+npm run report        # writes the JSON and Markdown reports
 ```
 
 `npm run bench` runs those three steps in order.
 
 The Python libraries are optional. The report includes `out/python.json` when
-it covers the current corpus at all four levels. To refresh it:
+it covers the current corpus at all four levels. Refresh it to include Python
+timings, even if the previous run used the same corpus.
 
 ```sh
 python3 -m venv .venv
@@ -116,9 +135,6 @@ python3 -m venv .venv
 mkdir -p out && .venv/bin/python run.py > out/python.json
 npm run report
 ```
-
-Pass `--no-timing` to any runner (`run.mjs`, `run.py`, or the Rust binary
-after `--`) to collect sizes without the speed measurements.
 
 ## Files
 
@@ -128,7 +144,7 @@ after `--`) to collect sizes without the speed measurements.
   `Cargo.toml`.
 - `run.mjs`: the npm libraries.
 - `run.py`, `requirements.txt`: the Python libraries.
-- `report.mjs`: merges `out/*.json` into `results.json` and `RESULTS.md`.
+- `report.mjs`: merges `out/*.json` into the JSON and Markdown reports.
 - `out/`: raw runner output, not committed.
 
 ## Adding a library

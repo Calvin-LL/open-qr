@@ -1,6 +1,8 @@
 # oqr for Android
 
-QR code generator and scanner for Kotlin on Android, built on the Rust [`oqr`](https://github.com/Calvin-LL/oqr) library. It writes the smallest code that holds your data, draws it as SVG or PNG, and reads codes from camera frames through perspective, blur and low contrast.
+The Kotlin bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG or PNG and scan camera frames on Android.
+
+Before the first release, [build from source](#development). For released versions, add the Maven Central dependency.
 
 ```kotlin
 dependencies {
@@ -8,7 +10,7 @@ dependencies {
 }
 ```
 
-The library needs Android 7.0 (API 24) and ships for `arm64-v8a`, `armeabi-v7a` and `x86_64`, aligned for 16 KB pages.
+The library requires Android 7.0 (API 24) or later and ships for `arm64-v8a`, `armeabi-v7a` and `x86_64`, aligned for 16 KB pages.
 
 ## Generate
 
@@ -22,7 +24,7 @@ val png = qrCode.png(512u)
 val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
 ```
 
-Every option has a default, so pass only the ones you want to change:
+oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `autoCapitalizeDomain = false` in `QrOptions`. Other fields keep their defaults.
 
 ```kotlin
 val qrCode = QrCode(
@@ -41,7 +43,7 @@ val qrCode = QrCode(
 | `autoUpgradeErrorCorrectionLevel` | `true`     | Raise the level as far as the chosen version has room for    |
 | `minVersion`           | `1`        | The smallest version to use, 1 to 40                         |
 | `maskPattern`             | best score | The mask pattern, 0 to 7                                     |
-| `autoCapitalizeDomain` | `true` | Upper case the host of a URL when that saves room |
+| `autoCapitalizeDomain` | `true` | Uppercase the URL host when it improves size or error correction |
 | `style`                | `ROUNDED`  | `ROUNDED` or `SQUARE`                                        |
 | `backgroundPadding`            | the style's | Modules of background around the code                        |
 
@@ -57,6 +59,15 @@ QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"base": "square", "find
 ```
 
 The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
+
+`QrCodeSequence` splits one message over up to 16 codes of the same version with Structured Append. It has the same three constructors as `QrCode`, each taking the number of codes after the message:
+
+```kotlin
+val sequence = QrCodeSequence("a message too long for one small code", 3u)
+val pngs = sequence.symbols().map { it.png(512u) }
+```
+
+Every scanned part reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity()`), so the parts can be joined in order.
 
 ## Scan camera frames
 
@@ -96,6 +107,8 @@ val analysis = ImageAnalysis.Builder()
 
 Corners are in the pixels of the frame as the sensor delivers it, so rotate them by `image.imageInfo.rotationDegrees` before drawing over a preview. For a `Bitmap`, copy its `ARGB_8888` pixels into a `ByteArray` with `copyPixelsToBuffer` and call `scanRgba`.
 
+Pass `ScanOptions(effort = Effort.LOW)` or `ScanOptions(effort = Effort.MEDIUM)` to `scanGray` or `scanRgba` when you want faster frame times on live camera feeds (the default is `Effort.HIGH`).
+
 Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `errorCorrectionLevel` and `structuredAppend`.
 
 ## Errors and memory
@@ -106,7 +119,7 @@ Everything throws a subclass of `OqrException`: `InvalidArgument`, `Generate`, `
 
 ## Development
 
-`build-native.sh` builds `liboqr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/oqr/Oqr.kt` with UniFFI. Run it before `./gradlew assembleRelease`.
+From `packages/kotlin`, run `./build-native.sh` with the Android NDK installed. It builds `liboqr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/oqr/Oqr.kt` with UniFFI. Run it before `./gradlew assembleRelease`.
 
 The unit tests run on the host JVM against a host build of the library:
 

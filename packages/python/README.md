@@ -1,6 +1,8 @@
 # oqr
 
-QR code generator and scanner for Python, built on the Rust [`oqr`](https://github.com/Calvin-LL/oqr) library. It writes the smallest code that holds your data, draws it as SVG or PNG, and reads codes back from images through perspective, blur and low contrast.
+The Python 3.9+ bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG or PNG and scan raw RGBA or grayscale pixels.
+
+Before the first release, [build from source](#development). For released versions, install the package from PyPI with pip.
 
 ```sh
 pip install oqr
@@ -15,11 +17,12 @@ qr_code = oqr.QrCode("https://example.com/menu")
 svg = qr_code.svg()
 png = qr_code.png(512)  # bytes of a 512 by 512 PNG
 
-open("menu.png", "wb").write(png)
+with open("menu.png", "wb") as output:
+    output.write(png)
 print(qr_code.version(), qr_code.error_correction_level(), qr_code.module_count())
 ```
 
-Every option has a default, so pass only the ones you want to change:
+oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `auto_capitalize_domain=False` in `QrOptions`. Other fields keep their defaults.
 
 ```python
 qr_code = oqr.QrCode(
@@ -38,7 +41,7 @@ qr_code = oqr.QrCode(
 | `auto_upgrade_error_correction_level` | `True`     | Raise the level as far as the chosen version has room for        |
 | `min_version`            | `1`        | The smallest version to use, 1 to 40                             |
 | `mask_pattern`               | best score | The mask pattern, 0 to 7                                         |
-| `auto_capitalize_domain` | `True` | Upper case the host of a URL when that saves room |
+| `auto_capitalize_domain` | `True` | Uppercase the URL host when it improves size or error correction |
 | `style`                  | `ROUNDED`  | `ROUNDED` or `SQUARE`                                            |
 | `background_padding`             | the style's | Modules of background around the code                            |
 
@@ -59,9 +62,21 @@ qr_code = oqr.QrCode.from_json(json.dumps({"data": {"text": "hello"}, "style": b
 
 A style in JSON starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes. The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
 
+`oqr.QrCodeSequence` splits one message over up to 16 codes of the same version with Structured Append. It has the same three constructors as `QrCode`, each taking the number of codes after the message:
+
+```python
+from pathlib import Path
+
+sequence = oqr.QrCodeSequence("a message too long for one small code", 3)
+for index, qr in enumerate(sequence.symbols()):
+    Path(f"part-{index}.png").write_bytes(qr.png(512))
+```
+
+Every scanned part reports `structured_append.index`, `.total` and `.parity` (the same as `sequence.parity()`), so the parts can be joined in order.
+
 ## Scan
 
-Make one `Scanner` and reuse it. It takes raw pixels, either RGBA or one byte a pixel.
+Make one `Scanner` and reuse it. It takes raw pixels, either RGBA or one byte per grayscale pixel. This example uses [Pillow](https://pypi.org/project/pillow/) to decode a JPEG.
 
 ```python
 import oqr
@@ -75,9 +90,14 @@ for code in scanner.scan_rgba(image.tobytes(), image.width, image.height):
 
 gray = Image.open("photo.jpg").convert("L")
 codes = scanner.scan_gray(gray.tobytes(), gray.width, gray.height, gray.width)
+
+# Faster scanning for live feeds or batch filtering (defaults to Effort.HIGH)
+fast_codes = scanner.scan_rgba(
+    image.tobytes(), image.width, image.height, oqr.ScanOptions(effort=oqr.Effort.LOW)
+)
 ```
 
-Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction_level` and `structured_append`.
+`ScanOptions(effort=...)` accepts `Effort.LOW`, `Effort.MEDIUM`, or `Effort.HIGH` (the default). Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `error_correction_level` and `structured_append`.
 
 ## Errors
 
@@ -85,8 +105,10 @@ Everything raises a subclass of `oqr.OqrError`: `InvalidArgument`, `Generate`, `
 
 ## Development
 
+From `packages/python` in an active virtual environment, build and test the bindings with Rust and maturin. Pillow is only needed for the image file example.
+
 ```sh
-pip install maturin pytest
+pip install "maturin>=1.16,<2" pytest pillow
 maturin develop
 pytest
 ```
