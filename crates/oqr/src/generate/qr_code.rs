@@ -1,5 +1,6 @@
 use crate::generate::{
     bit_buffer::{BitBufferLike, FixedSizeBitBuffer},
+    bit_matrix::BitMatrix,
     canvas::{
         ColoringStyle, CornerRadius, Direction2, DirectionMask, GridPolygonBuilder, Pixel,
         PixelCanvas, Rectangle, ShapeCanvas, ShapeType, Vertex, color::Color,
@@ -49,6 +50,11 @@ pub struct QrCode {
     statistics: Vec<(String, u16)>,
 
     rects: ResultRects,
+
+    /// The symbol itself, before any module makes way for an image.
+    #[serde(skip)]
+    #[cfg_attr(feature = "wasm", tsify(skip))]
+    modules: BitMatrix,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -498,6 +504,7 @@ impl QrCode {
         }
 
         pixels_canvas.apply_mask_and_format(error_correction_level, mask_pattern);
+        let modules = BitMatrix::new(&pixels_canvas);
         if let Some(image_data) = image_data
             && image_width > 0.0
         {
@@ -875,6 +882,7 @@ impl QrCode {
             qr_size: version.pixel_size(),
             statistics,
             rects: result_rects,
+            modules,
         })
     }
 }
@@ -1378,27 +1386,55 @@ impl QrCode {
         self.qr_size
     }
 
+    /// The symbol as plain modules, dark or light, without the styling, the
+    /// padding or the image.
+    pub fn modules(&self) -> &BitMatrix {
+        &self.modules
+    }
+
+    /// How many modules each part of the symbol takes: the function
+    /// patterns by name and the segments as `segment_0`, `segment_1`, ...
+    pub fn statistics(&self) -> &[(String, u16)] {
+        &self.statistics
+    }
+
+    /// Where every finder, alignment pattern, module and image sits in the
+    /// SVG, for drawing over or around them.
+    pub fn rects(&self) -> &ResultRects {
+        &self.rects
+    }
+
     pub fn to_pixmap(&self, image_size: Option<u32>) -> tiny_skia::Pixmap {
-        let mut options = usvg::Options::default();
-        options.default_size = tiny_skia::Size::from_wh(self.svg_size, self.svg_size).unwrap();
-
-        let tree = usvg::Tree::from_data(&self.svg.as_bytes(), &options).unwrap();
-
-        let image_size = image_size.unwrap_or(self.svg_size as u32);
-        let mut pixmap = tiny_skia::Pixmap::new(image_size, image_size).unwrap();
-        let scale = image_size as f32 / self.svg_size as f32;
-        resvg::render(
-            &tree,
-            tiny_skia::Transform::from_scale(scale, scale),
-            &mut pixmap.as_mut(),
-        );
-        pixmap
+        render_svg(&self.svg, self.svg_size, image_size)
     }
 
     pub fn to_png(&self, image_size: Option<u32>) -> Vec<u8> {
         let pixmap = self.to_pixmap(image_size);
         pixmap.encode_png().unwrap()
     }
+}
+
+fn render_svg(svg: &str, svg_size: f32, image_size: Option<u32>) -> tiny_skia::Pixmap {
+    let mut options = usvg::Options::default();
+    options.default_size = tiny_skia::Size::from_wh(svg_size, svg_size).unwrap();
+
+    let tree = usvg::Tree::from_data(svg.as_bytes(), &options).unwrap();
+
+    let image_size = image_size.unwrap_or(svg_size as u32);
+    let mut pixmap = tiny_skia::Pixmap::new(image_size, image_size).unwrap();
+    let scale = image_size as f32 / svg_size as f32;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    pixmap
+}
+
+/// A PNG of the SVG of a code, `svg_size` units wide (`QrCode::svg_size`),
+/// `image_size` pixels wide, or at the SVG's own size when left out.
+pub fn svg_to_png(svg: &str, svg_size: f32, image_size: Option<u32>) -> Vec<u8> {
+    render_svg(svg, svg_size, image_size).encode_png().unwrap()
 }
 
 impl QrCode {

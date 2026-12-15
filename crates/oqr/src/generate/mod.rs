@@ -2,6 +2,7 @@
 //! SVG or PNG.
 
 mod bit_buffer;
+mod bit_matrix;
 pub mod canvas;
 mod data_mode;
 mod eci;
@@ -21,6 +22,7 @@ mod url;
 mod utils;
 pub mod version;
 
+pub use bit_matrix::BitMatrix;
 pub use canvas::color::Color;
 pub use error_correction::ErrorCorrectionLevel;
 pub use image_data::ImageData;
@@ -30,8 +32,9 @@ pub use input::{
 };
 pub use mask::MaskPattern;
 pub use qr_code::{
-    ImageConfig, ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
-    ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
+    ImageConfig, ModuleRectNeighborStyle, QrCode, ResultRects, ShapeStylingInput,
+    ShapeStylingInputWithRotation, ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
+    svg_to_png,
 };
 pub use segment::{HumanReadableSegment, SegmentKind};
 pub use sequence::{QrCodeSequence, structured_append_inputs};
