@@ -763,13 +763,13 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes(
     ): Int
-    external fun uniffi_oqr_ffi_checksum_constructor_qrcode_from_json(
+    external fun uniffi_oqr_ffi_checksum_constructor_qrcode_from_segments(
     ): Int
     external fun uniffi_oqr_ffi_checksum_constructor_qrcode_new(
     ): Int
     external fun uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_bytes(
     ): Int
-    external fun uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json(
+    external fun uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_segments(
     ): Int
     external fun uniffi_oqr_ffi_checksum_constructor_qrcodesequence_new(
     ): Int
@@ -810,7 +810,7 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_oqr_ffi_fn_constructor_qrcode_from_bytes(`bytes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_oqr_ffi_fn_constructor_qrcode_from_json(`inputJson`: RustBuffer.ByValue,`image`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_constructor_qrcode_from_segments(`segments`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_oqr_ffi_fn_constructor_qrcode_new(`text`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
@@ -836,7 +836,7 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_bytes(`bytes`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_json(`inputJson`: RustBuffer.ByValue,`symbolCount`: Byte,`image`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_segments(`segments`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_oqr_ffi_fn_constructor_qrcodesequence_new(`text`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
@@ -1018,7 +1018,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes() and 0xFFFF) != 9042) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcode_from_json() and 0xFFFF) != 30235) {
+    if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcode_from_segments() and 0xFFFF) != 62075) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcode_new() and 0xFFFF) != 9581) {
@@ -1027,7 +1027,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_bytes() and 0xFFFF) != 26001) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json() and 0xFFFF) != 17893) {
+    if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_segments() and 0xFFFF) != 45373) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_constructor_qrcodesequence_new() and 0xFFFF) != 48662) {
@@ -2118,26 +2118,16 @@ open class QrCode: Disposable, AutoCloseable, QrCodeInterface
 
         
     /**
-     * Generates from the complete input as JSON, which reaches every
-     * encoding and styling option: per part colors and corner radii,
-     * hand-picked segments, FNC1, structured append.
-     *
-     * ```json
-     * {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
-     * ```
-     *
-     * `image` goes in the middle of the code, in the room the input's
-     * `image` entry gives it: `{"maxImageSize": 1, "imageMargin": 0.05}`
-     * when left out.
+     * Encodes hand-picked segments in the order given.
      */
-    @Throws(OqrException::class) fun `fromJson`(`inputJson`: kotlin.String, `image`: CenterImage? = null): QrCode {
+    @Throws(OqrException::class) fun `fromSegments`(`segments`: List<InputSegment>, `options`: QrOptions = QrOptions()): QrCode {
             return FfiConverterTypeQrCode.lift(
     uniffiRustCallWithError(OqrException) { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_constructor_qrcode_from_json(
+    UniffiLib.uniffi_oqr_ffi_fn_constructor_qrcode_from_segments(
     
         
-        FfiConverterString.lower(`inputJson`),
-        FfiConverterOptionalTypeCenterImage.lower(`image`),_status)
+        FfiConverterSequenceTypeInputSegment.lower(`segments`),
+        FfiConverterTypeQrOptions.lower(`options`),_status)
 }
     )
     }
@@ -2475,20 +2465,17 @@ open class QrCodeSequence: Disposable, AutoCloseable, QrCodeSequenceInterface
 
         
     /**
-     * Splits the message of the complete input as JSON, the one
-     * `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
-     * `structuredAppend` is ignored: every code gets its own. `image` goes
-     * in the middle of every code.
+     * Splits hand-picked segments over `symbol_count` codes, 1 to 16.
      */
-    @Throws(OqrException::class) fun `fromJson`(`inputJson`: kotlin.String, `symbolCount`: kotlin.UByte, `image`: CenterImage? = null): QrCodeSequence {
+    @Throws(OqrException::class) fun `fromSegments`(`segments`: List<InputSegment>, `symbolCount`: kotlin.UByte, `options`: QrOptions = QrOptions()): QrCodeSequence {
             return FfiConverterTypeQrCodeSequence.lift(
     uniffiRustCallWithError(OqrException) { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_json(
+    UniffiLib.uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_segments(
     
         
-        FfiConverterString.lower(`inputJson`),
+        FfiConverterSequenceTypeInputSegment.lower(`segments`),
         FfiConverterUByte.lower(`symbolCount`),
-        FfiConverterOptionalTypeCenterImage.lower(`image`),_status)
+        FfiConverterTypeQrOptions.lower(`options`),_status)
 }
     )
     }
@@ -3077,15 +3064,47 @@ data class QrOptions (
     var `autoCapitalizeDomain`: kotlin.Boolean = true 
     , 
     /**
-     * Left out, it is `Rounded`.
+     * How text is split into segments. Left out, it is `Optimal`.
+     */
+    var `segmentation`: Segmentation? = null 
+    , 
+    /**
+     * Write the bytes of text in another charset than UTF-8 when that
+     * makes the code smaller or leaves room for a higher error correction
+     * level, and declare the charset with an ECI. Off by default, because
+     * many readers ignore ECIs and show such text as garbage. Needs
+     * `Optimal` segmentation.
+     */
+    var `autoEci`: kotlin.Boolean = false 
+    , 
+    /**
+     * Whether text may go in Kanji mode. Left out, it is `Auto`.
+     */
+    var `kanjiMode`: KanjiMode? = null 
+    , 
+    /**
+     * Marks the message as GS1 or AIM formatted data. Readers then report
+     * a GS (0x1D) byte wherever the format has a field separator, so put
+     * that byte in the data where one belongs.
+     */
+    var `fnc1`: Fnc1? = null 
+    , 
+    /**
+     * Makes the code one part of a message spread over several codes.
+     * `QrCodeSequence` splits a message and gives every code its own, so
+     * it ignores this.
+     */
+    var `structuredAppend`: StructuredAppend? = null 
+    , 
+    /**
+     * Left out, it is the `Rounded` style unchanged.
      */
     var `style`: Style? = null 
     , 
     /**
-     * Modules of background around the code. Left out, the style's own
-     * padding is kept.
+     * How the SVG is written.
      */
-    var `backgroundPadding`: kotlin.Float? = null 
+    var `svg`: SvgOptions? = null 
     , 
     /**
      * An image for the middle of the code.
@@ -3120,8 +3139,13 @@ data class QrOptions (
         this.`minVersion`,
         this.`maskPattern`,
         this.`autoCapitalizeDomain`,
+        this.`segmentation`,
+        this.`autoEci`,
+        this.`kanjiMode`,
+        this.`fnc1`,
+        this.`structuredAppend`,
         this.`style`,
-        this.`backgroundPadding`,
+        this.`svg`,
         this.`image`,
         this.`maxImageSize`,
         this.`imageMargin`
@@ -3142,8 +3166,13 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.read(buf),
             FfiConverterOptionalUByte.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeSegmentation.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeKanjiMode.read(buf),
+            FfiConverterOptionalTypeFnc1.read(buf),
+            FfiConverterOptionalTypeStructuredAppend.read(buf),
             FfiConverterOptionalTypeStyle.read(buf),
-            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalTypeSvgOptions.read(buf),
             FfiConverterOptionalTypeCenterImage.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
@@ -3156,8 +3185,13 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.allocationSize(value.`minVersion`) +
             FfiConverterOptionalUByte.allocationSize(value.`maskPattern`) +
             FfiConverterBoolean.allocationSize(value.`autoCapitalizeDomain`) +
+            FfiConverterOptionalTypeSegmentation.allocationSize(value.`segmentation`) +
+            FfiConverterBoolean.allocationSize(value.`autoEci`) +
+            FfiConverterOptionalTypeKanjiMode.allocationSize(value.`kanjiMode`) +
+            FfiConverterOptionalTypeFnc1.allocationSize(value.`fnc1`) +
+            FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`) +
             FfiConverterOptionalTypeStyle.allocationSize(value.`style`) +
-            FfiConverterOptionalFloat.allocationSize(value.`backgroundPadding`) +
+            FfiConverterOptionalTypeSvgOptions.allocationSize(value.`svg`) +
             FfiConverterOptionalTypeCenterImage.allocationSize(value.`image`) +
             FfiConverterFloat.allocationSize(value.`maxImageSize`) +
             FfiConverterFloat.allocationSize(value.`imageMargin`)
@@ -3169,11 +3203,88 @@ public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
             FfiConverterUByte.write(value.`minVersion`, buf)
             FfiConverterOptionalUByte.write(value.`maskPattern`, buf)
             FfiConverterBoolean.write(value.`autoCapitalizeDomain`, buf)
+            FfiConverterOptionalTypeSegmentation.write(value.`segmentation`, buf)
+            FfiConverterBoolean.write(value.`autoEci`, buf)
+            FfiConverterOptionalTypeKanjiMode.write(value.`kanjiMode`, buf)
+            FfiConverterOptionalTypeFnc1.write(value.`fnc1`, buf)
+            FfiConverterOptionalTypeStructuredAppend.write(value.`structuredAppend`, buf)
             FfiConverterOptionalTypeStyle.write(value.`style`, buf)
-            FfiConverterOptionalFloat.write(value.`backgroundPadding`, buf)
+            FfiConverterOptionalTypeSvgOptions.write(value.`svg`, buf)
             FfiConverterOptionalTypeCenterImage.write(value.`image`, buf)
             FfiConverterFloat.write(value.`maxImageSize`, buf)
             FfiConverterFloat.write(value.`imageMargin`, buf)
+    }
+}
+
+
+
+/**
+ * A `ShapeStyle` for the parts that come three to a code, the finders, or
+ * sit near them.
+ */
+data class RotatingShapeStyle (
+    /**
+     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+     */
+    var `color`: kotlin.String? = null 
+    , 
+    /**
+     * The corner radii, in modules.
+     */
+    var `topLeftRadius`: kotlin.Float? = null 
+    , 
+    var `topRightRadius`: kotlin.Float? = null 
+    , 
+    var `bottomRightRadius`: kotlin.Float? = null 
+    , 
+    var `bottomLeftRadius`: kotlin.Float? = null 
+    , 
+    /**
+     * Turn the shape with the corner of the code it is in, so that the
+     * same corner of every finder points outward.
+     */
+    var `rotate`: kotlin.Boolean? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRotatingShapeStyle: FfiConverterRustBuffer<RotatingShapeStyle> {
+    override fun read(buf: ByteBuffer): RotatingShapeStyle {
+        return RotatingShapeStyle(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RotatingShapeStyle) = (
+            FfiConverterOptionalString.allocationSize(value.`color`) +
+            FfiConverterOptionalFloat.allocationSize(value.`topLeftRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`topRightRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`bottomRightRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`bottomLeftRadius`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`rotate`)
+    )
+
+    override fun write(value: RotatingShapeStyle, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`color`, buf)
+            FfiConverterOptionalFloat.write(value.`topLeftRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`topRightRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`bottomRightRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`bottomLeftRadius`, buf)
+            FfiConverterOptionalBoolean.write(value.`rotate`, buf)
     }
 }
 
@@ -3472,6 +3583,69 @@ public object FfiConverterTypeScannedSegment: FfiConverterRustBuffer<ScannedSegm
 
 
 /**
+ * What to change in how one part of the code is drawn. A field left out
+ * keeps the value of the base style.
+ */
+data class ShapeStyle (
+    /**
+     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+     */
+    var `color`: kotlin.String? = null 
+    , 
+    /**
+     * The corner radii, in modules.
+     */
+    var `topLeftRadius`: kotlin.Float? = null 
+    , 
+    var `topRightRadius`: kotlin.Float? = null 
+    , 
+    var `bottomRightRadius`: kotlin.Float? = null 
+    , 
+    var `bottomLeftRadius`: kotlin.Float? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeShapeStyle: FfiConverterRustBuffer<ShapeStyle> {
+    override fun read(buf: ByteBuffer): ShapeStyle {
+        return ShapeStyle(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ShapeStyle) = (
+            FfiConverterOptionalString.allocationSize(value.`color`) +
+            FfiConverterOptionalFloat.allocationSize(value.`topLeftRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`topRightRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`bottomRightRadius`) +
+            FfiConverterOptionalFloat.allocationSize(value.`bottomLeftRadius`)
+    )
+
+    override fun write(value: ShapeStyle, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`color`, buf)
+            FfiConverterOptionalFloat.write(value.`topLeftRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`topRightRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`bottomRightRadius`, buf)
+            FfiConverterOptionalFloat.write(value.`bottomLeftRadius`, buf)
+    }
+}
+
+
+
+/**
  * Where a code sits in a message split over several codes.
  */
 data class StructuredAppend (
@@ -3522,6 +3696,182 @@ public object FfiConverterTypeStructuredAppend: FfiConverterRustBuffer<Structure
             FfiConverterUByte.write(value.`index`, buf)
             FfiConverterUByte.write(value.`total`, buf)
             FfiConverterUByte.write(value.`parity`, buf)
+    }
+}
+
+
+
+/**
+ * How each part of the code is drawn: a base style and what to change in
+ * it.
+ */
+data class Style (
+    /**
+     * Left out, it is `Rounded`.
+     */
+    var `base`: StyleBase? = null 
+    , 
+    /**
+     * The outer ring of the three finders.
+     */
+    var `finderOuter`: RotatingShapeStyle? = null 
+    , 
+    /**
+     * The dot in the middle of the three finders.
+     */
+    var `finderInner`: RotatingShapeStyle? = null 
+    , 
+    /**
+     * The outer ring of the alignment patterns.
+     */
+    var `alignmentOuter`: RotatingShapeStyle? = null 
+    , 
+    /**
+     * The dot in the middle of the alignment patterns.
+     */
+    var `alignmentInner`: RotatingShapeStyle? = null 
+    , 
+    /**
+     * The outer ring of the alignment pattern in the middle of the code.
+     */
+    var `alignmentCenterOuter`: ShapeStyle? = null 
+    , 
+    /**
+     * The dot of the alignment pattern in the middle of the code.
+     */
+    var `alignmentCenterInner`: ShapeStyle? = null 
+    , 
+    var `modules`: ShapeStyle? = null 
+    , 
+    var `modulesNeighborStyle`: ModuleNeighborStyle? = null 
+    , 
+    var `background`: ShapeStyle? = null 
+    , 
+    /**
+     * Modules of background around the code.
+     */
+    var `backgroundPadding`: kotlin.Float? = null 
+    , 
+    /**
+     * Leave out the modules of the bottom right corner that a rounded
+     * finder would have left out had there been one.
+     */
+    var `roundBottomRight`: kotlin.Boolean? = null 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
+    override fun read(buf: ByteBuffer): Style {
+        return Style(
+            FfiConverterOptionalTypeStyleBase.read(buf),
+            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
+            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
+            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
+            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeModuleNeighborStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Style) = (
+            FfiConverterOptionalTypeStyleBase.allocationSize(value.`base`) +
+            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`finderOuter`) +
+            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`finderInner`) +
+            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`alignmentOuter`) +
+            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`alignmentInner`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentCenterOuter`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentCenterInner`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`modules`) +
+            FfiConverterOptionalTypeModuleNeighborStyle.allocationSize(value.`modulesNeighborStyle`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`background`) +
+            FfiConverterOptionalFloat.allocationSize(value.`backgroundPadding`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`roundBottomRight`)
+    )
+
+    override fun write(value: Style, buf: ByteBuffer) {
+            FfiConverterOptionalTypeStyleBase.write(value.`base`, buf)
+            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`finderOuter`, buf)
+            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`finderInner`, buf)
+            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`alignmentOuter`, buf)
+            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`alignmentInner`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`alignmentCenterOuter`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`alignmentCenterInner`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`modules`, buf)
+            FfiConverterOptionalTypeModuleNeighborStyle.write(value.`modulesNeighborStyle`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`background`, buf)
+            FfiConverterOptionalFloat.write(value.`backgroundPadding`, buf)
+            FfiConverterOptionalBoolean.write(value.`roundBottomRight`, buf)
+    }
+}
+
+
+
+/**
+ * How the SVG is written.
+ */
+data class SvgOptions (
+    /**
+     * Add a transparent overlay that names every part of the code.
+     */
+    var `withOverlay`: kotlin.Boolean = false 
+    , 
+    /**
+     * Write the SVG without whitespace it does not need.
+     */
+    var `minify`: kotlin.Boolean = false 
+    , 
+    /**
+     * Leave out the fill and stroke of shapes drawn in the SVG defaults,
+     * black fill and no stroke.
+     */
+    var `assumeDefaultColors`: kotlin.Boolean = false 
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSvgOptions: FfiConverterRustBuffer<SvgOptions> {
+    override fun read(buf: ByteBuffer): SvgOptions {
+        return SvgOptions(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SvgOptions) = (
+            FfiConverterBoolean.allocationSize(value.`withOverlay`) +
+            FfiConverterBoolean.allocationSize(value.`minify`) +
+            FfiConverterBoolean.allocationSize(value.`assumeDefaultColors`)
+    )
+
+    override fun write(value: SvgOptions, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`withOverlay`, buf)
+            FfiConverterBoolean.write(value.`minify`, buf)
+            FfiConverterBoolean.write(value.`assumeDefaultColors`, buf)
     }
 }
 
@@ -3753,14 +4103,338 @@ public object FfiConverterTypeFnc1 : FfiConverterRustBuffer<Fnc1>{
 
 
 
+/**
+ * One hand-picked stretch of a message.
+ */
+sealed class InputSegment {
+    
+    /**
+     * Text, split over the modes that make it smallest.
+     */
+    data class Auto(
+        val `text`: kotlin.String) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * The digits 0 to 9.
+     */
+    data class Numeric(
+        val `text`: kotlin.String) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Digits, upper case letters, space and `$%*+-./:`.
+     */
+    data class Alphanumeric(
+        val `text`: kotlin.String) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Characters of JIS X 0208, which is most Japanese text.
+     */
+    data class Kanji(
+        val `text`: kotlin.String) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Characters of GB2312, which is most simplified Chinese text. The
+     * mode is a Chinese national extension (GB/T 18284), not part of the
+     * QR standard, and most readers outside China cannot read it.
+     */
+    data class Hanzi(
+        val `text`: kotlin.String) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Bytes as they are. Readers take them as UTF-8 when they are valid
+     * UTF-8, unless an `Eci` segment before them says otherwise.
+     */
+    data class Byte(
+        val `bytes`: kotlin.ByteArray) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * An Extended Channel Interpretation assignment number, 0 to 999999,
+     * naming the character set of the `Byte` segments after it, for
+     * example 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
+     */
+    data class Eci(
+        val `assignmentNumber`: kotlin.UInt) : InputSegment()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeInputSegment : FfiConverterRustBuffer<InputSegment>{
+    override fun read(buf: ByteBuffer): InputSegment {
+        return when(buf.getInt()) {
+            1 -> InputSegment.Auto(
+                FfiConverterString.read(buf),
+                )
+            2 -> InputSegment.Numeric(
+                FfiConverterString.read(buf),
+                )
+            3 -> InputSegment.Alphanumeric(
+                FfiConverterString.read(buf),
+                )
+            4 -> InputSegment.Kanji(
+                FfiConverterString.read(buf),
+                )
+            5 -> InputSegment.Hanzi(
+                FfiConverterString.read(buf),
+                )
+            6 -> InputSegment.Byte(
+                FfiConverterByteArray.read(buf),
+                )
+            7 -> InputSegment.Eci(
+                FfiConverterUInt.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: InputSegment): ULong = when(value) {
+        is InputSegment.Auto -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is InputSegment.Numeric -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is InputSegment.Alphanumeric -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is InputSegment.Kanji -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is InputSegment.Hanzi -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is InputSegment.Byte -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`bytes`)
+            )
+        }
+        is InputSegment.Eci -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`assignmentNumber`)
+            )
+        }
+    }
+
+    override fun write(value: InputSegment, buf: ByteBuffer) {
+        when(value) {
+            is InputSegment.Auto -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is InputSegment.Numeric -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is InputSegment.Alphanumeric -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is InputSegment.Kanji -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is InputSegment.Hanzi -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is InputSegment.Byte -> {
+                buf.putInt(6)
+                FfiConverterByteArray.write(value.`bytes`, buf)
+                Unit
+            }
+            is InputSegment.Eci -> {
+                buf.putInt(7)
+                FfiConverterUInt.write(value.`assignmentNumber`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Whether text may use Kanji mode, which holds a kanji or kana in 13 bits
+ * where UTF-8 bytes take 24.
+ */
+
+enum class KanjiMode {
+    
+    /**
+     * Kanji mode wherever it makes the code smaller.
+     */
+    AUTO,
+    /**
+     * Japanese text as UTF-8 bytes. The code is larger, but some readers
+     * get Kanji mode wrong. A `Kanji` segment still works.
+     */
+    NEVER;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKanjiMode: FfiConverterRustBuffer<KanjiMode> {
+    override fun read(buf: ByteBuffer) = try {
+        KanjiMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: KanjiMode) = 4UL
+
+    override fun write(value: KanjiMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * How modules that touch are drawn.
+ */
+
+enum class ModuleNeighborStyle {
+    
+    /**
+     * Every module by itself.
+     */
+    INDIVIDUAL,
+    /**
+     * Touching modules as one shape whose inside corners are rounded too.
+     */
+    COMBINED_CURVED,
+    /**
+     * Touching modules as one shape, rounded only on its outside corners.
+     */
+    COMBINED_FLAT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModuleNeighborStyle: FfiConverterRustBuffer<ModuleNeighborStyle> {
+    override fun read(buf: ByteBuffer) = try {
+        ModuleNeighborStyle.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ModuleNeighborStyle) = 4UL
+
+    override fun write(value: ModuleNeighborStyle, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 sealed class OqrException(message: String): kotlin.Exception(message) {
         
     /**
      * An argument is out of range or malformed: a version outside 1 to 40,
-     * a pixel buffer shorter than its dimensions need, JSON that is not a
-     * valid input.
+     * a pixel buffer shorter than its dimensions need, a color that is not
+     * hex.
      */
         class InvalidArgument(message: String) : OqrException(message)
         
@@ -3876,11 +4550,53 @@ public object FfiConverterTypeSegmentMode: FfiConverterRustBuffer<SegmentMode> {
 
 
 /**
- * A ready-made way to draw the code. `QrCode.from_json` takes the full
- * style, part by part.
+ * How text is split into segments.
  */
 
-enum class Style {
+enum class Segmentation {
+    
+    /**
+     * Mix modes so the text takes as few bits as possible.
+     */
+    OPTIMAL,
+    /**
+     * One segment, in the densest mode that holds every character.
+     */
+    UNIFORM;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSegmentation: FfiConverterRustBuffer<Segmentation> {
+    override fun read(buf: ByteBuffer) = try {
+        Segmentation.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Segmentation) = 4UL
+
+    override fun write(value: Segmentation, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A ready-made style to start from.
+ */
+
+enum class StyleBase {
     
     /**
      * Rounded finders and modules on a rounded white background with a 1.5
@@ -3903,16 +4619,16 @@ enum class Style {
 /**
  * @suppress
  */
-public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
+public object FfiConverterTypeStyleBase: FfiConverterRustBuffer<StyleBase> {
     override fun read(buf: ByteBuffer) = try {
-        Style.values()[buf.getInt() - 1]
+        StyleBase.values()[buf.getInt() - 1]
     } catch (e: IndexOutOfBoundsException) {
         throw RuntimeException("invalid enum value, something is very wrong!!", e)
     }
 
-    override fun allocationSize(value: Style) = 4UL
+    override fun allocationSize(value: StyleBase) = 4UL
 
-    override fun write(value: Style, buf: ByteBuffer) {
+    override fun write(value: StyleBase, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -4021,6 +4737,70 @@ public object FfiConverterOptionalFloat: FfiConverterRustBuffer<kotlin.Float?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalBoolean: FfiConverterRustBuffer<kotlin.Boolean?> {
+    override fun read(buf: ByteBuffer): kotlin.Boolean? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterBoolean.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Boolean?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterBoolean.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Boolean?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterBoolean.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
     override fun read(buf: ByteBuffer): kotlin.ByteArray? {
         if (buf.get().toInt() == 0) {
@@ -4085,6 +4865,38 @@ public object FfiConverterOptionalTypeCenterImage: FfiConverterRustBuffer<Center
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeRotatingShapeStyle: FfiConverterRustBuffer<RotatingShapeStyle?> {
+    override fun read(buf: ByteBuffer): RotatingShapeStyle? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRotatingShapeStyle.read(buf)
+    }
+
+    override fun allocationSize(value: RotatingShapeStyle?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRotatingShapeStyle.allocationSize(value)
+        }
+    }
+
+    override fun write(value: RotatingShapeStyle?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRotatingShapeStyle.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeScanDetails: FfiConverterRustBuffer<ScanDetails?> {
     override fun read(buf: ByteBuffer): ScanDetails? {
         if (buf.get().toInt() == 0) {
@@ -4117,6 +4929,38 @@ public object FfiConverterOptionalTypeScanDetails: FfiConverterRustBuffer<ScanDe
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeShapeStyle: FfiConverterRustBuffer<ShapeStyle?> {
+    override fun read(buf: ByteBuffer): ShapeStyle? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeShapeStyle.read(buf)
+    }
+
+    override fun allocationSize(value: ShapeStyle?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeShapeStyle.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ShapeStyle?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeShapeStyle.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeStructuredAppend: FfiConverterRustBuffer<StructuredAppend?> {
     override fun read(buf: ByteBuffer): StructuredAppend? {
         if (buf.get().toInt() == 0) {
@@ -4139,6 +4983,70 @@ public object FfiConverterOptionalTypeStructuredAppend: FfiConverterRustBuffer<S
         } else {
             buf.put(1)
             FfiConverterTypeStructuredAppend.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
+    override fun read(buf: ByteBuffer): Style? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeStyle.read(buf)
+    }
+
+    override fun allocationSize(value: Style?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeStyle.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Style?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeStyle.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSvgOptions: FfiConverterRustBuffer<SvgOptions?> {
+    override fun read(buf: ByteBuffer): SvgOptions? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSvgOptions.read(buf)
+    }
+
+    override fun allocationSize(value: SvgOptions?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSvgOptions.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SvgOptions?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSvgOptions.write(value, buf)
         }
     }
 }
@@ -4245,28 +5153,124 @@ public object FfiConverterOptionalTypeFnc1: FfiConverterRustBuffer<Fnc1?> {
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
-    override fun read(buf: ByteBuffer): Style? {
+public object FfiConverterOptionalTypeKanjiMode: FfiConverterRustBuffer<KanjiMode?> {
+    override fun read(buf: ByteBuffer): KanjiMode? {
         if (buf.get().toInt() == 0) {
             return null
         }
-        return FfiConverterTypeStyle.read(buf)
+        return FfiConverterTypeKanjiMode.read(buf)
     }
 
-    override fun allocationSize(value: Style?): ULong {
+    override fun allocationSize(value: KanjiMode?): ULong {
         if (value == null) {
             return 1UL
         } else {
-            return 1UL + FfiConverterTypeStyle.allocationSize(value)
+            return 1UL + FfiConverterTypeKanjiMode.allocationSize(value)
         }
     }
 
-    override fun write(value: Style?, buf: ByteBuffer) {
+    override fun write(value: KanjiMode?, buf: ByteBuffer) {
         if (value == null) {
             buf.put(0)
         } else {
             buf.put(1)
-            FfiConverterTypeStyle.write(value, buf)
+            FfiConverterTypeKanjiMode.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeModuleNeighborStyle: FfiConverterRustBuffer<ModuleNeighborStyle?> {
+    override fun read(buf: ByteBuffer): ModuleNeighborStyle? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeModuleNeighborStyle.read(buf)
+    }
+
+    override fun allocationSize(value: ModuleNeighborStyle?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeModuleNeighborStyle.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ModuleNeighborStyle?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeModuleNeighborStyle.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSegmentation: FfiConverterRustBuffer<Segmentation?> {
+    override fun read(buf: ByteBuffer): Segmentation? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSegmentation.read(buf)
+    }
+
+    override fun allocationSize(value: Segmentation?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSegmentation.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Segmentation?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSegmentation.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeStyleBase: FfiConverterRustBuffer<StyleBase?> {
+    override fun read(buf: ByteBuffer): StyleBase? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeStyleBase.read(buf)
+    }
+
+    override fun allocationSize(value: StyleBase?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeStyleBase.allocationSize(value)
+        }
+    }
+
+    override fun write(value: StyleBase?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeStyleBase.write(value, buf)
         }
     }
 }
@@ -4435,6 +5439,34 @@ public object FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeScannedSegment.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeInputSegment: FfiConverterRustBuffer<List<InputSegment>> {
+    override fun read(buf: ByteBuffer): List<InputSegment> {
+        val len = buf.getInt()
+        return List<InputSegment>(len) {
+            FfiConverterTypeInputSegment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<InputSegment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeInputSegment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<InputSegment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeInputSegment.write(it, buf)
         }
     }
 }

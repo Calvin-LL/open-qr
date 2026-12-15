@@ -28,14 +28,13 @@ qr.matrix    # the modules themselves, to draw the code your own way
 
 `qr.version`, `qr.error_correction_level` and `qr.mask_pattern` describe the code. `qr.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
 
-Options are keyword arguments. Pass `bytes` instead of a `str` to encode them as they are.
+Options are keyword arguments. Pass `bytes` instead of a `str` to encode them as they are, or a list of `InputSegment` to pick the segments yourself.
 
 ```python
 qr = oqr.QrCode(
     "https://example.com/menu",
     error_correction_level=oqr.ErrorCorrectionLevel.HIGH,
-    style=oqr.Style.SQUARE,
-    background_padding=2,
+    style=oqr.Style(base=oqr.StyleBase.SQUARE, background_padding=2),
 )
 ```
 
@@ -46,30 +45,48 @@ qr = oqr.QrCode(
 | `min_version` | `1` | The smallest version to use, 1 to 40 |
 | `mask_pattern` | best score | The mask pattern, 0 to 7 |
 | `auto_capitalize_domain` | `True` | Uppercase the URL host when it improves size or error correction |
-| `style` | `ROUNDED` | `ROUNDED` or `SQUARE` |
-| `background_padding` | the style's | Modules of background around the code |
+| `segmentation` | `OPTIMAL` | `OPTIMAL` mixes modes for the fewest bits, `UNIFORM` uses one segment |
+| `auto_eci` | `False` | Use a smaller charset than UTF-8, declared with an ECI, when it improves size or error correction. Many readers ignore ECIs |
+| `kanji_mode` | `AUTO` | `NEVER` keeps Japanese text as UTF-8 bytes |
+| `fnc1` | none | `Fnc1()` for GS1 data, `Fnc1(indicator)` for an AIM format |
+| `structured_append` | none | A `StructuredAppend` header, to make the code one part of a sequence by hand |
+| `style` | `Style()` | A `Style`: a base and what to change in it |
+| `svg` | `SvgOptions()` | `with_overlay`, `minify` and `assume_default_colors` |
 | `image` | none | A `CenterImage` for the middle of the code |
 | `max_image_size` | `1.0` | The widest the image may be, as a fraction of the code's width |
 | `image_margin` | `0.05` | Clear space around the image, as a fraction of the code's width |
 
 oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, pass `auto_capitalize_domain=False`.
 
-### Every option
+### Styles
 
-`oqr.QrCode.from_json(...)` takes the library's complete input as a `dict` or a JSON string, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append):
+A `Style` starts from a `base` (`StyleBase.ROUNDED`, the default, or `StyleBase.SQUARE`) and names only what it changes:
 
 ```python
 # the default rounded style, with blue modules
-blue = {"modules": {"color": "#1d4ed8"}}
+blue = oqr.Style(modules=oqr.ShapeStyle(color="#1d4ed8"))
 # a plain square code, with only the finders rounded
-rounded_finders = {
-    "base": "square",
-    "finderOuter": {"topLeftRadius": 2.8, "topRightRadius": 2.8, "bottomRightRadius": 2.8, "bottomLeftRadius": 2.8},
-}
-qr = oqr.QrCode.from_json({"data": {"text": "hello"}, "style": blue})
+rounded_finders = oqr.Style(
+    base=oqr.StyleBase.SQUARE,
+    finder_outer=oqr.RotatingShapeStyle(
+        top_left_radius=2.8, top_right_radius=2.8, bottom_right_radius=2.8, bottom_left_radius=2.8
+    ),
+)
+qr = oqr.QrCode("hello", style=blue)
 ```
 
-A style starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes. The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
+The parts are `finder_outer`, `finder_inner`, `alignment_outer`, `alignment_inner`, `alignment_center_outer`, `alignment_center_inner`, `modules` and `background`, each with a hex `color` and four corner radii in modules. The finder and alignment parts take a `RotatingShapeStyle`, which adds `rotate`. A style also has `modules_neighbor_style`, `background_padding` and `round_bottom_right`. Anything left out keeps the base's value.
+
+### Segments
+
+A list of `InputSegment` is encoded in the order given: `auto`, `numeric`, `alphanumeric`, `kanji` and `hanzi` take text, `byte` takes bytes and `eci` an assignment number.
+
+```python
+gs1 = oqr.QrCode(
+    [oqr.InputSegment.numeric("0109506000134352"), oqr.InputSegment.auto("hello")],
+    fnc1=oqr.Fnc1(),
+)
+```
 
 ### An image in the middle
 
@@ -84,7 +101,7 @@ qr = oqr.QrCode(
 )
 ```
 
-`CenterImage.from_url` links an image instead of inlining it and `QrCode.from_json(input, image=logo)` takes the image next to the full input.
+`CenterImage.from_url` links an image instead of inlining it.
 
 ### A message over several codes
 

@@ -921,24 +921,14 @@ public static func fromBytes(bytes: Data, options: QrOptions = QrOptions())throw
 }
     
     /**
-     * Generates from the complete input as JSON, which reaches every
-     * encoding and styling option: per part colors and corner radii,
-     * hand-picked segments, FNC1, structured append.
-     *
-     * ```json
-     * {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
-     * ```
-     *
-     * `image` goes in the middle of the code, in the room the input's
-     * `image` entry gives it: `{"maxImageSize": 1, "imageMargin": 0.05}`
-     * when left out.
+     * Encodes hand-picked segments in the order given.
      */
-public static func fromJson(inputJson: String, image: CenterImage? = nil)throws  -> QrCode  {
+public static func fromSegments(segments: [InputSegment], options: QrOptions = QrOptions())throws  -> QrCode  {
     return try  FfiConverterTypeQrCode_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
-    uniffi_oqr_ffi_fn_constructor_qrcode_from_json(
-        FfiConverterString.lower(inputJson),
-        FfiConverterOptionTypeCenterImage.lower(image),uniffiCallStatus
+    uniffi_oqr_ffi_fn_constructor_qrcode_from_segments(
+        FfiConverterSequenceTypeInputSegment.lower(segments),
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -1201,18 +1191,15 @@ public static func fromBytes(bytes: Data, symbolCount: UInt8, options: QrOptions
 }
     
     /**
-     * Splits the message of the complete input as JSON, the one
-     * `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
-     * `structuredAppend` is ignored: every code gets its own. `image` goes
-     * in the middle of every code.
+     * Splits hand-picked segments over `symbol_count` codes, 1 to 16.
      */
-public static func fromJson(inputJson: String, symbolCount: UInt8, image: CenterImage? = nil)throws  -> QrCodeSequence  {
+public static func fromSegments(segments: [InputSegment], symbolCount: UInt8, options: QrOptions = QrOptions())throws  -> QrCodeSequence  {
     return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
-    uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_json(
-        FfiConverterString.lower(inputJson),
+    uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_segments(
+        FfiConverterSequenceTypeInputSegment.lower(segments),
         FfiConverterUInt8.lower(symbolCount),
-        FfiConverterOptionTypeCenterImage.lower(image),uniffiCallStatus
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -1776,14 +1763,41 @@ public struct QrOptions {
      */
     public var autoCapitalizeDomain: Bool
     /**
-     * Left out, it is `Rounded`.
+     * How text is split into segments. Left out, it is `Optimal`.
+     */
+    public var segmentation: Segmentation?
+    /**
+     * Write the bytes of text in another charset than UTF-8 when that
+     * makes the code smaller or leaves room for a higher error correction
+     * level, and declare the charset with an ECI. Off by default, because
+     * many readers ignore ECIs and show such text as garbage. Needs
+     * `Optimal` segmentation.
+     */
+    public var autoEci: Bool
+    /**
+     * Whether text may go in Kanji mode. Left out, it is `Auto`.
+     */
+    public var kanjiMode: KanjiMode?
+    /**
+     * Marks the message as GS1 or AIM formatted data. Readers then report
+     * a GS (0x1D) byte wherever the format has a field separator, so put
+     * that byte in the data where one belongs.
+     */
+    public var fnc1: Fnc1?
+    /**
+     * Makes the code one part of a message spread over several codes.
+     * `QrCodeSequence` splits a message and gives every code its own, so
+     * it ignores this.
+     */
+    public var structuredAppend: StructuredAppend?
+    /**
+     * Left out, it is the `Rounded` style unchanged.
      */
     public var style: Style?
     /**
-     * Modules of background around the code. Left out, the style's own
-     * padding is kept.
+     * How the SVG is written.
      */
-    public var backgroundPadding: Float?
+    public var svg: SvgOptions?
     /**
      * An image for the middle of the code.
      */
@@ -1824,12 +1838,34 @@ public struct QrOptions {
          * level. The scheme, path, query and fragment are never changed.
          */autoCapitalizeDomain: Bool = true, 
         /**
-         * Left out, it is `Rounded`.
+         * How text is split into segments. Left out, it is `Optimal`.
+         */segmentation: Segmentation? = nil, 
+        /**
+         * Write the bytes of text in another charset than UTF-8 when that
+         * makes the code smaller or leaves room for a higher error correction
+         * level, and declare the charset with an ECI. Off by default, because
+         * many readers ignore ECIs and show such text as garbage. Needs
+         * `Optimal` segmentation.
+         */autoEci: Bool = false, 
+        /**
+         * Whether text may go in Kanji mode. Left out, it is `Auto`.
+         */kanjiMode: KanjiMode? = nil, 
+        /**
+         * Marks the message as GS1 or AIM formatted data. Readers then report
+         * a GS (0x1D) byte wherever the format has a field separator, so put
+         * that byte in the data where one belongs.
+         */fnc1: Fnc1? = nil, 
+        /**
+         * Makes the code one part of a message spread over several codes.
+         * `QrCodeSequence` splits a message and gives every code its own, so
+         * it ignores this.
+         */structuredAppend: StructuredAppend? = nil, 
+        /**
+         * Left out, it is the `Rounded` style unchanged.
          */style: Style? = nil, 
         /**
-         * Modules of background around the code. Left out, the style's own
-         * padding is kept.
-         */backgroundPadding: Float? = nil, 
+         * How the SVG is written.
+         */svg: SvgOptions? = nil, 
         /**
          * An image for the middle of the code.
          */image: CenterImage? = nil, 
@@ -1847,8 +1883,13 @@ public struct QrOptions {
         self.minVersion = minVersion
         self.maskPattern = maskPattern
         self.autoCapitalizeDomain = autoCapitalizeDomain
+        self.segmentation = segmentation
+        self.autoEci = autoEci
+        self.kanjiMode = kanjiMode
+        self.fnc1 = fnc1
+        self.structuredAppend = structuredAppend
         self.style = style
-        self.backgroundPadding = backgroundPadding
+        self.svg = svg
         self.image = image
         self.maxImageSize = maxImageSize
         self.imageMargin = imageMargin
@@ -1875,8 +1916,13 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
                 minVersion: FfiConverterUInt8.read(from: &buf), 
                 maskPattern: FfiConverterOptionUInt8.read(from: &buf), 
                 autoCapitalizeDomain: FfiConverterBool.read(from: &buf), 
+                segmentation: FfiConverterOptionTypeSegmentation.read(from: &buf), 
+                autoEci: FfiConverterBool.read(from: &buf), 
+                kanjiMode: FfiConverterOptionTypeKanjiMode.read(from: &buf), 
+                fnc1: FfiConverterOptionTypeFnc1.read(from: &buf), 
+                structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf), 
                 style: FfiConverterOptionTypeStyle.read(from: &buf), 
-                backgroundPadding: FfiConverterOptionFloat.read(from: &buf), 
+                svg: FfiConverterOptionTypeSvgOptions.read(from: &buf), 
                 image: FfiConverterOptionTypeCenterImage.read(from: &buf), 
                 maxImageSize: FfiConverterFloat.read(from: &buf), 
                 imageMargin: FfiConverterFloat.read(from: &buf)
@@ -1889,8 +1935,13 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
         FfiConverterUInt8.write(value.minVersion, into: &buf)
         FfiConverterOptionUInt8.write(value.maskPattern, into: &buf)
         FfiConverterBool.write(value.autoCapitalizeDomain, into: &buf)
+        FfiConverterOptionTypeSegmentation.write(value.segmentation, into: &buf)
+        FfiConverterBool.write(value.autoEci, into: &buf)
+        FfiConverterOptionTypeKanjiMode.write(value.kanjiMode, into: &buf)
+        FfiConverterOptionTypeFnc1.write(value.fnc1, into: &buf)
+        FfiConverterOptionTypeStructuredAppend.write(value.structuredAppend, into: &buf)
         FfiConverterOptionTypeStyle.write(value.style, into: &buf)
-        FfiConverterOptionFloat.write(value.backgroundPadding, into: &buf)
+        FfiConverterOptionTypeSvgOptions.write(value.svg, into: &buf)
         FfiConverterOptionTypeCenterImage.write(value.image, into: &buf)
         FfiConverterFloat.write(value.maxImageSize, into: &buf)
         FfiConverterFloat.write(value.imageMargin, into: &buf)
@@ -1910,6 +1961,100 @@ public func FfiConverterTypeQrOptions_lift(_ buf: RustBuffer) throws -> QrOption
 #endif
 @Sendable public func FfiConverterTypeQrOptions_lower(_ value: QrOptions) -> RustBuffer {
     return FfiConverterTypeQrOptions.lower(value)
+}
+
+
+/**
+ * A `ShapeStyle` for the parts that come three to a code, the finders, or
+ * sit near them.
+ */
+public struct RotatingShapeStyle: Equatable, Hashable {
+    /**
+     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+     */
+    public var color: String?
+    /**
+     * The corner radii, in modules.
+     */
+    public var topLeftRadius: Float?
+    public var topRightRadius: Float?
+    public var bottomRightRadius: Float?
+    public var bottomLeftRadius: Float?
+    /**
+     * Turn the shape with the corner of the code it is in, so that the
+     * same corner of every finder points outward.
+     */
+    public var rotate: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+         */color: String? = nil, 
+        /**
+         * The corner radii, in modules.
+         */topLeftRadius: Float? = nil, topRightRadius: Float? = nil, bottomRightRadius: Float? = nil, bottomLeftRadius: Float? = nil, 
+        /**
+         * Turn the shape with the corner of the code it is in, so that the
+         * same corner of every finder points outward.
+         */rotate: Bool? = nil) {
+        self.color = color
+        self.topLeftRadius = topLeftRadius
+        self.topRightRadius = topRightRadius
+        self.bottomRightRadius = bottomRightRadius
+        self.bottomLeftRadius = bottomLeftRadius
+        self.rotate = rotate
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension RotatingShapeStyle: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRotatingShapeStyle: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RotatingShapeStyle {
+        return
+            try RotatingShapeStyle(
+                color: FfiConverterOptionString.read(from: &buf), 
+                topLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
+                topRightRadius: FfiConverterOptionFloat.read(from: &buf), 
+                bottomRightRadius: FfiConverterOptionFloat.read(from: &buf), 
+                bottomLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
+                rotate: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: RotatingShapeStyle, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.color, into: &buf)
+        FfiConverterOptionFloat.write(value.topLeftRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.topRightRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.bottomRightRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.bottomLeftRadius, into: &buf)
+        FfiConverterOptionBool.write(value.rotate, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRotatingShapeStyle_lift(_ buf: RustBuffer) throws -> RotatingShapeStyle {
+    return try FfiConverterTypeRotatingShapeStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeRotatingShapeStyle_lower(_ value: RotatingShapeStyle) -> RustBuffer {
+    return FfiConverterTypeRotatingShapeStyle.lower(value)
 }
 
 
@@ -2322,6 +2467,88 @@ public func FfiConverterTypeScannedSegment_lift(_ buf: RustBuffer) throws -> Sca
 
 
 /**
+ * What to change in how one part of the code is drawn. A field left out
+ * keeps the value of the base style.
+ */
+public struct ShapeStyle: Equatable, Hashable {
+    /**
+     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+     */
+    public var color: String?
+    /**
+     * The corner radii, in modules.
+     */
+    public var topLeftRadius: Float?
+    public var topRightRadius: Float?
+    public var bottomRightRadius: Float?
+    public var bottomLeftRadius: Float?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+         */color: String? = nil, 
+        /**
+         * The corner radii, in modules.
+         */topLeftRadius: Float? = nil, topRightRadius: Float? = nil, bottomRightRadius: Float? = nil, bottomLeftRadius: Float? = nil) {
+        self.color = color
+        self.topLeftRadius = topLeftRadius
+        self.topRightRadius = topRightRadius
+        self.bottomRightRadius = bottomRightRadius
+        self.bottomLeftRadius = bottomLeftRadius
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ShapeStyle: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeShapeStyle: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ShapeStyle {
+        return
+            try ShapeStyle(
+                color: FfiConverterOptionString.read(from: &buf), 
+                topLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
+                topRightRadius: FfiConverterOptionFloat.read(from: &buf), 
+                bottomRightRadius: FfiConverterOptionFloat.read(from: &buf), 
+                bottomLeftRadius: FfiConverterOptionFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ShapeStyle, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.color, into: &buf)
+        FfiConverterOptionFloat.write(value.topLeftRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.topRightRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.bottomRightRadius, into: &buf)
+        FfiConverterOptionFloat.write(value.bottomLeftRadius, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeShapeStyle_lift(_ buf: RustBuffer) throws -> ShapeStyle {
+    return try FfiConverterTypeShapeStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeShapeStyle_lower(_ value: ShapeStyle) -> RustBuffer {
+    return FfiConverterTypeShapeStyle.lower(value)
+}
+
+
+/**
  * Where a code sits in a message split over several codes.
  */
 public struct StructuredAppend: Equatable, Hashable {
@@ -2399,6 +2626,241 @@ public func FfiConverterTypeStructuredAppend_lift(_ buf: RustBuffer) throws -> S
 #endif
 @Sendable public func FfiConverterTypeStructuredAppend_lower(_ value: StructuredAppend) -> RustBuffer {
     return FfiConverterTypeStructuredAppend.lower(value)
+}
+
+
+/**
+ * How each part of the code is drawn: a base style and what to change in
+ * it.
+ */
+public struct Style: Equatable, Hashable {
+    /**
+     * Left out, it is `Rounded`.
+     */
+    public var base: StyleBase?
+    /**
+     * The outer ring of the three finders.
+     */
+    public var finderOuter: RotatingShapeStyle?
+    /**
+     * The dot in the middle of the three finders.
+     */
+    public var finderInner: RotatingShapeStyle?
+    /**
+     * The outer ring of the alignment patterns.
+     */
+    public var alignmentOuter: RotatingShapeStyle?
+    /**
+     * The dot in the middle of the alignment patterns.
+     */
+    public var alignmentInner: RotatingShapeStyle?
+    /**
+     * The outer ring of the alignment pattern in the middle of the code.
+     */
+    public var alignmentCenterOuter: ShapeStyle?
+    /**
+     * The dot of the alignment pattern in the middle of the code.
+     */
+    public var alignmentCenterInner: ShapeStyle?
+    public var modules: ShapeStyle?
+    public var modulesNeighborStyle: ModuleNeighborStyle?
+    public var background: ShapeStyle?
+    /**
+     * Modules of background around the code.
+     */
+    public var backgroundPadding: Float?
+    /**
+     * Leave out the modules of the bottom right corner that a rounded
+     * finder would have left out had there been one.
+     */
+    public var roundBottomRight: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Left out, it is `Rounded`.
+         */base: StyleBase? = nil, 
+        /**
+         * The outer ring of the three finders.
+         */finderOuter: RotatingShapeStyle? = nil, 
+        /**
+         * The dot in the middle of the three finders.
+         */finderInner: RotatingShapeStyle? = nil, 
+        /**
+         * The outer ring of the alignment patterns.
+         */alignmentOuter: RotatingShapeStyle? = nil, 
+        /**
+         * The dot in the middle of the alignment patterns.
+         */alignmentInner: RotatingShapeStyle? = nil, 
+        /**
+         * The outer ring of the alignment pattern in the middle of the code.
+         */alignmentCenterOuter: ShapeStyle? = nil, 
+        /**
+         * The dot of the alignment pattern in the middle of the code.
+         */alignmentCenterInner: ShapeStyle? = nil, modules: ShapeStyle? = nil, modulesNeighborStyle: ModuleNeighborStyle? = nil, background: ShapeStyle? = nil, 
+        /**
+         * Modules of background around the code.
+         */backgroundPadding: Float? = nil, 
+        /**
+         * Leave out the modules of the bottom right corner that a rounded
+         * finder would have left out had there been one.
+         */roundBottomRight: Bool? = nil) {
+        self.base = base
+        self.finderOuter = finderOuter
+        self.finderInner = finderInner
+        self.alignmentOuter = alignmentOuter
+        self.alignmentInner = alignmentInner
+        self.alignmentCenterOuter = alignmentCenterOuter
+        self.alignmentCenterInner = alignmentCenterInner
+        self.modules = modules
+        self.modulesNeighborStyle = modulesNeighborStyle
+        self.background = background
+        self.backgroundPadding = backgroundPadding
+        self.roundBottomRight = roundBottomRight
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Style: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Style {
+        return
+            try Style(
+                base: FfiConverterOptionTypeStyleBase.read(from: &buf), 
+                finderOuter: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
+                finderInner: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
+                alignmentOuter: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
+                alignmentInner: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
+                alignmentCenterOuter: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                alignmentCenterInner: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                modules: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                modulesNeighborStyle: FfiConverterOptionTypeModuleNeighborStyle.read(from: &buf), 
+                background: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                backgroundPadding: FfiConverterOptionFloat.read(from: &buf), 
+                roundBottomRight: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Style, into buf: inout [UInt8]) {
+        FfiConverterOptionTypeStyleBase.write(value.base, into: &buf)
+        FfiConverterOptionTypeRotatingShapeStyle.write(value.finderOuter, into: &buf)
+        FfiConverterOptionTypeRotatingShapeStyle.write(value.finderInner, into: &buf)
+        FfiConverterOptionTypeRotatingShapeStyle.write(value.alignmentOuter, into: &buf)
+        FfiConverterOptionTypeRotatingShapeStyle.write(value.alignmentInner, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.alignmentCenterOuter, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.alignmentCenterInner, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.modules, into: &buf)
+        FfiConverterOptionTypeModuleNeighborStyle.write(value.modulesNeighborStyle, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.background, into: &buf)
+        FfiConverterOptionFloat.write(value.backgroundPadding, into: &buf)
+        FfiConverterOptionBool.write(value.roundBottomRight, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeStyle_lift(_ buf: RustBuffer) throws -> Style {
+    return try FfiConverterTypeStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeStyle_lower(_ value: Style) -> RustBuffer {
+    return FfiConverterTypeStyle.lower(value)
+}
+
+
+/**
+ * How the SVG is written.
+ */
+public struct SvgOptions: Equatable, Hashable {
+    /**
+     * Add a transparent overlay that names every part of the code.
+     */
+    public var withOverlay: Bool
+    /**
+     * Write the SVG without whitespace it does not need.
+     */
+    public var minify: Bool
+    /**
+     * Leave out the fill and stroke of shapes drawn in the SVG defaults,
+     * black fill and no stroke.
+     */
+    public var assumeDefaultColors: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Add a transparent overlay that names every part of the code.
+         */withOverlay: Bool = false, 
+        /**
+         * Write the SVG without whitespace it does not need.
+         */minify: Bool = false, 
+        /**
+         * Leave out the fill and stroke of shapes drawn in the SVG defaults,
+         * black fill and no stroke.
+         */assumeDefaultColors: Bool = false) {
+        self.withOverlay = withOverlay
+        self.minify = minify
+        self.assumeDefaultColors = assumeDefaultColors
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SvgOptions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSvgOptions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SvgOptions {
+        return
+            try SvgOptions(
+                withOverlay: FfiConverterBool.read(from: &buf), 
+                minify: FfiConverterBool.read(from: &buf), 
+                assumeDefaultColors: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SvgOptions, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.withOverlay, into: &buf)
+        FfiConverterBool.write(value.minify, into: &buf)
+        FfiConverterBool.write(value.assumeDefaultColors, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSvgOptions_lift(_ buf: RustBuffer) throws -> SvgOptions {
+    return try FfiConverterTypeSvgOptions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeSvgOptions_lower(_ value: SvgOptions) -> RustBuffer {
+    return FfiConverterTypeSvgOptions.lower(value)
 }
 
 
@@ -2774,6 +3236,319 @@ public func FfiConverterTypeFnc1_lift(_ buf: RustBuffer) throws -> Fnc1 {
 
 
 
+/**
+ * One hand-picked stretch of a message.
+ */
+
+public enum InputSegment: Equatable, Hashable {
+    
+    /**
+     * Text, split over the modes that make it smallest.
+     */
+    case auto(text: String
+    )
+    /**
+     * The digits 0 to 9.
+     */
+    case numeric(text: String
+    )
+    /**
+     * Digits, upper case letters, space and `$%*+-./:`.
+     */
+    case alphanumeric(text: String
+    )
+    /**
+     * Characters of JIS X 0208, which is most Japanese text.
+     */
+    case kanji(text: String
+    )
+    /**
+     * Characters of GB2312, which is most simplified Chinese text. The
+     * mode is a Chinese national extension (GB/T 18284), not part of the
+     * QR standard, and most readers outside China cannot read it.
+     */
+    case hanzi(text: String
+    )
+    /**
+     * Bytes as they are. Readers take them as UTF-8 when they are valid
+     * UTF-8, unless an `Eci` segment before them says otherwise.
+     */
+    case byte(bytes: Data
+    )
+    /**
+     * An Extended Channel Interpretation assignment number, 0 to 999999,
+     * naming the character set of the `Byte` segments after it, for
+     * example 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
+     */
+    case eci(assignmentNumber: UInt32
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension InputSegment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeInputSegment: FfiConverterRustBuffer {
+    typealias SwiftType = InputSegment
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> InputSegment {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .auto(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .numeric(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 3: return .alphanumeric(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .kanji(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 5: return .hanzi(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 6: return .byte(bytes: try FfiConverterData.read(from: &buf)
+        )
+        
+        case 7: return .eci(assignmentNumber: try FfiConverterUInt32.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: InputSegment, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .auto(text):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .numeric(text):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .alphanumeric(text):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .kanji(text):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .hanzi(text):
+            writeInt(&buf, Int32(5))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .byte(bytes):
+            writeInt(&buf, Int32(6))
+            FfiConverterData.write(bytes, into: &buf)
+            
+        
+        case let .eci(assignmentNumber):
+            writeInt(&buf, Int32(7))
+            FfiConverterUInt32.write(assignmentNumber, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeInputSegment_lift(_ buf: RustBuffer) throws -> InputSegment {
+    return try FfiConverterTypeInputSegment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeInputSegment_lower(_ value: InputSegment) -> RustBuffer {
+    return FfiConverterTypeInputSegment.lower(value)
+}
+
+
+
+/**
+ * Whether text may use Kanji mode, which holds a kanji or kana in 13 bits
+ * where UTF-8 bytes take 24.
+ */
+
+public enum KanjiMode: Equatable, Hashable {
+    
+    /**
+     * Kanji mode wherever it makes the code smaller.
+     */
+    case auto
+    /**
+     * Japanese text as UTF-8 bytes. The code is larger, but some readers
+     * get Kanji mode wrong. A `Kanji` segment still works.
+     */
+    case never
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension KanjiMode: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeKanjiMode: FfiConverterRustBuffer {
+    typealias SwiftType = KanjiMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> KanjiMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .auto
+        
+        case 2: return .never
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: KanjiMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .auto:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .never:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeKanjiMode_lift(_ buf: RustBuffer) throws -> KanjiMode {
+    return try FfiConverterTypeKanjiMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeKanjiMode_lower(_ value: KanjiMode) -> RustBuffer {
+    return FfiConverterTypeKanjiMode.lower(value)
+}
+
+
+
+/**
+ * How modules that touch are drawn.
+ */
+
+public enum ModuleNeighborStyle: Equatable, Hashable {
+    
+    /**
+     * Every module by itself.
+     */
+    case individual
+    /**
+     * Touching modules as one shape whose inside corners are rounded too.
+     */
+    case combinedCurved
+    /**
+     * Touching modules as one shape, rounded only on its outside corners.
+     */
+    case combinedFlat
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ModuleNeighborStyle: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModuleNeighborStyle: FfiConverterRustBuffer {
+    typealias SwiftType = ModuleNeighborStyle
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModuleNeighborStyle {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .individual
+        
+        case 2: return .combinedCurved
+        
+        case 3: return .combinedFlat
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ModuleNeighborStyle, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .individual:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .combinedCurved:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .combinedFlat:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModuleNeighborStyle_lift(_ buf: RustBuffer) throws -> ModuleNeighborStyle {
+    return try FfiConverterTypeModuleNeighborStyle.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeModuleNeighborStyle_lower(_ value: ModuleNeighborStyle) -> RustBuffer {
+    return FfiConverterTypeModuleNeighborStyle.lower(value)
+}
+
+
+
 public 
 enum OqrError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -2781,8 +3556,8 @@ enum OqrError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     
     /**
      * An argument is out of range or malformed: a version outside 1 to 40,
-     * a pixel buffer shorter than its dimensions need, JSON that is not a
-     * valid input.
+     * a pixel buffer shorter than its dimensions need, a color that is not
+     * hex.
      */
     case InvalidArgument(message: String)
     
@@ -3007,11 +3782,85 @@ public func FfiConverterTypeSegmentMode_lift(_ buf: RustBuffer) throws -> Segmen
 
 
 /**
- * A ready-made way to draw the code. `QrCode.from_json` takes the full
- * style, part by part.
+ * How text is split into segments.
  */
 
-public enum Style: Equatable, Hashable {
+public enum Segmentation: Equatable, Hashable {
+    
+    /**
+     * Mix modes so the text takes as few bits as possible.
+     */
+    case optimal
+    /**
+     * One segment, in the densest mode that holds every character.
+     */
+    case uniform
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Segmentation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSegmentation: FfiConverterRustBuffer {
+    typealias SwiftType = Segmentation
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Segmentation {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .optimal
+        
+        case 2: return .uniform
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Segmentation, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .optimal:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .uniform:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSegmentation_lift(_ buf: RustBuffer) throws -> Segmentation {
+    return try FfiConverterTypeSegmentation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeSegmentation_lower(_ value: Segmentation) -> RustBuffer {
+    return FfiConverterTypeSegmentation.lower(value)
+}
+
+
+
+/**
+ * A ready-made style to start from.
+ */
+
+public enum StyleBase: Equatable, Hashable {
     
     /**
      * Rounded finders and modules on a rounded white background with a 1.5
@@ -3031,16 +3880,16 @@ public enum Style: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension Style: Sendable {}
+extension StyleBase: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
-    typealias SwiftType = Style
+public struct FfiConverterTypeStyleBase: FfiConverterRustBuffer {
+    typealias SwiftType = StyleBase
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Style {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> StyleBase {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
@@ -3052,7 +3901,7 @@ public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
         }
     }
 
-    public static func write(_ value: Style, into buf: inout [UInt8]) {
+    public static func write(_ value: StyleBase, into buf: inout [UInt8]) {
         switch value {
         
         
@@ -3071,15 +3920,15 @@ public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStyle_lift(_ buf: RustBuffer) throws -> Style {
-    return try FfiConverterTypeStyle.lift(buf)
+public func FfiConverterTypeStyleBase_lift(_ buf: RustBuffer) throws -> StyleBase {
+    return try FfiConverterTypeStyleBase.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-@Sendable public func FfiConverterTypeStyle_lower(_ value: Style) -> RustBuffer {
-    return FfiConverterTypeStyle.lower(value)
+@Sendable public func FfiConverterTypeStyleBase_lower(_ value: StyleBase) -> RustBuffer {
+    return FfiConverterTypeStyleBase.lower(value)
 }
 
 
@@ -3158,6 +4007,54 @@ fileprivate struct FfiConverterOptionFloat: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
+    typealias SwiftType = Bool?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterBool.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterBool.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
+    typealias SwiftType = String?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterString.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
     typealias SwiftType = Data?
 
@@ -3206,6 +4103,30 @@ fileprivate struct FfiConverterOptionTypeCenterImage: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeRotatingShapeStyle: FfiConverterRustBuffer {
+    typealias SwiftType = RotatingShapeStyle?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeRotatingShapeStyle.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeRotatingShapeStyle.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeScanDetails: FfiConverterRustBuffer {
     typealias SwiftType = ScanDetails?
 
@@ -3230,6 +4151,30 @@ fileprivate struct FfiConverterOptionTypeScanDetails: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeShapeStyle: FfiConverterRustBuffer {
+    typealias SwiftType = ShapeStyle?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeShapeStyle.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeShapeStyle.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffer {
     typealias SwiftType = StructuredAppend?
 
@@ -3246,6 +4191,54 @@ fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffe
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeStructuredAppend.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
+    typealias SwiftType = Style?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeStyle.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeStyle.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeSvgOptions: FfiConverterRustBuffer {
+    typealias SwiftType = SvgOptions?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSvgOptions.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSvgOptions.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -3326,8 +4319,8 @@ fileprivate struct FfiConverterOptionTypeFnc1: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
-    typealias SwiftType = Style?
+fileprivate struct FfiConverterOptionTypeKanjiMode: FfiConverterRustBuffer {
+    typealias SwiftType = KanjiMode?
 
     public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
         guard let value = value else {
@@ -3335,13 +4328,85 @@ fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
             return
         }
         writeInt(&buf, Int8(1))
-        FfiConverterTypeStyle.write(value, into: &buf)
+        FfiConverterTypeKanjiMode.write(value, into: &buf)
     }
 
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
-        case 1: return try FfiConverterTypeStyle.read(from: &buf)
+        case 1: return try FfiConverterTypeKanjiMode.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeModuleNeighborStyle: FfiConverterRustBuffer {
+    typealias SwiftType = ModuleNeighborStyle?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeModuleNeighborStyle.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeModuleNeighborStyle.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeSegmentation: FfiConverterRustBuffer {
+    typealias SwiftType = Segmentation?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeSegmentation.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeSegmentation.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeStyleBase: FfiConverterRustBuffer {
+    typealias SwiftType = StyleBase?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeStyleBase.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeStyleBase.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -3497,6 +4562,31 @@ fileprivate struct FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffe
     }
 }
 
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeInputSegment: FfiConverterRustBuffer {
+    typealias SwiftType = [InputSegment]
+
+    public static func write(_ value: [InputSegment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeInputSegment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [InputSegment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [InputSegment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeInputSegment.read(from: &buf))
+        }
+        return seq
+    }
+}
+
 private enum InitializationResult {
     case ok
     case contractVersionMismatch
@@ -3557,7 +4647,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes() != 9042) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_json() != 30235) {
+    if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_segments() != 62075) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_new() != 9581) {
@@ -3566,7 +4656,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_bytes() != 26001) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json() != 17893) {
+    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_segments() != 45373) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_new() != 48662) {

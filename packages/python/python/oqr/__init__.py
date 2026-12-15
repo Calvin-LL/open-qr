@@ -14,13 +14,21 @@ Scan one from pixels, a NumPy array or a Pillow image::
 from __future__ import annotations
 
 import enum
-import json
-from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, fields
 from typing import Any, Callable, NamedTuple, TypeVar, overload
 
 from . import _native
-from ._native import Effort, EncodedSegmentMode, ErrorCorrectionLevel, SegmentMode, Style
+from ._native import (
+    Effort,
+    EncodedSegmentMode,
+    ErrorCorrectionLevel,
+    KanjiMode,
+    ModuleNeighborStyle,
+    Segmentation,
+    SegmentMode,
+    StyleBase,
+)
 
 __all__ = [
     "BitMatrix",
@@ -31,14 +39,18 @@ __all__ = [
     "ErrorCorrectionLevel",
     "Fnc1",
     "GenerateError",
+    "InputSegment",
     "InvalidArgumentError",
+    "KanjiMode",
     "ModelLoadError",
+    "ModuleNeighborStyle",
     "ModuleRole",
     "OqrError",
     "Point",
     "QrCode",
     "QrCodeDetails",
     "QrCodeSequence",
+    "RotatingShapeStyle",
     "ScanDetails",
     "ScanError",
     "ScannedCode",
@@ -46,8 +58,12 @@ __all__ = [
     "ScannedSequence",
     "Scanner",
     "SegmentMode",
+    "Segmentation",
+    "ShapeStyle",
     "StructuredAppend",
     "Style",
+    "StyleBase",
+    "SvgOptions",
 ]
 
 T = TypeVar("T")
@@ -158,38 +174,173 @@ class CenterImage:
         return cls(_call(_native.CenterImage.from_url, url, width, height, alpha))
 
 
+class InputSegment:
+    """One hand-picked stretch of a message. A list of them is encoded in
+    the order given."""
+
+    def __init__(self, native: Any) -> None:
+        self._native = native
+
+    @classmethod
+    def auto(cls, text: str) -> InputSegment:
+        """Text, split over the modes that make it smallest."""
+        return cls(_native.InputSegment.AUTO(text))
+
+    @classmethod
+    def numeric(cls, text: str) -> InputSegment:
+        """The digits 0 to 9."""
+        return cls(_native.InputSegment.NUMERIC(text))
+
+    @classmethod
+    def alphanumeric(cls, text: str) -> InputSegment:
+        """Digits, upper case letters, space and ``$%*+-./:``."""
+        return cls(_native.InputSegment.ALPHANUMERIC(text))
+
+    @classmethod
+    def kanji(cls, text: str) -> InputSegment:
+        """Characters of JIS X 0208, which is most Japanese text."""
+        return cls(_native.InputSegment.KANJI(text))
+
+    @classmethod
+    def hanzi(cls, text: str) -> InputSegment:
+        """Characters of GB2312, which is most simplified Chinese text. The
+        mode is a Chinese national extension (GB/T 18284), not part of the
+        QR standard, and most readers outside China cannot read it."""
+        return cls(_native.InputSegment.HANZI(text))
+
+    @classmethod
+    def byte(cls, data: bytes) -> InputSegment:
+        """Bytes as they are. Readers take them as UTF-8 when they are valid
+        UTF-8, unless an ``eci`` segment before them says otherwise."""
+        return cls(_native.InputSegment.BYTE(bytes(data)))
+
+    @classmethod
+    def eci(cls, assignment_number: int) -> InputSegment:
+        """An Extended Channel Interpretation assignment number, 0 to
+        999999, naming the character set of the ``byte`` segments after it:
+        26 for UTF-8, 3 for ISO-8859-1, 20 for Shift JIS."""
+        return cls(_native.InputSegment.ECI(assignment_number))
+
+
+@dataclass(frozen=True)
+class ShapeStyle:
+    """What to change in how one part of a code is drawn. A field left as
+    ``None`` keeps the value of the base style."""
+
+    color: str | None = None
+    """A hex color: ``#rgb``, ``#rrggbb`` or ``#rrggbbaa``."""
+    top_left_radius: float | None = None
+    """The corner radii, in modules."""
+    top_right_radius: float | None = None
+    bottom_right_radius: float | None = None
+    bottom_left_radius: float | None = None
+
+
+@dataclass(frozen=True)
+class RotatingShapeStyle(ShapeStyle):
+    """A ``ShapeStyle`` for the finders and the alignment patterns."""
+
+    rotate: bool | None = None
+    """Turn the shape with the corner of the code it is in, so that the same
+    corner of every finder points outward."""
+
+
+@dataclass(frozen=True)
+class Style:
+    """How each part of a code is drawn: a base style and what to change in
+    it."""
+
+    base: StyleBase = StyleBase.ROUNDED
+    finder_outer: RotatingShapeStyle | None = None
+    """The outer ring of the three finders."""
+    finder_inner: RotatingShapeStyle | None = None
+    """The dot in the middle of the three finders."""
+    alignment_outer: RotatingShapeStyle | None = None
+    """The outer ring of the alignment patterns."""
+    alignment_inner: RotatingShapeStyle | None = None
+    """The dot in the middle of the alignment patterns."""
+    alignment_center_outer: ShapeStyle | None = None
+    """The outer ring of the alignment pattern in the middle of the code."""
+    alignment_center_inner: ShapeStyle | None = None
+    """The dot of the alignment pattern in the middle of the code."""
+    modules: ShapeStyle | None = None
+    modules_neighbor_style: ModuleNeighborStyle | None = None
+    """How modules that touch are drawn."""
+    background: ShapeStyle | None = None
+    background_padding: float | None = None
+    """Modules of background around the code."""
+    round_bottom_right: bool | None = None
+    """Leave out the modules of the bottom right corner that a rounded
+    finder would have left out had there been one."""
+
+
+@dataclass(frozen=True)
+class SvgOptions:
+    """How the SVG is written."""
+
+    with_overlay: bool = False
+    """Add a transparent overlay that names every part of the code."""
+    minify: bool = False
+    assume_default_colors: bool = False
+    """Leave out the fill and stroke of shapes drawn in the SVG defaults,
+    black fill and no stroke."""
+
+
+def _native_record(record: Any) -> Any:
+    """The native record of the same name and fields as a dataclass here."""
+    values = {field.name: getattr(record, field.name) for field in fields(record)}
+    for name, value in values.items():
+        if isinstance(value, ShapeStyle):
+            values[name] = _native_record(value)
+    return getattr(_native, type(record).__name__)(**values)
+
+
 def _options(
     error_correction_level: ErrorCorrectionLevel,
     auto_upgrade_error_correction_level: bool,
     min_version: int,
     mask_pattern: int | None,
     auto_capitalize_domain: bool,
+    segmentation: Segmentation,
+    auto_eci: bool,
+    kanji_mode: KanjiMode,
+    fnc1: Fnc1 | None,
+    structured_append: StructuredAppend | None,
     style: Style,
-    background_padding: float | None,
+    svg: SvgOptions,
     image: CenterImage | None,
     max_image_size: float,
     image_margin: float,
 ) -> Any:
+    if fnc1 is not None:
+        indicator = fnc1.application_indicator
+        fnc1 = _native.Fnc1.GS1() if indicator is None else _native.Fnc1.AIM(indicator)
     return _native.QrOptions(
         error_correction_level=error_correction_level,
         auto_upgrade_error_correction_level=auto_upgrade_error_correction_level,
         min_version=min_version,
         mask_pattern=mask_pattern,
         auto_capitalize_domain=auto_capitalize_domain,
-        style=style,
-        background_padding=background_padding,
+        segmentation=segmentation,
+        auto_eci=auto_eci,
+        kanji_mode=kanji_mode,
+        fnc1=fnc1,
+        structured_append=structured_append and _native_record(structured_append),
+        style=_native_record(style),
+        svg=_native_record(svg),
         image=None if image is None else image._native,
         max_image_size=max_image_size,
         image_margin=image_margin,
     )
 
 
-def _json(input: str | Mapping[str, Any]) -> str:
-    return input if isinstance(input, str) else json.dumps(input)
-
-
-def _native_image(image: CenterImage | None) -> Any:
-    return None if image is None else image._native
+def _generate(native: Any, data: str | bytes | Iterable[InputSegment], *args: Any) -> Any:
+    """Calls the constructor of ``native`` that takes this kind of data."""
+    if isinstance(data, str):
+        return _call(native, data, *args)
+    if isinstance(data, (bytes, bytearray, memoryview)):
+        return _call(native.from_bytes, bytes(data), *args)
+    return _call(native.from_segments, [segment._native for segment in data], *args)
 
 
 @dataclass(frozen=True)
@@ -218,21 +369,27 @@ class QrCodeDetails:
 class QrCode:
     """One generated QR code.
 
-    ``data`` is text, or ``bytes`` to encode as they are. Take the result as
-    ``svg``, ``png(size)`` or ``matrix``.
+    ``data`` is text, ``bytes`` to encode as they are, or a list of
+    ``InputSegment``. Take the result as ``svg``, ``png(size)`` or
+    ``matrix``.
     """
 
     def __init__(
         self,
-        data: str | bytes,
+        data: str | bytes | Iterable[InputSegment],
         *,
         error_correction_level: ErrorCorrectionLevel = ErrorCorrectionLevel.LOW,
         auto_upgrade_error_correction_level: bool = True,
         min_version: int = 1,
         mask_pattern: int | None = None,
         auto_capitalize_domain: bool = True,
-        style: Style = Style.ROUNDED,
-        background_padding: float | None = None,
+        segmentation: Segmentation = Segmentation.OPTIMAL,
+        auto_eci: bool = False,
+        kanji_mode: KanjiMode = KanjiMode.AUTO,
+        fnc1: Fnc1 | None = None,
+        structured_append: StructuredAppend | None = None,
+        style: Style = Style(),
+        svg: SvgOptions = SvgOptions(),
         image: CenterImage | None = None,
         max_image_size: float = 1.0,
         image_margin: float = 0.05,
@@ -243,28 +400,24 @@ class QrCode:
             min_version,
             mask_pattern,
             auto_capitalize_domain,
+            segmentation,
+            auto_eci,
+            kanji_mode,
+            fnc1,
+            structured_append,
             style,
-            background_padding,
+            svg,
             image,
             max_image_size,
             image_margin,
         )
-        if isinstance(data, str):
-            self._native = _call(_native.QrCode, data, options)
-        else:
-            self._native = _call(_native.QrCode.from_bytes, bytes(data), options)
+        self._native = _generate(_native.QrCode, data, options)
 
     @classmethod
     def _wrap(cls, native: Any) -> QrCode:
         qr_code = cls.__new__(cls)
         qr_code._native = native
         return qr_code
-
-    @classmethod
-    def from_json(cls, input: str | Mapping[str, Any], *, image: CenterImage | None = None) -> QrCode:
-        """Generates from the library's complete input, as a ``dict`` or a
-        JSON string, which reaches every encoding and styling option."""
-        return cls._wrap(_call(_native.QrCode.from_json, _json(input), _native_image(image)))
 
     @property
     def svg(self) -> str:
@@ -322,7 +475,7 @@ class QrCodeSequence(Sequence[QrCode]):
 
     def __init__(
         self,
-        data: str | bytes,
+        data: str | bytes | Iterable[InputSegment],
         count: int,
         *,
         error_correction_level: ErrorCorrectionLevel = ErrorCorrectionLevel.LOW,
@@ -330,8 +483,12 @@ class QrCodeSequence(Sequence[QrCode]):
         min_version: int = 1,
         mask_pattern: int | None = None,
         auto_capitalize_domain: bool = True,
-        style: Style = Style.ROUNDED,
-        background_padding: float | None = None,
+        segmentation: Segmentation = Segmentation.OPTIMAL,
+        auto_eci: bool = False,
+        kanji_mode: KanjiMode = KanjiMode.AUTO,
+        fnc1: Fnc1 | None = None,
+        style: Style = Style(),
+        svg: SvgOptions = SvgOptions(),
         image: CenterImage | None = None,
         max_image_size: float = 1.0,
         image_margin: float = 0.05,
@@ -342,32 +499,20 @@ class QrCodeSequence(Sequence[QrCode]):
             min_version,
             mask_pattern,
             auto_capitalize_domain,
+            segmentation,
+            auto_eci,
+            kanji_mode,
+            fnc1,
+            None,
             style,
-            background_padding,
+            svg,
             image,
             max_image_size,
             image_margin,
         )
-        if isinstance(data, str):
-            self._set(_call(_native.QrCodeSequence, data, count, options))
-        else:
-            self._set(_call(_native.QrCodeSequence.from_bytes, bytes(data), count, options))
-
-    def _set(self, native: Any) -> None:
+        native = _generate(_native.QrCodeSequence, data, count, options)
         self._codes = tuple(QrCode._wrap(symbol) for symbol in native.symbols())
         self._parity: int = native.parity()
-
-    @classmethod
-    def from_json(
-        cls, input: str | Mapping[str, Any], count: int, *, image: CenterImage | None = None
-    ) -> QrCodeSequence:
-        """Splits the message of the library's complete input, as a ``dict``
-        or a JSON string."""
-        sequence = cls.__new__(cls)
-        sequence._set(
-            _call(_native.QrCodeSequence.from_json, _json(input), count, _native_image(image))
-        )
-        return sequence
 
     @property
     def parity(self) -> int:

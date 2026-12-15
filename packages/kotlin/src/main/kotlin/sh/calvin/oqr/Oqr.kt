@@ -9,19 +9,34 @@ package sh.calvin.oqr
 import sh.calvin.oqr.ffi.BitMatrix as FfiBitMatrix
 import sh.calvin.oqr.ffi.CenterImage as FfiCenterImage
 import sh.calvin.oqr.ffi.Fnc1 as FfiFnc1
+import sh.calvin.oqr.ffi.InputSegment as FfiInputSegment
 import sh.calvin.oqr.ffi.OqrException as FfiException
 import sh.calvin.oqr.ffi.QrCode as FfiQrCode
 import sh.calvin.oqr.ffi.QrCodeSequence as FfiQrCodeSequence
 import sh.calvin.oqr.ffi.QrOptions as FfiQrOptions
+import sh.calvin.oqr.ffi.RotatingShapeStyle as FfiRotatingShapeStyle
 import sh.calvin.oqr.ffi.ScanOptions as FfiScanOptions
 import sh.calvin.oqr.ffi.ScannedCode as FfiScannedCode
 import sh.calvin.oqr.ffi.Scanner as FfiScanner
+import sh.calvin.oqr.ffi.ShapeStyle as FfiShapeStyle
+import sh.calvin.oqr.ffi.StructuredAppend as FfiStructuredAppend
+import sh.calvin.oqr.ffi.Style as FfiStyle
+import sh.calvin.oqr.ffi.SvgOptions as FfiSvgOptions
 
 /** How much damage a code survives: `LOW`, `MEDIUM`, `QUARTILE` or `HIGH`. */
 typealias ErrorCorrectionLevel = sh.calvin.oqr.ffi.ErrorCorrectionLevel
 
-/** A ready-made way to draw a code: `ROUNDED` or `SQUARE`. */
-typealias Style = sh.calvin.oqr.ffi.Style
+/** A ready-made style to start from: `ROUNDED` or `SQUARE`. */
+typealias StyleBase = sh.calvin.oqr.ffi.StyleBase
+
+/** How modules that touch are drawn: `INDIVIDUAL`, `COMBINED_CURVED` or `COMBINED_FLAT`. */
+typealias ModuleNeighborStyle = sh.calvin.oqr.ffi.ModuleNeighborStyle
+
+/** How text is split into segments: `OPTIMAL` for the fewest bits, `UNIFORM` for one segment. */
+typealias Segmentation = sh.calvin.oqr.ffi.Segmentation
+
+/** Whether text may use Kanji mode: `AUTO` or `NEVER`. */
+typealias KanjiMode = sh.calvin.oqr.ffi.KanjiMode
 
 /** How hard the scanner works on a difficult frame: `LOW`, `MEDIUM` or `HIGH`. */
 typealias Effort = sh.calvin.oqr.ffi.Effort
@@ -147,6 +162,143 @@ class CenterImage private constructor(internal val ffi: FfiCenterImage) : AutoCl
     }
 }
 
+/** One hand-picked stretch of a message. A list of them is encoded in the order given. */
+sealed interface InputSegment {
+    /** Text, split over the modes that make it smallest. */
+    data class Auto(val text: String) : InputSegment
+
+    /** The digits 0 to 9. */
+    data class Numeric(val text: String) : InputSegment
+
+    /** Digits, upper case letters, space and `$%*+-./:`. */
+    data class Alphanumeric(val text: String) : InputSegment
+
+    /** Characters of JIS X 0208, which is most Japanese text. */
+    data class Kanji(val text: String) : InputSegment
+
+    /**
+     * Characters of GB2312, which is most simplified Chinese text. The mode
+     * is a Chinese national extension (GB/T 18284), not part of the QR
+     * standard, and most readers outside China cannot read it.
+     */
+    data class Hanzi(val text: String) : InputSegment
+
+    /**
+     * Bytes as they are. Readers take them as UTF-8 when they are valid
+     * UTF-8, unless an [Eci] segment before them says otherwise.
+     */
+    class Byte(val bytes: ByteArray) : InputSegment
+
+    /**
+     * An Extended Channel Interpretation assignment number, 0 to 999999,
+     * naming the character set of the [Byte] segments after it: 26 for
+     * UTF-8, 3 for ISO-8859-1, 20 for Shift JIS.
+     */
+    data class Eci(val assignmentNumber: Int) : InputSegment
+}
+
+private fun List<InputSegment>.toFfi(): List<FfiInputSegment> = map {
+    when (it) {
+        is InputSegment.Auto -> FfiInputSegment.Auto(it.text)
+        is InputSegment.Numeric -> FfiInputSegment.Numeric(it.text)
+        is InputSegment.Alphanumeric -> FfiInputSegment.Alphanumeric(it.text)
+        is InputSegment.Kanji -> FfiInputSegment.Kanji(it.text)
+        is InputSegment.Hanzi -> FfiInputSegment.Hanzi(it.text)
+        is InputSegment.Byte -> FfiInputSegment.Byte(it.bytes)
+        is InputSegment.Eci ->
+            FfiInputSegment.Eci(it.assignmentNumber.toUIntChecked("ECI assignment number"))
+    }
+}
+
+/**
+ * What to change in how one part of a code is drawn. A property left `null`
+ * keeps the value of the base style.
+ */
+data class ShapeStyle(
+    /** A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`. */
+    val color: String? = null,
+    /** The corner radii, in modules. */
+    val topLeftRadius: Float? = null,
+    val topRightRadius: Float? = null,
+    val bottomRightRadius: Float? = null,
+    val bottomLeftRadius: Float? = null,
+) {
+    internal fun toFfi() =
+        FfiShapeStyle(color, topLeftRadius, topRightRadius, bottomRightRadius, bottomLeftRadius)
+}
+
+/** A [ShapeStyle] for the finders and the alignment patterns. */
+data class RotatingShapeStyle(
+    /** A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`. */
+    val color: String? = null,
+    /** The corner radii, in modules. */
+    val topLeftRadius: Float? = null,
+    val topRightRadius: Float? = null,
+    val bottomRightRadius: Float? = null,
+    val bottomLeftRadius: Float? = null,
+    /** Turn the shape with the corner of the code it is in, so that the same corner of every finder points outward. */
+    val rotate: Boolean? = null,
+) {
+    internal fun toFfi() =
+        FfiRotatingShapeStyle(
+            color,
+            topLeftRadius,
+            topRightRadius,
+            bottomRightRadius,
+            bottomLeftRadius,
+            rotate,
+        )
+}
+
+/** How each part of a code is drawn: a base style and what to change in it. */
+data class Style(
+    val base: StyleBase = StyleBase.ROUNDED,
+    /** The outer ring of the three finders. */
+    val finderOuter: RotatingShapeStyle? = null,
+    /** The dot in the middle of the three finders. */
+    val finderInner: RotatingShapeStyle? = null,
+    /** The outer ring of the alignment patterns. */
+    val alignmentOuter: RotatingShapeStyle? = null,
+    /** The dot in the middle of the alignment patterns. */
+    val alignmentInner: RotatingShapeStyle? = null,
+    /** The outer ring of the alignment pattern in the middle of the code. */
+    val alignmentCenterOuter: ShapeStyle? = null,
+    /** The dot of the alignment pattern in the middle of the code. */
+    val alignmentCenterInner: ShapeStyle? = null,
+    val modules: ShapeStyle? = null,
+    val modulesNeighborStyle: ModuleNeighborStyle? = null,
+    val background: ShapeStyle? = null,
+    /** Modules of background around the code. */
+    val backgroundPadding: Float? = null,
+    /** Leave out the modules of the bottom right corner that a rounded finder would have left out had there been one. */
+    val roundBottomRight: Boolean? = null,
+) {
+    internal fun toFfi() =
+        FfiStyle(
+            base = base,
+            finderOuter = finderOuter?.toFfi(),
+            finderInner = finderInner?.toFfi(),
+            alignmentOuter = alignmentOuter?.toFfi(),
+            alignmentInner = alignmentInner?.toFfi(),
+            alignmentCenterOuter = alignmentCenterOuter?.toFfi(),
+            alignmentCenterInner = alignmentCenterInner?.toFfi(),
+            modules = modules?.toFfi(),
+            modulesNeighborStyle = modulesNeighborStyle,
+            background = background?.toFfi(),
+            backgroundPadding = backgroundPadding,
+            roundBottomRight = roundBottomRight,
+        )
+}
+
+/** How the SVG is written. */
+data class SvgOptions(
+    /** Add a transparent overlay that names every part of the code. */
+    val withOverlay: Boolean = false,
+    val minify: Boolean = false,
+    /** Leave out the fill and stroke of shapes drawn in the SVG defaults, black fill and no stroke. */
+    val assumeDefaultColors: Boolean = false,
+)
+
 /** How to encode and draw a code. Every property has a default. */
 data class QrOptions(
     /** The lowest level the code may have. */
@@ -159,9 +311,20 @@ data class QrOptions(
     val maskPattern: Int? = null,
     /** Write the host of a URL in upper case when that makes the code smaller or sturdier. */
     val autoCapitalizeDomain: Boolean = true,
-    val style: Style = Style.ROUNDED,
-    /** Modules of background around the code, or `null` for the style's own. */
-    val backgroundPadding: Float? = null,
+    val segmentation: Segmentation = Segmentation.OPTIMAL,
+    /**
+     * Write the bytes of text in a smaller charset than UTF-8, declared with
+     * an ECI, when that makes the code smaller or sturdier. Many readers
+     * ignore ECIs and show such text as garbage.
+     */
+    val autoEci: Boolean = false,
+    val kanjiMode: KanjiMode = KanjiMode.AUTO,
+    /** Marks the message as GS1 or AIM formatted data. */
+    val fnc1: Fnc1? = null,
+    /** Makes the code one part of a message spread over several codes. [QrCodeSequence] ignores it. */
+    val structuredAppend: StructuredAppend? = null,
+    val style: Style = Style(),
+    val svg: SvgOptions = SvgOptions(),
     /** An image for the middle of the code. */
     val image: CenterImage? = null,
     /** The widest the image may be, as a fraction of the code's width, 0 to 1. */
@@ -176,8 +339,26 @@ data class QrOptions(
             minVersion = minVersion.toUByteChecked("smallest version"),
             maskPattern = maskPattern?.toUByteChecked("mask pattern"),
             autoCapitalizeDomain = autoCapitalizeDomain,
-            style = style,
-            backgroundPadding = backgroundPadding,
+            segmentation = segmentation,
+            autoEci = autoEci,
+            kanjiMode = kanjiMode,
+            fnc1 =
+                when (fnc1) {
+                    null -> null
+                    Fnc1.Gs1 -> FfiFnc1.Gs1
+                    is Fnc1.Aim ->
+                        FfiFnc1.Aim(fnc1.applicationIndicator.toUByteChecked("application indicator"))
+                },
+            structuredAppend =
+                structuredAppend?.let {
+                    FfiStructuredAppend(
+                        it.index.toUByteChecked("index"),
+                        it.total.toUByteChecked("total"),
+                        it.parity.toUByteChecked("parity"),
+                    )
+                },
+            style = style.toFfi(),
+            svg = FfiSvgOptions(svg.withOverlay, svg.minify, svg.assumeDefaultColors),
             image = image?.ffi,
             maxImageSize = maxImageSize,
             imageMargin = imageMargin,
@@ -218,6 +399,10 @@ class QrCode internal constructor(private val ffi: FfiQrCode) : AutoCloseable {
     constructor(bytes: ByteArray, options: QrOptions = QrOptions()) :
         this(native { FfiQrCode.fromBytes(bytes, options.toFfi()) })
 
+    /** Encodes [segments] in the order given. */
+    constructor(segments: List<InputSegment>, options: QrOptions = QrOptions()) :
+        this(native { FfiQrCode.fromSegments(segments.toFfi(), options.toFfi()) })
+
     /** The code as an SVG document in which one module is one unit. */
     val svg: String
         get() = ffi.svg()
@@ -255,16 +440,6 @@ class QrCode internal constructor(private val ffi: FfiQrCode) : AutoCloseable {
 
     override fun toString(): String =
         "QrCode(version=$version, errorCorrectionLevel=$errorCorrectionLevel)"
-
-    companion object {
-        /**
-         * Generates from the library's complete input as JSON, which reaches
-         * every encoding and styling option. [image] goes in the middle of
-         * the code.
-         */
-        fun fromJson(json: String, image: CenterImage? = null): QrCode =
-            QrCode(native { FfiQrCode.fromJson(json, image?.ffi) })
-    }
 }
 
 /**
@@ -292,19 +467,23 @@ private constructor(
             }
         )
 
+    /** Splits [segments] over [count] codes, 1 to 16. */
+    constructor(segments: List<InputSegment>, count: Int, options: QrOptions = QrOptions()) :
+        this(
+            unpack {
+                FfiQrCodeSequence.fromSegments(
+                    segments.toFfi(),
+                    count.toUByteChecked("count"),
+                    options.toFfi(),
+                )
+            }
+        )
+
     override fun close() = codes.forEach(QrCode::close)
 
     companion object {
         private inline fun unpack(create: () -> FfiQrCodeSequence): Pair<List<QrCode>, Int> =
             native(create).use { ffi -> ffi.symbols().map(::QrCode) to ffi.parity().toInt() }
-
-        /** Splits the message of the library's complete input as JSON over [count] codes. */
-        fun fromJson(json: String, count: Int, image: CenterImage? = null): QrCodeSequence =
-            QrCodeSequence(
-                unpack {
-                    FfiQrCodeSequence.fromJson(json, count.toUByteChecked("count"), image?.ffi)
-                }
-            )
     }
 }
 

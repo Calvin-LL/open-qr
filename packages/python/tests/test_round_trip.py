@@ -126,8 +126,7 @@ def test_options(scanner: oqr.Scanner) -> None:
         min_version=5,
         mask_pattern=3,
         auto_capitalize_domain=False,
-        style=oqr.Style.ROUNDED,
-        background_padding=4,
+        style=oqr.Style(background_padding=4),
     )
     assert qr_code.version == 5
     assert qr_code.error_correction_level == oqr.ErrorCorrectionLevel.HIGH
@@ -170,11 +169,46 @@ def test_scans_arrays_and_images(scanner: oqr.Scanner) -> None:
         assert scanner.scan(image.convert(mode))[0].text == "hello arrays"
 
 
-def test_json_input() -> None:
-    as_dict = {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
-    assert oqr.QrCode.from_json(as_dict).error_correction_level == oqr.ErrorCorrectionLevel.HIGH
-    as_text = '{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}'
-    assert oqr.QrCode.from_json(as_text).svg == oqr.QrCode.from_json(as_dict).svg
+def test_every_option() -> None:
+    blue = oqr.Style(
+        base=oqr.StyleBase.SQUARE,
+        background_padding=2,
+        modules=oqr.ShapeStyle(color="#1d4ed8", top_left_radius=0.5),
+        finder_outer=oqr.RotatingShapeStyle(top_left_radius=2, rotate=True),
+        modules_neighbor_style=oqr.ModuleNeighborStyle.COMBINED_CURVED,
+    )
+    qr_code = oqr.QrCode(
+        [oqr.InputSegment.numeric("0123456789"), oqr.InputSegment.byte(b"hi")],
+        error_correction_level=oqr.ErrorCorrectionLevel.QUARTILE,
+        auto_upgrade_error_correction_level=False,
+        style=blue,
+    )
+    assert qr_code.error_correction_level == oqr.ErrorCorrectionLevel.QUARTILE
+    assert [segment.mode for segment in qr_code.details.segments] == [
+        oqr.EncodedSegmentMode.NUMERIC,
+        oqr.EncodedSegmentMode.BYTE,
+    ]
+    assert qr_code.details.svg_size == 21 + 2 * 2
+    assert "1d4ed8" in qr_code.svg
+
+    part = oqr.QrCode("hello", structured_append=oqr.StructuredAppend(1, 3, 9))
+    assert part.details.segments[0].mode == oqr.EncodedSegmentMode.STRUCTURED_APPEND
+    uniform = oqr.QrCode("0123456789 hello", segmentation=oqr.Segmentation.UNIFORM)
+    assert len(uniform.details.segments) == 1
+    korean = "안녕하세요세계서울부산대구인천광주대전울산"
+    eci = oqr.QrCode(korean, auto_eci=True)
+    assert eci.details.segments[0].mode == oqr.EncodedSegmentMode.ECI
+    assert eci.version < oqr.QrCode(korean).version
+    kana = "\u30b3\u30f3\u30cb\u30c1\u30cf"
+    modes = [segment.mode for segment in oqr.QrCode(kana).details.segments]
+    assert modes == [oqr.EncodedSegmentMode.KANJI]
+    never = oqr.QrCode(kana, kanji_mode=oqr.KanjiMode.NEVER)
+    assert never.details.segments[0].mode == oqr.EncodedSegmentMode.BYTE
+    overlaid = oqr.QrCode("hello", svg=oqr.SvgOptions(with_overlay=True))
+    assert len(overlaid.svg) > len(oqr.QrCode("hello").svg)
+
+    with pytest.raises(oqr.InvalidArgumentError):
+        oqr.QrCode("hello", style=oqr.Style(modules=oqr.ShapeStyle(color="blue")))
 
 
 def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
@@ -215,7 +249,7 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
     assert scanned.total is None
 
     assert len(oqr.QrCodeSequence(bytes(40), 2)) == 2
-    assert len(oqr.QrCodeSequence.from_json({"data": {"text": "hello there"}}, 2)) == 2
+    assert len(oqr.QrCodeSequence([oqr.InputSegment.auto("hello there")], 2)) == 2
     with pytest.raises(ValueError):
         oqr.QrCodeSequence("hello", 17)
     with pytest.raises(oqr.GenerateError):
@@ -236,12 +270,10 @@ def test_generated_details() -> None:
 
 
 def test_scan_details(scanner: oqr.Scanner) -> None:
-    qr_code = oqr.QrCode.from_json(
-        {
-            "data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]},
-            "fnc1": "gs1",
-            "style": {"base": "square"},
-        }
+    qr_code = oqr.QrCode(
+        [oqr.InputSegment.numeric("0109506000134352"), oqr.InputSegment.auto("hello")],
+        fnc1=oqr.Fnc1(),
+        style=oqr.Style(base=oqr.StyleBase.SQUARE),
     )
     pixels, width, height = decode_rgba_png(qr_code.png(400))
     code = scanner.scan_rgba(pixels, width, height, details=True)[0]
@@ -266,7 +298,7 @@ def test_scan_details(scanner: oqr.Scanner) -> None:
     with pytest.raises(IndexError):
         details.role_at(last + 1, 0)
 
-    aim = oqr.QrCode.from_json({"data": {"text": "hello"}, "fnc1": {"aim": 37}})
+    aim = oqr.QrCode("hello", fnc1=oqr.Fnc1(37))
     pixels, width, height = decode_rgba_png(aim.png(400))
     assert scanner.scan_rgba(pixels, width, height)[0].fnc1 == oqr.Fnc1(37)
 
@@ -286,10 +318,6 @@ def test_center_image(scanner: oqr.Scanner) -> None:
     pixels, width, height = decode_rgba_png(qr_code.png(600))
     assert scanner.scan_rgba(pixels, width, height)[0].text == text
 
-    input = {"data": {"text": text}, "encoding": {"errorCorrectionLevel": "high"}}
-    from_json = oqr.QrCode.from_json(input, image=logo)
-    assert "1d4ed8" in from_json.svg
-
     linked = oqr.CenterImage.from_url("https://example.com/logo.png", 40, 40)
     with_link = oqr.QrCode(text, error_correction_level=high, image=linked)
     assert "https://example.com/logo.png" in with_link.svg
@@ -300,8 +328,6 @@ def test_center_image(scanner: oqr.Scanner) -> None:
 def test_errors(scanner: oqr.Scanner) -> None:
     with pytest.raises(oqr.InvalidArgumentError):
         oqr.QrCode("hi", min_version=41)
-    with pytest.raises(ValueError):
-        oqr.QrCode.from_json("{}")
     with pytest.raises(oqr.GenerateError):
         oqr.QrCode(bytes(3000))
     with pytest.raises(oqr.InvalidArgumentError):

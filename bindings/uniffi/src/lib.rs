@@ -3,7 +3,7 @@
 
 use oqr::{
     generate::{
-        self, GenerateQrCodeInput, ImageConfig, ImageData, InputData, MaskPattern,
+        self, Color, GenerateQrCodeInput, ImageConfig, ImageData, InputData, MaskPattern,
         StructuredAppend as SequenceHeader, Version,
     },
     scan,
@@ -24,8 +24,8 @@ const DEFAULT_IMAGE_MARGIN: f32 = 0.05;
 #[uniffi(flat_error)]
 pub enum OqrError {
     /// An argument is out of range or malformed: a version outside 1 to 40,
-    /// a pixel buffer shorter than its dimensions need, JSON that is not a
-    /// valid input.
+    /// a pixel buffer shorter than its dimensions need, a color that is not
+    /// hex.
     #[error("{0}")]
     InvalidArgument(String),
     /// The message cannot be encoded, for example because it does not fit
@@ -75,10 +75,9 @@ impl From<generate::ErrorCorrectionLevel> for ErrorCorrectionLevel {
     }
 }
 
-/// A ready-made way to draw the code. `QrCode.from_json` takes the full
-/// style, part by part.
+/// A ready-made style to start from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
-pub enum Style {
+pub enum StyleBase {
     /// Rounded finders and modules on a rounded white background with a 1.5
     /// module quiet zone: the calvin.sh QR tool's defaults.
     Rounded,
@@ -87,13 +86,271 @@ pub enum Style {
     Square,
 }
 
-impl From<Style> for generate::Style {
-    fn from(style: Style) -> Self {
+/// What to change in how one part of the code is drawn. A field left out
+/// keeps the value of the base style.
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct ShapeStyle {
+    /// A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+    #[uniffi(default = None)]
+    pub color: Option<String>,
+    /// The corner radii, in modules.
+    #[uniffi(default = None)]
+    pub top_left_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub top_right_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub bottom_right_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub bottom_left_radius: Option<f32>,
+}
+
+/// A `ShapeStyle` for the parts that come three to a code, the finders, or
+/// sit near them.
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct RotatingShapeStyle {
+    /// A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+    #[uniffi(default = None)]
+    pub color: Option<String>,
+    /// The corner radii, in modules.
+    #[uniffi(default = None)]
+    pub top_left_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub top_right_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub bottom_right_radius: Option<f32>,
+    #[uniffi(default = None)]
+    pub bottom_left_radius: Option<f32>,
+    /// Turn the shape with the corner of the code it is in, so that the
+    /// same corner of every finder points outward.
+    #[uniffi(default = None)]
+    pub rotate: Option<bool>,
+}
+
+/// How modules that touch are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ModuleNeighborStyle {
+    /// Every module by itself.
+    Individual,
+    /// Touching modules as one shape whose inside corners are rounded too.
+    CombinedCurved,
+    /// Touching modules as one shape, rounded only on its outside corners.
+    CombinedFlat,
+}
+
+impl From<ModuleNeighborStyle> for generate::ModuleRectNeighborStyle {
+    fn from(style: ModuleNeighborStyle) -> Self {
         match style {
-            Style::Rounded => generate::Style::default(),
-            Style::Square => generate::Style::square(),
+            ModuleNeighborStyle::Individual => Self::Individual,
+            ModuleNeighborStyle::CombinedCurved => Self::CombinedCurved,
+            ModuleNeighborStyle::CombinedFlat => Self::CombinedFlat,
         }
     }
+}
+
+/// How each part of the code is drawn: a base style and what to change in
+/// it.
+#[derive(Debug, Clone, Default, PartialEq, uniffi::Record)]
+pub struct Style {
+    /// Left out, it is `Rounded`.
+    #[uniffi(default = None)]
+    pub base: Option<StyleBase>,
+    /// The outer ring of the three finders.
+    #[uniffi(default = None)]
+    pub finder_outer: Option<RotatingShapeStyle>,
+    /// The dot in the middle of the three finders.
+    #[uniffi(default = None)]
+    pub finder_inner: Option<RotatingShapeStyle>,
+    /// The outer ring of the alignment patterns.
+    #[uniffi(default = None)]
+    pub alignment_outer: Option<RotatingShapeStyle>,
+    /// The dot in the middle of the alignment patterns.
+    #[uniffi(default = None)]
+    pub alignment_inner: Option<RotatingShapeStyle>,
+    /// The outer ring of the alignment pattern in the middle of the code.
+    #[uniffi(default = None)]
+    pub alignment_center_outer: Option<ShapeStyle>,
+    /// The dot of the alignment pattern in the middle of the code.
+    #[uniffi(default = None)]
+    pub alignment_center_inner: Option<ShapeStyle>,
+    #[uniffi(default = None)]
+    pub modules: Option<ShapeStyle>,
+    #[uniffi(default = None)]
+    pub modules_neighbor_style: Option<ModuleNeighborStyle>,
+    #[uniffi(default = None)]
+    pub background: Option<ShapeStyle>,
+    /// Modules of background around the code.
+    #[uniffi(default = None)]
+    pub background_padding: Option<f32>,
+    /// Leave out the modules of the bottom right corner that a rounded
+    /// finder would have left out had there been one.
+    #[uniffi(default = None)]
+    pub round_bottom_right: Option<bool>,
+}
+
+fn color(color: Option<String>) -> Result<Option<Color>, OqrError> {
+    color
+        .map(|hex| {
+            if hex.is_ascii() && hex.starts_with('#') {
+                Color::from_hex(&hex).ok()
+            } else {
+                None
+            }
+            .ok_or_else(|| {
+                OqrError::InvalidArgument(format!(
+                    "A color is #rgb, #rrggbb or #rrggbbaa, not {hex:?}"
+                ))
+            })
+        })
+        .transpose()
+}
+
+fn radius(radius: Option<f32>) -> Result<Option<f32>, OqrError> {
+    match radius {
+        Some(radius) if !radius.is_finite() || radius < 0.0 => Err(OqrError::InvalidArgument(
+            format!("A corner radius must be zero or more modules, not {radius}"),
+        )),
+        radius => Ok(radius),
+    }
+}
+
+impl TryFrom<ShapeStyle> for generate::ShapeStylingOverrides {
+    type Error = OqrError;
+
+    fn try_from(style: ShapeStyle) -> Result<Self, OqrError> {
+        Ok(Self {
+            color: color(style.color)?,
+            top_left_radius: radius(style.top_left_radius)?,
+            top_right_radius: radius(style.top_right_radius)?,
+            bottom_right_radius: radius(style.bottom_right_radius)?,
+            bottom_left_radius: radius(style.bottom_left_radius)?,
+        })
+    }
+}
+
+impl TryFrom<RotatingShapeStyle> for generate::ShapeStylingWithRotationOverrides {
+    type Error = OqrError;
+
+    fn try_from(style: RotatingShapeStyle) -> Result<Self, OqrError> {
+        Ok(Self {
+            color: color(style.color)?,
+            top_left_radius: radius(style.top_left_radius)?,
+            top_right_radius: radius(style.top_right_radius)?,
+            bottom_right_radius: radius(style.bottom_right_radius)?,
+            bottom_left_radius: radius(style.bottom_left_radius)?,
+            rotate: style.rotate,
+        })
+    }
+}
+
+impl TryFrom<Style> for generate::Style {
+    type Error = OqrError;
+
+    fn try_from(style: Style) -> Result<Self, OqrError> {
+        if let Some(background_padding) = style.background_padding
+            && (!background_padding.is_finite() || background_padding < 0.0)
+        {
+            return Err(OqrError::InvalidArgument(format!(
+                "The background padding must be zero or more modules, not {background_padding}"
+            )));
+        }
+        let rotating = |part: Option<RotatingShapeStyle>| part.map(TryInto::try_into).transpose();
+        let shape = |part: Option<ShapeStyle>| part.map(TryInto::try_into).transpose();
+        Ok(generate::StyleInput {
+            base: match style.base {
+                Some(StyleBase::Square) => generate::StyleBase::Square,
+                Some(StyleBase::Rounded) | None => generate::StyleBase::Rounded,
+            },
+            finder_outer: rotating(style.finder_outer)?,
+            finder_inner: rotating(style.finder_inner)?,
+            alignment_outer: rotating(style.alignment_outer)?,
+            alignment_inner: rotating(style.alignment_inner)?,
+            alignment_center_outer: shape(style.alignment_center_outer)?,
+            alignment_center_inner: shape(style.alignment_center_inner)?,
+            modules: shape(style.modules)?,
+            modules_neighbor_style: style.modules_neighbor_style.map(Into::into),
+            background: shape(style.background)?,
+            background_padding: style.background_padding,
+            round_bottom_right: style.round_bottom_right,
+        }
+        .into())
+    }
+}
+
+/// How the SVG is written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, uniffi::Record)]
+pub struct SvgOptions {
+    /// Add a transparent overlay that names every part of the code.
+    #[uniffi(default = false)]
+    pub with_overlay: bool,
+    /// Write the SVG without whitespace it does not need.
+    #[uniffi(default = false)]
+    pub minify: bool,
+    /// Leave out the fill and stroke of shapes drawn in the SVG defaults,
+    /// black fill and no stroke.
+    #[uniffi(default = false)]
+    pub assume_default_colors: bool,
+}
+
+/// How text is split into segments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Segmentation {
+    /// Mix modes so the text takes as few bits as possible.
+    Optimal,
+    /// One segment, in the densest mode that holds every character.
+    Uniform,
+}
+
+/// Whether text may use Kanji mode, which holds a kanji or kana in 13 bits
+/// where UTF-8 bytes take 24.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum KanjiMode {
+    /// Kanji mode wherever it makes the code smaller.
+    Auto,
+    /// Japanese text as UTF-8 bytes. The code is larger, but some readers
+    /// get Kanji mode wrong. A `Kanji` segment still works.
+    Never,
+}
+
+/// One hand-picked stretch of a message.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum InputSegment {
+    /// Text, split over the modes that make it smallest.
+    Auto { text: String },
+    /// The digits 0 to 9.
+    Numeric { text: String },
+    /// Digits, upper case letters, space and `$%*+-./:`.
+    Alphanumeric { text: String },
+    /// Characters of JIS X 0208, which is most Japanese text.
+    Kanji { text: String },
+    /// Characters of GB2312, which is most simplified Chinese text. The
+    /// mode is a Chinese national extension (GB/T 18284), not part of the
+    /// QR standard, and most readers outside China cannot read it.
+    Hanzi { text: String },
+    /// Bytes as they are. Readers take them as UTF-8 when they are valid
+    /// UTF-8, unless an `Eci` segment before them says otherwise.
+    Byte { bytes: Vec<u8> },
+    /// An Extended Channel Interpretation assignment number, 0 to 999999,
+    /// naming the character set of the `Byte` segments after it, for
+    /// example 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
+    Eci { assignment_number: u32 },
+}
+
+impl From<InputSegment> for generate::InputSegment {
+    fn from(segment: InputSegment) -> Self {
+        match segment {
+            InputSegment::Auto { text } => Self::Text(text),
+            InputSegment::Numeric { text } => Self::Numeric(text),
+            InputSegment::Alphanumeric { text } => Self::Alphanumeric(text),
+            InputSegment::Kanji { text } => Self::Kanji(text),
+            InputSegment::Hanzi { text } => Self::NonstandardHanzi(text),
+            InputSegment::Byte { bytes } => Self::Byte(bytes),
+            InputSegment::Eci { assignment_number } => Self::Eci(assignment_number),
+        }
+    }
+}
+
+fn segments(segments: Vec<InputSegment>) -> InputData {
+    InputData::Segments(segments.into_iter().map(Into::into).collect())
 }
 
 /// An image for the middle of a code, such as a logo. The modules it covers
@@ -180,13 +437,35 @@ pub struct QrOptions {
     /// level. The scheme, path, query and fragment are never changed.
     #[uniffi(default = true)]
     pub auto_capitalize_domain: bool,
-    /// Left out, it is `Rounded`.
+    /// How text is split into segments. Left out, it is `Optimal`.
+    #[uniffi(default = None)]
+    pub segmentation: Option<Segmentation>,
+    /// Write the bytes of text in another charset than UTF-8 when that
+    /// makes the code smaller or leaves room for a higher error correction
+    /// level, and declare the charset with an ECI. Off by default, because
+    /// many readers ignore ECIs and show such text as garbage. Needs
+    /// `Optimal` segmentation.
+    #[uniffi(default = false)]
+    pub auto_eci: bool,
+    /// Whether text may go in Kanji mode. Left out, it is `Auto`.
+    #[uniffi(default = None)]
+    pub kanji_mode: Option<KanjiMode>,
+    /// Marks the message as GS1 or AIM formatted data. Readers then report
+    /// a GS (0x1D) byte wherever the format has a field separator, so put
+    /// that byte in the data where one belongs.
+    #[uniffi(default = None)]
+    pub fnc1: Option<Fnc1>,
+    /// Makes the code one part of a message spread over several codes.
+    /// `QrCodeSequence` splits a message and gives every code its own, so
+    /// it ignores this.
+    #[uniffi(default = None)]
+    pub structured_append: Option<StructuredAppend>,
+    /// Left out, it is the `Rounded` style unchanged.
     #[uniffi(default = None)]
     pub style: Option<Style>,
-    /// Modules of background around the code. Left out, the style's own
-    /// padding is kept.
+    /// How the SVG is written.
     #[uniffi(default = None)]
-    pub background_padding: Option<f32>,
+    pub svg: Option<SvgOptions>,
     /// An image for the middle of the code.
     #[uniffi(default = None)]
     pub image: Option<Arc<CenterImage>>,
@@ -209,8 +488,13 @@ impl Default for QrOptions {
             min_version: 1,
             mask_pattern: None,
             auto_capitalize_domain: true,
+            segmentation: None,
+            auto_eci: false,
+            kanji_mode: None,
+            fnc1: None,
+            structured_append: None,
             style: None,
-            background_padding: None,
+            svg: None,
             image: None,
             max_image_size: DEFAULT_MAX_IMAGE_SIZE,
             image_margin: DEFAULT_IMAGE_MARGIN,
@@ -225,20 +509,6 @@ struct Request {
 }
 
 impl Request {
-    /// `input_json` is the complete input. An image given without an `image`
-    /// entry in it gets the same room `QrOptions` gives by default.
-    fn from_json(input_json: &str, image: Option<Arc<CenterImage>>) -> Result<Self, OqrError> {
-        let mut input: GenerateQrCodeInput = serde_json::from_str(input_json)
-            .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))?;
-        if image.is_some() && input.image.is_none() {
-            input.image = Some(ImageConfig::new(
-                DEFAULT_MAX_IMAGE_SIZE,
-                DEFAULT_IMAGE_MARGIN,
-            ));
-        }
-        Ok(Self { input, image })
-    }
-
     fn image_data(&self) -> Option<&ImageData> {
         self.image.as_deref().map(|image| &image.inner)
     }
@@ -262,15 +532,35 @@ impl QrOptions {
             .transpose()
             .map_err(OqrError::InvalidArgument)?;
         input.encoding.auto_capitalize_domain = self.auto_capitalize_domain;
+        input.encoding.segmentation = match self.segmentation {
+            Some(Segmentation::Uniform) => generate::Segmentation::Uniform,
+            Some(Segmentation::Optimal) | None => generate::Segmentation::Optimal,
+        };
+        input.encoding.auto_eci = self.auto_eci;
+        input.encoding.kanji_mode = match self.kanji_mode {
+            Some(KanjiMode::Never) => generate::KanjiMode::Never,
+            Some(KanjiMode::Auto) | None => generate::KanjiMode::Auto,
+        };
 
-        input.style = self.style.unwrap_or(Style::Rounded).into();
-        if let Some(background_padding) = self.background_padding {
-            if !background_padding.is_finite() || background_padding < 0.0 {
-                return Err(OqrError::InvalidArgument(format!(
-                    "The background padding must be zero or more modules, not {background_padding}"
-                )));
-            }
-            input.style.background_padding = background_padding;
+        input.fnc1 = self.fnc1.map(|fnc1| match fnc1 {
+            Fnc1::Gs1 => generate::Fnc1::Gs1,
+            Fnc1::Aim {
+                application_indicator,
+            } => generate::Fnc1::Aim(application_indicator),
+        });
+        input.structured_append = self.structured_append.map(|header| SequenceHeader {
+            index: header.index,
+            total: header.total,
+            parity: header.parity,
+        });
+
+        input.style = self.style.unwrap_or_default().try_into()?;
+        if let Some(svg) = self.svg {
+            input.svg = generate::SvgOptions {
+                with_overlay: svg.with_overlay,
+                minify: svg.minify,
+                assume_default_colors: svg.assume_default_colors,
+            };
         }
 
         if self.image.is_some() {
@@ -379,23 +669,13 @@ impl QrCode {
         Self::generate(&options.into_request(InputData::Bytes(bytes))?)
     }
 
-    /// Generates from the complete input as JSON, which reaches every
-    /// encoding and styling option: per part colors and corner radii,
-    /// hand-picked segments, FNC1, structured append.
-    ///
-    /// ```json
-    /// {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
-    /// ```
-    ///
-    /// `image` goes in the middle of the code, in the room the input's
-    /// `image` entry gives it: `{"maxImageSize": 1, "imageMargin": 0.05}`
-    /// when left out.
-    #[uniffi::constructor(default(image = None))]
-    pub fn from_json(
-        input_json: String,
-        image: Option<Arc<CenterImage>>,
+    /// Encodes hand-picked segments in the order given.
+    #[uniffi::constructor(default(options))]
+    pub fn from_segments(
+        segments: Vec<InputSegment>,
+        options: QrOptions,
     ) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&Request::from_json(&input_json, image)?)
+        Self::generate(&options.into_request(self::segments(segments))?)
     }
 
     /// The code as an SVG document in which one module is one unit.
@@ -507,17 +787,17 @@ impl QrCodeSequence {
         )
     }
 
-    /// Splits the message of the complete input as JSON, the one
-    /// `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
-    /// `structuredAppend` is ignored: every code gets its own. `image` goes
-    /// in the middle of every code.
-    #[uniffi::constructor(default(image = None))]
-    pub fn from_json(
-        input_json: String,
+    /// Splits hand-picked segments over `symbol_count` codes, 1 to 16.
+    #[uniffi::constructor(default(options))]
+    pub fn from_segments(
+        segments: Vec<InputSegment>,
         symbol_count: u8,
-        image: Option<Arc<CenterImage>>,
+        options: QrOptions,
     ) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&Request::from_json(&input_json, image)?, symbol_count)
+        Self::generate(
+            &options.into_request(self::segments(segments))?,
+            symbol_count,
+        )
     }
 
     /// The codes in the order scanners put them back together.
@@ -822,10 +1102,7 @@ impl Scanner {
         }
         let details = options.details;
         let opts = options.into_core();
-        scanned(
-            self.inner.scan_rgba(&pixels, width, height, &opts),
-            details,
-        )
+        scanned(self.inner.scan_rgba(&pixels, width, height, &opts), details)
     }
 
     /// Scans an image of 1 byte a pixel, such as the Y plane of a camera
@@ -912,10 +1189,23 @@ mod tests {
 
     #[test]
     fn scanned_codes_carry_their_metadata() {
-        let qr_code = QrCode::from_json(
-            r#"{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"#
-                .into(),
-            None,
+        let qr_code = QrCode::from_segments(
+            vec![
+                InputSegment::Numeric {
+                    text: "0109506000134352".into(),
+                },
+                InputSegment::Auto {
+                    text: "hello".into(),
+                },
+            ],
+            QrOptions {
+                fnc1: Some(Fnc1::Gs1),
+                style: Some(Style {
+                    base: Some(StyleBase::Square),
+                    ..Style::default()
+                }),
+                ..QrOptions::default()
+            },
         )
         .unwrap();
         let scanner = Scanner::new().unwrap();
@@ -972,9 +1262,14 @@ mod tests {
         // The data starts in the bottom right corner
         assert_eq!(role(size - 1, size - 1), 1000);
 
-        let aim = QrCode::from_json(
-            r#"{"data": {"text": "hello"}, "fnc1": {"aim": 37}}"#.into(),
-            None,
+        let aim = QrCode::new(
+            "hello".into(),
+            QrOptions {
+                fnc1: Some(Fnc1::Aim {
+                    application_indicator: 37,
+                }),
+                ..QrOptions::default()
+            },
         );
         let code = scan(&aim.unwrap(), true);
         assert_eq!(
@@ -1017,8 +1312,10 @@ mod tests {
                 min_version: 5,
                 mask_pattern: Some(3),
                 auto_capitalize_domain: false,
-                style: Some(Style::Rounded),
-                background_padding: Some(4.0),
+                style: Some(Style {
+                    background_padding: Some(4.0),
+                    ..Style::default()
+                }),
                 ..QrOptions::default()
             },
         )
@@ -1089,22 +1386,83 @@ mod tests {
     }
 
     #[test]
-    fn json_input_reaches_every_option() {
-        let qr_code = QrCode::from_json(
-            r##"{
-                "data": {"segments": [{"numeric": "0123456789"}]},
-                "encoding": {"errorCorrectionLevel": "quartile", "autoUpgradeErrorCorrectionLevel": false},
-                "style": {"base": "square", "backgroundPadding": 2, "modules": {"color": "#1d4ed8"}}
-            }"##
-            .into(),
-            None,
+    fn options_reach_every_part_of_the_generator() {
+        let qr_code = QrCode::from_segments(
+            vec![InputSegment::Numeric {
+                text: "0123456789".into(),
+            }],
+            QrOptions {
+                error_correction_level: Some(ErrorCorrectionLevel::Quartile),
+                auto_upgrade_error_correction_level: false,
+                style: Some(Style {
+                    base: Some(StyleBase::Square),
+                    background_padding: Some(2.0),
+                    modules: Some(ShapeStyle {
+                        color: Some("#1d4ed8".into()),
+                        ..ShapeStyle::default()
+                    }),
+                    ..Style::default()
+                }),
+                ..QrOptions::default()
+            },
         )
         .unwrap();
         assert_eq!(
             qr_code.error_correction_level(),
             ErrorCorrectionLevel::Quartile
         );
+        assert_eq!(
+            qr_code.details().segments[0].mode,
+            EncodedSegmentMode::Numeric
+        );
+        assert_eq!(qr_code.details().svg_size, 21.0 + 2.0 * 2.0);
         assert!(qr_code.svg().to_lowercase().contains("1d4ed8"));
+
+        let with = |options: QrOptions| QrCode::new("hello".into(), options).unwrap();
+        let header = StructuredAppend {
+            index: 1,
+            total: 3,
+            parity: 9,
+        };
+        let part = with(QrOptions {
+            structured_append: Some(header),
+            ..QrOptions::default()
+        });
+        assert_eq!(
+            part.details().segments[0].mode,
+            EncodedSegmentMode::StructuredAppend
+        );
+        let overlaid = with(QrOptions {
+            svg: Some(SvgOptions {
+                with_overlay: true,
+                ..SvgOptions::default()
+            }),
+            ..QrOptions::default()
+        });
+        assert!(overlaid.svg().len() > with(QrOptions::default()).svg().len());
+
+        let style = |style: Style| {
+            QrCode::new(
+                "hello".into(),
+                QrOptions {
+                    style: Some(style),
+                    ..QrOptions::default()
+                },
+            )
+        };
+        let bad_color = style(Style {
+            modules: Some(ShapeStyle {
+                color: Some("blue".into()),
+                ..ShapeStyle::default()
+            }),
+            ..Style::default()
+        });
+        assert!(matches!(bad_color, Err(OqrError::InvalidArgument(_))));
+        let bad_padding = style(Style {
+            background_padding: Some(-1.0),
+            ..Style::default()
+        });
+        assert!(matches!(bad_padding, Err(OqrError::InvalidArgument(_))));
 
         let png = qr_code.png(256).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
@@ -1143,9 +1501,14 @@ mod tests {
 
         let from_bytes = QrCodeSequence::from_bytes(vec![7; 40], 2, QrOptions::default()).unwrap();
         assert_eq!(from_bytes.symbols().len(), 2);
-        let from_json =
-            QrCodeSequence::from_json(r#"{"data": {"text": "hello there"}}"#.into(), 2, None);
-        assert_eq!(from_json.unwrap().symbols().len(), 2);
+        let from_segments = QrCodeSequence::from_segments(
+            vec![InputSegment::Auto {
+                text: "hello there".into(),
+            }],
+            2,
+            QrOptions::default(),
+        );
+        assert_eq!(from_segments.unwrap().symbols().len(), 2);
 
         let count =
             |symbol_count| QrCodeSequence::new("hello".into(), symbol_count, QrOptions::default());
@@ -1192,12 +1555,6 @@ mod tests {
             .scan_rgba(rgba(&qr_code, 600), 600, 600, ScanOptions::default())
             .unwrap();
         assert_eq!(codes[0].text, text);
-
-        let input_json = format!(
-            r#"{{"data": {{"text": "{text}"}}, "encoding": {{"errorCorrectionLevel": "high"}}}}"#
-        );
-        let from_json = QrCode::from_json(input_json.clone(), Some(logo.clone())).unwrap();
-        assert!(from_json.svg().contains("1d4ed8"));
 
         let sequence = QrCodeSequence::new(
             text.repeat(3),
@@ -1270,10 +1627,12 @@ mod tests {
             ..QrOptions::default()
         })));
         assert!(invalid(with(QrOptions {
-            background_padding: Some(f32::NAN),
+            style: Some(Style {
+                background_padding: Some(f32::NAN),
+                ..Style::default()
+            }),
             ..QrOptions::default()
         })));
-        assert!(invalid(QrCode::from_json("{}".into(), None)));
         assert!(matches!(
             QrCode::from_bytes(vec![0; 3000], QrOptions::default()),
             Err(OqrError::Generate(_))
@@ -1291,13 +1650,48 @@ mod tests {
             matches!(result, Err(OqrError::InvalidArgument(_)))
         };
         let opts = ScanOptions::default();
-        assert!(invalid(scanner.scan_rgba(vec![0; 399], 10, 10, opts.clone())));
+        assert!(invalid(scanner.scan_rgba(
+            vec![0; 399],
+            10,
+            10,
+            opts.clone()
+        )));
         assert!(invalid(scanner.scan_rgba(vec![], 0, 0, opts.clone())));
-        assert!(invalid(scanner.scan_gray(vec![0; 99], 10, 10, 10, opts.clone())));
-        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 9, opts.clone())));
-        assert!(invalid(scanner.scan_gray(vec![0; 117], 10, 10, 12, opts.clone())));
-        assert!(invalid(scanner.scan_gray(vec![0; 100], 10, 10, 0, opts.clone())));
-        assert!(invalid(scanner.scan_gray(vec![0; 16], 0, 4, 4, opts.clone())));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 99],
+            10,
+            10,
+            10,
+            opts.clone()
+        )));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 100],
+            10,
+            10,
+            9,
+            opts.clone()
+        )));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 117],
+            10,
+            10,
+            12,
+            opts.clone()
+        )));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 100],
+            10,
+            10,
+            0,
+            opts.clone()
+        )));
+        assert!(invalid(scanner.scan_gray(
+            vec![0; 16],
+            0,
+            4,
+            4,
+            opts.clone()
+        )));
         assert!(invalid(scanner.scan_gray(
             vec![0; 16],
             u32::MAX,

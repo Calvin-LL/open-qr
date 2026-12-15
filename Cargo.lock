@@ -1606,7 +1606,6 @@ name = "oqr-uniffi"
 version = "0.1.0"
 dependencies = [
  "oqr",
- "serde_json",
  "thiserror 2.0.21",
  "uniffi",
 ]

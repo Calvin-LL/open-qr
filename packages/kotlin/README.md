@@ -42,8 +42,7 @@ val qrCode = QrCode(
     "https://example.com/menu",
     QrOptions(
         errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
-        style = Style.SQUARE,
-        backgroundPadding = 2f,
+        style = Style(base = StyleBase.SQUARE, backgroundPadding = 2f),
     ),
 )
 ```
@@ -55,21 +54,27 @@ val qrCode = QrCode(
 | `minVersion`           | `1`        | The smallest version to use, 1 to 40                         |
 | `maskPattern`             | best score | The mask pattern, 0 to 7                                     |
 | `autoCapitalizeDomain` | `true` | Uppercase the URL host when it improves size or error correction |
-| `style`                | `ROUNDED`  | `ROUNDED` or `SQUARE`                                        |
-| `backgroundPadding`            | the style's | Modules of background around the code                        |
+| `segmentation` | `OPTIMAL` | `OPTIMAL` mixes modes for the fewest bits, `UNIFORM` uses one segment |
+| `autoEci` | `false` | Use a smaller charset than UTF-8, declared with an ECI, when it improves size or error correction. Many readers ignore ECIs |
+| `kanjiMode` | `AUTO` | `NEVER` keeps Japanese text as UTF-8 bytes |
+| `fnc1` | `null` | `Fnc1.Gs1` for GS1 data, `Fnc1.Aim(indicator)` for an AIM format |
+| `structuredAppend` | `null` | A `StructuredAppend` header, to make the code one part of a sequence by hand |
+| `style` | `Style()` | A `Style`: a base and what to change in it |
+| `svg` | `SvgOptions()` | `withOverlay`, `minify` and `assumeDefaultColors` |
 
-`QrCode(bytes)` encodes a `ByteArray` as it is. `QrCode.fromJson(json)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append).
+`QrCode(bytes)` encodes a `ByteArray` as it is, and `QrCode(segments)` a list of `InputSegment` in the order given: `Auto`, `Numeric`, `Alphanumeric`, `Kanji` and `Hanzi` take text, `Byte` takes bytes and `Eci` an assignment number.
 
-A style in JSON starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes:
+A `Style` starts from a `base` (`StyleBase.ROUNDED`, the default, or `StyleBase.SQUARE`) and names only what it changes:
 
 ```kotlin
 // the default rounded style, with blue modules
-QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"modules": {"color": "#1d4ed8"}}}""")
-// a plain square code with one rounded corner on each finder
-QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"base": "square", "finderOuter": {"topLeftRadius": 2.8}}}""")
+val blue = Style(modules = ShapeStyle(color = "#1d4ed8"))
+// a plain square code, with one corner of each finder rounded
+val roundedFinders =
+    Style(base = StyleBase.SQUARE, finderOuter = RotatingShapeStyle(topLeftRadius = 2.8f, rotate = true))
 ```
 
-The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
+The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a hex `color` and four corner radii in modules. The finder and alignment parts take a `RotatingShapeStyle`, which adds `rotate`. A style also has `modulesNeighborStyle`, `backgroundPadding` and `roundBottomRight`. Anything left out keeps the base's value.
 
 `QrCodeSequence` splits one message over up to 16 codes of the same version with Structured Append. It takes the number of codes after the message and is a `List<QrCode>`:
 
@@ -101,7 +106,7 @@ val qr = QrCode(
 )
 ```
 
-`QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it and `QrCode.fromJson(json, logo)` takes the image next to the JSON input.
+`QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it.
 
 ## Scan camera frames
 

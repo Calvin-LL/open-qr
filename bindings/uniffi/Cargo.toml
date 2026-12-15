@@ -26,6 +26,5 @@ cli = ["uniffi/cli"]
 
 [dependencies]
 oqr = { workspace = true, features = ["generate", "scan", "metadata", "charsets"] }
-serde_json = "1.0.157"
 thiserror = "2.0.21"
 uniffi = "0.33.0"

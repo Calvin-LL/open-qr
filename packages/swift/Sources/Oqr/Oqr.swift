@@ -119,8 +119,220 @@ public final class CenterImage: Sendable {
 
 /// One generated QR code. Take it as `svg`, `png(size:)` or `matrix`.
 public final class QRCode: Sendable, CustomStringConvertible {
-    /// A ready-made way to draw a code: `.rounded` or `.square`.
-    public typealias Style = OqrBindings.Style
+    /// How text is split into segments: `.optimal` for the fewest bits,
+    /// `.uniform` for one segment.
+    public typealias Segmentation = OqrBindings.Segmentation
+
+    /// Whether text may use Kanji mode: `.auto` or `.never`.
+    public typealias KanjiMode = OqrBindings.KanjiMode
+
+    /// One hand-picked stretch of a message. An array of them is encoded in
+    /// the order given.
+    public enum InputSegment: Equatable, Sendable {
+        /// Text, split over the modes that make it smallest.
+        case auto(String)
+        /// The digits 0 to 9.
+        case numeric(String)
+        /// Digits, upper case letters, space and `$%*+-./:`.
+        case alphanumeric(String)
+        /// Characters of JIS X 0208, which is most Japanese text.
+        case kanji(String)
+        /// Characters of GB2312, which is most simplified Chinese text. The
+        /// mode is a Chinese national extension (GB/T 18284), not part of
+        /// the QR standard, and most readers outside China cannot read it.
+        case hanzi(String)
+        /// Bytes as they are. Readers take them as UTF-8 when they are valid
+        /// UTF-8, unless an `eci` segment before them says otherwise.
+        case byte(Data)
+        /// An Extended Channel Interpretation assignment number, 0 to
+        /// 999999, naming the character set of the `byte` segments after it:
+        /// 26 for UTF-8, 3 for ISO-8859-1, 20 for Shift JIS.
+        case eci(Int)
+
+        func bindings() throws -> OqrBindings.InputSegment {
+            switch self {
+            case .auto(let text): return .auto(text: text)
+            case .numeric(let text): return .numeric(text: text)
+            case .alphanumeric(let text): return .alphanumeric(text: text)
+            case .kanji(let text): return .kanji(text: text)
+            case .hanzi(let text): return .hanzi(text: text)
+            case .byte(let bytes): return .byte(bytes: bytes)
+            case .eci(let assignmentNumber):
+                return .eci(assignmentNumber: try narrow(assignmentNumber, "ECI assignment number"))
+            }
+        }
+    }
+
+    /// What to change in how one part of a code is drawn. A property left
+    /// `nil` keeps the value of the base style.
+    public struct ShapeStyle: Equatable, Sendable {
+        /// A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+        public var color: String?
+        /// The corner radii, in modules.
+        public var topLeftRadius: Double?
+        public var topRightRadius: Double?
+        public var bottomRightRadius: Double?
+        public var bottomLeftRadius: Double?
+
+        public init(
+            color: String? = nil,
+            topLeftRadius: Double? = nil,
+            topRightRadius: Double? = nil,
+            bottomRightRadius: Double? = nil,
+            bottomLeftRadius: Double? = nil
+        ) {
+            self.color = color
+            self.topLeftRadius = topLeftRadius
+            self.topRightRadius = topRightRadius
+            self.bottomRightRadius = bottomRightRadius
+            self.bottomLeftRadius = bottomLeftRadius
+        }
+
+        var bindings: OqrBindings.ShapeStyle {
+            OqrBindings.ShapeStyle(
+                color: color,
+                topLeftRadius: topLeftRadius.map(Float.init),
+                topRightRadius: topRightRadius.map(Float.init),
+                bottomRightRadius: bottomRightRadius.map(Float.init),
+                bottomLeftRadius: bottomLeftRadius.map(Float.init))
+        }
+    }
+
+    /// A `ShapeStyle` for the finders and the alignment patterns.
+    public struct RotatingShapeStyle: Equatable, Sendable {
+        /// A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
+        public var color: String?
+        /// The corner radii, in modules.
+        public var topLeftRadius: Double?
+        public var topRightRadius: Double?
+        public var bottomRightRadius: Double?
+        public var bottomLeftRadius: Double?
+        /// Turn the shape with the corner of the code it is in, so that the
+        /// same corner of every finder points outward.
+        public var rotates: Bool?
+
+        public init(
+            color: String? = nil,
+            topLeftRadius: Double? = nil,
+            topRightRadius: Double? = nil,
+            bottomRightRadius: Double? = nil,
+            bottomLeftRadius: Double? = nil,
+            rotates: Bool? = nil
+        ) {
+            self.color = color
+            self.topLeftRadius = topLeftRadius
+            self.topRightRadius = topRightRadius
+            self.bottomRightRadius = bottomRightRadius
+            self.bottomLeftRadius = bottomLeftRadius
+            self.rotates = rotates
+        }
+
+        var bindings: OqrBindings.RotatingShapeStyle {
+            OqrBindings.RotatingShapeStyle(
+                color: color,
+                topLeftRadius: topLeftRadius.map(Float.init),
+                topRightRadius: topRightRadius.map(Float.init),
+                bottomRightRadius: bottomRightRadius.map(Float.init),
+                bottomLeftRadius: bottomLeftRadius.map(Float.init),
+                rotate: rotates)
+        }
+    }
+
+    /// How each part of a code is drawn: a base style and what to change in
+    /// it.
+    public struct Style: Equatable, Sendable {
+        /// A ready-made style to start from: `.rounded` or `.square`.
+        public typealias Base = OqrBindings.StyleBase
+
+        /// How modules that touch are drawn: `.individual`,
+        /// `.combinedCurved` or `.combinedFlat`.
+        public typealias ModuleNeighborStyle = OqrBindings.ModuleNeighborStyle
+
+        public var base: Base
+        /// The outer ring of the three finders.
+        public var finderOuter: RotatingShapeStyle?
+        /// The dot in the middle of the three finders.
+        public var finderInner: RotatingShapeStyle?
+        /// The outer ring of the alignment patterns.
+        public var alignmentOuter: RotatingShapeStyle?
+        /// The dot in the middle of the alignment patterns.
+        public var alignmentInner: RotatingShapeStyle?
+        /// The outer ring of the alignment pattern in the middle of the code.
+        public var alignmentCenterOuter: ShapeStyle?
+        /// The dot of the alignment pattern in the middle of the code.
+        public var alignmentCenterInner: ShapeStyle?
+        public var modules: ShapeStyle?
+        public var modulesNeighborStyle: ModuleNeighborStyle?
+        public var background: ShapeStyle?
+        /// Modules of background around the code.
+        public var backgroundPadding: Double?
+        /// Leave out the modules of the bottom right corner that a rounded
+        /// finder would have left out had there been one.
+        public var roundsBottomRight: Bool?
+
+        public init(
+            base: Base = .rounded,
+            finderOuter: RotatingShapeStyle? = nil,
+            finderInner: RotatingShapeStyle? = nil,
+            alignmentOuter: RotatingShapeStyle? = nil,
+            alignmentInner: RotatingShapeStyle? = nil,
+            alignmentCenterOuter: ShapeStyle? = nil,
+            alignmentCenterInner: ShapeStyle? = nil,
+            modules: ShapeStyle? = nil,
+            modulesNeighborStyle: ModuleNeighborStyle? = nil,
+            background: ShapeStyle? = nil,
+            backgroundPadding: Double? = nil,
+            roundsBottomRight: Bool? = nil
+        ) {
+            self.base = base
+            self.finderOuter = finderOuter
+            self.finderInner = finderInner
+            self.alignmentOuter = alignmentOuter
+            self.alignmentInner = alignmentInner
+            self.alignmentCenterOuter = alignmentCenterOuter
+            self.alignmentCenterInner = alignmentCenterInner
+            self.modules = modules
+            self.modulesNeighborStyle = modulesNeighborStyle
+            self.background = background
+            self.backgroundPadding = backgroundPadding
+            self.roundsBottomRight = roundsBottomRight
+        }
+
+        var bindings: OqrBindings.Style {
+            OqrBindings.Style(
+                base: base,
+                finderOuter: finderOuter?.bindings,
+                finderInner: finderInner?.bindings,
+                alignmentOuter: alignmentOuter?.bindings,
+                alignmentInner: alignmentInner?.bindings,
+                alignmentCenterOuter: alignmentCenterOuter?.bindings,
+                alignmentCenterInner: alignmentCenterInner?.bindings,
+                modules: modules?.bindings,
+                modulesNeighborStyle: modulesNeighborStyle,
+                background: background?.bindings,
+                backgroundPadding: backgroundPadding.map(Float.init),
+                roundBottomRight: roundsBottomRight)
+        }
+    }
+
+    /// How the SVG is written.
+    public struct SVGOptions: Equatable, Sendable {
+        /// Add a transparent overlay that names every part of the code.
+        public var includesOverlay: Bool
+        public var minifies: Bool
+        /// Leave out the fill and stroke of shapes drawn in the SVG
+        /// defaults, black fill and no stroke.
+        public var assumesDefaultColors: Bool
+
+        public init(
+            includesOverlay: Bool = false, minifies: Bool = false,
+            assumesDefaultColors: Bool = false
+        ) {
+            self.includesOverlay = includesOverlay
+            self.minifies = minifies
+            self.assumesDefaultColors = assumesDefaultColors
+        }
+    }
 
     /// How to encode and draw a code. Every property has a default.
     public struct Options: Sendable {
@@ -137,10 +349,19 @@ public final class QRCode: Sendable, CustomStringConvertible {
         /// Write the host of a URL in upper case when that makes the code
         /// smaller or sturdier.
         public var autoCapitalizesDomain: Bool
+        public var segmentation: Segmentation
+        /// Write the bytes of text in a smaller charset than UTF-8, declared
+        /// with an ECI, when that makes the code smaller or sturdier. Many
+        /// readers ignore ECIs and show such text as garbage.
+        public var usesAutoECI: Bool
+        public var kanjiMode: KanjiMode
+        /// Marks the message as GS1 or AIM formatted data.
+        public var fnc1: FNC1?
+        /// Makes the code one part of a message spread over several codes.
+        /// `QRCodeSequence` ignores it.
+        public var structuredAppend: StructuredAppend?
         public var style: Style
-        /// Modules of background around the code, or `nil` for the style's
-        /// own.
-        public var backgroundPadding: Double?
+        public var svg: SVGOptions
         /// An image for the middle of the code.
         public var image: CenterImage?
         /// The widest the image may be, as a fraction of the code's width, 0
@@ -156,8 +377,13 @@ public final class QRCode: Sendable, CustomStringConvertible {
             minVersion: Int = 1,
             maskPattern: Int? = nil,
             autoCapitalizesDomain: Bool = true,
-            style: Style = .rounded,
-            backgroundPadding: Double? = nil,
+            segmentation: Segmentation = .optimal,
+            usesAutoECI: Bool = false,
+            kanjiMode: KanjiMode = .auto,
+            fnc1: FNC1? = nil,
+            structuredAppend: StructuredAppend? = nil,
+            style: Style = Style(),
+            svg: SVGOptions = SVGOptions(),
             image: CenterImage? = nil,
             maxImageSize: Double = 1,
             imageMargin: Double = 0.05
@@ -167,22 +393,46 @@ public final class QRCode: Sendable, CustomStringConvertible {
             self.minVersion = minVersion
             self.maskPattern = maskPattern
             self.autoCapitalizesDomain = autoCapitalizesDomain
+            self.segmentation = segmentation
+            self.usesAutoECI = usesAutoECI
+            self.kanjiMode = kanjiMode
+            self.fnc1 = fnc1
+            self.structuredAppend = structuredAppend
             self.style = style
-            self.backgroundPadding = backgroundPadding
+            self.svg = svg
             self.image = image
             self.maxImageSize = maxImageSize
             self.imageMargin = imageMargin
         }
 
         func bindings() throws -> OqrBindings.QrOptions {
-            OqrBindings.QrOptions(
+            let nativeFnc1: OqrBindings.Fnc1?
+            switch fnc1 {
+            case nil: nativeFnc1 = nil
+            case .gs1: nativeFnc1 = .gs1
+            case .aim(let applicationIndicator):
+                nativeFnc1 = .aim(
+                    applicationIndicator: try narrow(applicationIndicator, "application indicator"))
+            }
+            return OqrBindings.QrOptions(
                 errorCorrectionLevel: errorCorrectionLevel,
                 autoUpgradeErrorCorrectionLevel: autoUpgradesErrorCorrectionLevel,
                 minVersion: try narrow(minVersion, "smallest version"),
                 maskPattern: try maskPattern.map { try narrow($0, "mask pattern") },
                 autoCapitalizeDomain: autoCapitalizesDomain,
-                style: style,
-                backgroundPadding: backgroundPadding.map(Float.init),
+                segmentation: segmentation,
+                autoEci: usesAutoECI,
+                kanjiMode: kanjiMode,
+                fnc1: nativeFnc1,
+                structuredAppend: try structuredAppend.map {
+                    OqrBindings.StructuredAppend(
+                        index: try narrow($0.index, "index"), total: try narrow($0.total, "total"),
+                        parity: try narrow($0.parity, "parity"))
+                },
+                style: style.bindings,
+                svg: OqrBindings.SvgOptions(
+                    withOverlay: svg.includesOverlay, minify: svg.minifies,
+                    assumeDefaultColors: svg.assumesDefaultColors),
                 image: image?.bindings,
                 maxImageSize: Float(maxImageSize),
                 imageMargin: Float(imageMargin)
@@ -230,14 +480,11 @@ public final class QRCode: Sendable, CustomStringConvertible {
         self.init(try native { try OqrBindings.QrCode.fromBytes(bytes: data, options: options) })
     }
 
-    /// Generates from the library's complete input as JSON, which reaches
-    /// every encoding and styling option. `image` goes in the middle of the
-    /// code.
-    public convenience init(json: String, image: CenterImage? = nil) throws {
+    /// Encodes `segments` in the order given.
+    public convenience init(_ segments: [InputSegment], options: Options = Options()) throws {
+        let (segments, options) = (try segments.map { try $0.bindings() }, try options.bindings())
         self.init(
-            try native {
-                try OqrBindings.QrCode.fromJson(inputJson: json, image: image?.bindings)
-            })
+            try native { try OqrBindings.QrCode.fromSegments(segments: segments, options: options) })
     }
 
     /// The code as an SVG document in which one module is one unit.
@@ -316,14 +563,18 @@ public struct QRCodeSequence: RandomAccessCollection, Sendable {
             })
     }
 
-    /// Splits the message of the library's complete input as JSON over
-    /// `count` codes.
-    public init(json: String, count: Int, image: CenterImage? = nil) throws {
-        let count: UInt8 = try narrow(count, "count")
+    /// Splits `segments` over `count` codes, 1 to 16.
+    public init(
+        _ segments: [QRCode.InputSegment], count: Int, options: QRCode.Options = QRCode.Options()
+    ) throws {
+        let (count, options): (UInt8, OqrBindings.QrOptions) = (
+            try narrow(count, "count"), try options.bindings()
+        )
+        let segments = try segments.map { try $0.bindings() }
         self.init(
             try native {
-                try OqrBindings.QrCodeSequence.fromJson(
-                    inputJson: json, symbolCount: count, image: image?.bindings)
+                try OqrBindings.QrCodeSequence.fromSegments(
+                    segments: segments, symbolCount: count, options: options)
             })
     }
 
