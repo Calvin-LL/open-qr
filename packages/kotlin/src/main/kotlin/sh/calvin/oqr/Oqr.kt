@@ -230,10 +230,6 @@ class QrCode internal constructor(private val ffi: FfiQrCode) : AutoCloseable {
     val version: Int
         get() = ffi.version().toInt()
 
-    /** Number of modules along one side, without the padding. */
-    val size: Int
-        get() = ffi.moduleCount().toInt()
-
     /** The level the code ended up with, which is higher than the one asked for when the version had room to spare. */
     val errorCorrectionLevel: ErrorCorrectionLevel
         get() = ffi.errorCorrectionLevel()
@@ -258,7 +254,7 @@ class QrCode internal constructor(private val ffi: FfiQrCode) : AutoCloseable {
     override fun close() = ffi.close()
 
     override fun toString(): String =
-        "QrCode(version=$version, size=$size, errorCorrectionLevel=$errorCorrectionLevel)"
+        "QrCode(version=$version, errorCorrectionLevel=$errorCorrectionLevel)"
 
     companion object {
         /**
@@ -310,15 +306,6 @@ private constructor(
                 }
             )
     }
-}
-
-/**
- * The largest fraction of the code's width that [image] can take at exactly
- * [version] with the code still scanning. [json] is the input
- * [QrCode.fromJson] takes.
- */
-fun probeImageSize(json: String, version: Int, image: CenterImage): Float = native {
-    sh.calvin.oqr.ffi.probeImageSize(json, version.toUByteChecked("version"), image.ffi)
 }
 
 /** A position in the scanned image, in pixels from its top left corner. */

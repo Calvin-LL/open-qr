@@ -26,7 +26,7 @@ qr.matrix    # the modules themselves, to draw the code your own way
 
 `qr.matrix` is a `BitMatrix`. Iterating it gives the rows as lists of `bool`, `True` for a dark module, so `list(qr.matrix)` and `numpy.array(list(qr.matrix))` both work. `matrix.is_dark(x, y)` reads one module and `print(matrix)` draws the code in a terminal.
 
-`qr.version`, `qr.size` (modules along one side), `qr.error_correction_level` and `qr.mask_pattern` describe the code. `qr.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
+`qr.version`, `qr.error_correction_level` and `qr.mask_pattern` describe the code. `qr.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
 
 Options are keyword arguments. Pass `bytes` instead of a `str` to encode them as they are.
 
@@ -84,7 +84,7 @@ qr = oqr.QrCode(
 )
 ```
 
-`CenterImage.from_url` links an image instead of inlining it, `QrCode.from_json(input, image=logo)` takes the image next to the full input, and `oqr.probe_image_size(input, version, logo)` reports how large the image can be at a given version.
+`CenterImage.from_url` links an image instead of inlining it and `QrCode.from_json(input, image=logo)` takes the image next to the full input.
 
 ### A message over several codes
 

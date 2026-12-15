@@ -42,15 +42,15 @@ final class RoundTripTests: XCTestCase {
         let qrCode = try QRCode("hi")
         XCTAssertTrue(qrCode.svg.hasPrefix("<svg"))
         XCTAssertEqual(qrCode.version, 1)
-        XCTAssertEqual(qrCode.size, 21)
+        XCTAssertEqual(qrCode.matrix.size, 21)
         XCTAssertTrue((0..<8).contains(qrCode.maskPattern))
-        XCTAssertTrue(qrCode.description.hasPrefix("QRCode(version: 1, size: 21"))
+        XCTAssertTrue(qrCode.description.hasPrefix("QRCode(version: 1, "))
     }
 
     func testMatrix() throws {
         let qrCode = try QRCode("hello from a matrix")
         let matrix = qrCode.matrix
-        XCTAssertEqual(matrix.size, qrCode.size)
+        XCTAssertEqual(matrix.size, 17 + 4 * qrCode.version)
         // A corner of a finder, and the ring of light modules inside it
         XCTAssertTrue(matrix[0, 0])
         XCTAssertFalse(matrix[1, 1])
@@ -205,7 +205,7 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(details.segments.map(\.mode), [.numeric, .byte])
         XCTAssertEqual(details.segments[0].text, "0123456789012345")
         XCTAssertEqual(details.segments[0].bitCount, 68)
-        XCTAssertEqual(details.svgSize, Double(qrCode.size) + 3)
+        XCTAssertEqual(details.svgSize, Double(qrCode.matrix.size) + 3)
     }
 
     func testScanDetails() throws {
@@ -247,8 +247,6 @@ final class RoundTripTests: XCTestCase {
             #"{"data": {"text": "\#(text)"}, "encoding": {"errorCorrectionLevel": "high"}}"#
         let fromJson = try QRCode(json: json, image: logo)
         XCTAssertTrue(fromJson.svg.contains("1d4ed8"))
-        let fraction = try logo.largestFraction(inCodeFromJSON: json, version: fromJson.version)
-        XCTAssertTrue(fraction > 0 && fraction <= 1)
 
         let linked = try CenterImage(
             url: XCTUnwrap(URL(string: "https://example.com/logo.png")), width: 40, height: 40)

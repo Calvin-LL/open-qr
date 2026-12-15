@@ -65,15 +65,15 @@ def test_defaults() -> None:
     qr_code = oqr.QrCode("hi")
     assert qr_code.svg.startswith("<svg")
     assert qr_code.version == 1
-    assert qr_code.size == 21
+    assert qr_code.matrix.size == 21
     assert 0 <= qr_code.mask_pattern < 8
-    assert repr(qr_code).startswith("QrCode(version=1, size=21")
+    assert repr(qr_code).startswith("QrCode(version=1, ")
 
 
 def test_matrix(scanner: oqr.Scanner) -> None:
     qr_code = oqr.QrCode("hello from a matrix")
     matrix = qr_code.matrix
-    size = qr_code.size
+    size = 17 + 4 * qr_code.version
     assert len(matrix) == matrix.size == size
     rows = list(matrix)
     assert [len(row) for row in rows] == [size] * size
@@ -232,7 +232,7 @@ def test_generated_details() -> None:
     assert details.segments[0] == oqr.EncodedSegment(
         oqr.EncodedSegmentMode.NUMERIC, "0123456789012345", 68
     )
-    assert details.svg_size == qr_code.size + 3
+    assert details.svg_size == qr_code.matrix.size + 3
 
 
 def test_scan_details(scanner: oqr.Scanner) -> None:
@@ -289,7 +289,6 @@ def test_center_image(scanner: oqr.Scanner) -> None:
     input = {"data": {"text": text}, "encoding": {"errorCorrectionLevel": "high"}}
     from_json = oqr.QrCode.from_json(input, image=logo)
     assert "1d4ed8" in from_json.svg
-    assert 0 < oqr.probe_image_size(input, from_json.version, logo) <= 1
 
     linked = oqr.CenterImage.from_url("https://example.com/logo.png", 40, 40)
     with_link = oqr.QrCode(text, error_correction_level=high, image=linked)

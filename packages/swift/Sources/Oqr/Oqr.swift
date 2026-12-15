@@ -115,17 +115,6 @@ public final class CenterImage: Sendable {
                 url: url.absoluteString, width: width, height: height, alpha: alpha)
         }
     }
-
-    /// The largest fraction of the code's width this image can take at
-    /// exactly `version` with the code still scanning. `json` is the input
-    /// `QRCode(json:)` takes.
-    public func largestFraction(inCodeFromJSON json: String, version: Int) throws -> Double {
-        let version: UInt8 = try narrow(version, "version")
-        return Double(
-            try native {
-                try OqrBindings.probeImageSize(inputJson: json, version: version, image: bindings)
-            })
-    }
 }
 
 /// One generated QR code. Take it as `svg`, `png(size:)` or `matrix`.
@@ -261,9 +250,6 @@ public final class QRCode: Sendable, CustomStringConvertible {
     /// The symbol version, 1 to 40.
     public var version: Int { Int(bindings.version()) }
 
-    /// Number of modules along one side, without the padding.
-    public var size: Int { Int(bindings.moduleCount()) }
-
     /// The level the code ended up with, which is higher than the one asked
     /// for when the version had room to spare.
     public var errorCorrectionLevel: ErrorCorrectionLevel { bindings.errorCorrectionLevel() }
@@ -288,7 +274,7 @@ public final class QRCode: Sendable, CustomStringConvertible {
     }
 
     public var description: String {
-        "QRCode(version: \(version), size: \(size), errorCorrectionLevel: \(errorCorrectionLevel))"
+        "QRCode(version: \(version), errorCorrectionLevel: \(errorCorrectionLevel))"
     }
 }
 

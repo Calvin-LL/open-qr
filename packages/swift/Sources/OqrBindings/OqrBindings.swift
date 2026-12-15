@@ -3496,22 +3496,6 @@ fileprivate struct FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffe
         return seq
     }
 }
-/**
- * The largest fraction of the code's width, without its padding, that
- * `image` can take at exactly `version` (1 to 40) with the code still
- * scanning. `input_json` is the input `QrCode.from_json` takes. Its styling
- * that only changes the look is ignored.
- */
-public func probeImageSize(inputJson: String, version: UInt8, image: CenterImage)throws  -> Float  {
-    return try  FfiConverterFloat.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
-        uniffiCallStatus in
-    uniffi_oqr_ffi_fn_func_probe_image_size(
-        FfiConverterString.lower(inputJson),
-        FfiConverterUInt8.lower(version),
-        FfiConverterTypeCenterImage_lower(image),uniffiCallStatus
-    )
-})
-}
 
 private enum InitializationResult {
     case ok
@@ -3527,9 +3511,6 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_oqr_ffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
-    }
-    if (uniffi_oqr_ffi_checksum_func_probe_image_size() != 21980) {
-        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_details() != 58668) {
         return InitializationResult.apiChecksumMismatch

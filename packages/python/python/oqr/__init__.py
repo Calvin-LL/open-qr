@@ -48,7 +48,6 @@ __all__ = [
     "SegmentMode",
     "StructuredAppend",
     "Style",
-    "probe_image_size",
 ]
 
 T = TypeVar("T")
@@ -288,11 +287,6 @@ class QrCode:
         return self._native.version()
 
     @property
-    def size(self) -> int:
-        """Number of modules along one side, without the padding."""
-        return self._native.module_count()
-
-    @property
     def error_correction_level(self) -> ErrorCorrectionLevel:
         """The level the code ended up with, which is higher than the one
         asked for when the version had room to spare."""
@@ -315,7 +309,7 @@ class QrCode:
 
     def __repr__(self) -> str:
         level = self.error_correction_level.name
-        return f"QrCode(version={self.version}, size={self.size}, error_correction_level={level})"
+        return f"QrCode(version={self.version}, error_correction_level={level})"
 
 
 class QrCodeSequence(Sequence[QrCode]):
@@ -390,13 +384,6 @@ class QrCodeSequence(Sequence[QrCode]):
 
     def __len__(self) -> int:
         return len(self._codes)
-
-
-def probe_image_size(input: str | Mapping[str, Any], version: int, image: CenterImage) -> float:
-    """The largest fraction of the code's width that ``image`` can take at
-    exactly ``version`` with the code still scanning. ``input`` is what
-    ``QrCode.from_json`` takes."""
-    return _call(_native.probe_image_size, _json(input), version, image._native)
 
 
 class Point(NamedTuple):

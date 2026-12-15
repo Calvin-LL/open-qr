@@ -33,7 +33,7 @@ val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
 
 `matrix[x, y]` is `true` for a dark module, `matrix.size` is the number of modules along one side and `matrix.rows()` returns them all.
 
-`qrCode.version`, `qrCode.size`, `qrCode.errorCorrectionLevel` and `qrCode.maskPattern` describe the code. `qrCode.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
+`qrCode.version`, `qrCode.errorCorrectionLevel` and `qrCode.maskPattern` describe the code. `qrCode.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
 
 oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `autoCapitalizeDomain = false` in `QrOptions`. Other fields keep their defaults.
 
@@ -101,7 +101,7 @@ val qr = QrCode(
 )
 ```
 
-`QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it, `QrCode.fromJson(json, logo)` takes the image next to the JSON input, and `probeImageSize(json, version, logo)` reports how large the image can be at a given version.
+`QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it and `QrCode.fromJson(json, logo)` takes the image next to the JSON input.
 
 ## Scan camera frames
 

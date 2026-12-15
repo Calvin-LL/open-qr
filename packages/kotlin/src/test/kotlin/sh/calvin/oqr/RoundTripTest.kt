@@ -42,9 +42,9 @@ class RoundTripTest {
         QrCode("hi").use { qrCode ->
             assertTrue(qrCode.svg.startsWith("<svg"))
             assertEquals(1, qrCode.version)
-            assertEquals(21, qrCode.size)
+            assertEquals(21, qrCode.matrix.size)
             assertTrue(qrCode.maskPattern in 0..7)
-            assertTrue(qrCode.toString().startsWith("QrCode(version=1, size=21"))
+            assertTrue(qrCode.toString().startsWith("QrCode(version=1, "))
         }
     }
 
@@ -52,7 +52,7 @@ class RoundTripTest {
     fun matrix() {
         val qrCode = QrCode("hello from a matrix")
         val matrix = qrCode.matrix
-        assertEquals(qrCode.size, matrix.size)
+        assertEquals(17 + 4 * qrCode.version, matrix.size)
         // A corner of a finder, and the ring of light modules inside it
         assertTrue(matrix[0, 0])
         assertFalse(matrix[1, 1])
@@ -212,7 +212,7 @@ class RoundTripTest {
             EncodedSegment(EncodedSegmentMode.NUMERIC, "0123456789012345", 68),
             details.segments[0],
         )
-        assertEquals(qrCode.size + 3f, details.svgSize)
+        assertEquals(qrCode.matrix.size + 3f, details.svgSize)
     }
 
     @Test
@@ -263,8 +263,6 @@ class RoundTripTest {
         val json = """{"data": {"text": "$text"}, "encoding": {"errorCorrectionLevel": "high"}}"""
         val fromJson = QrCode.fromJson(json, logo)
         assertTrue(fromJson.svg.contains("1d4ed8"))
-        val fraction = probeImageSize(json, fromJson.version, logo)
-        assertTrue(fraction > 0f && fraction <= 1f)
 
         val linked = CenterImage.fromUrl("https://example.com/logo.png", 40, 40)
         val withLink =

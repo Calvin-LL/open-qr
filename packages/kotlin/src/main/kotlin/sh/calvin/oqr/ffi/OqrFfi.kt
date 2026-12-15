@@ -733,8 +733,6 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_oqr_ffi_checksum_func_probe_image_size(
-    ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_details(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level(
@@ -856,8 +854,6 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_oqr_ffi_fn_method_scanner_scan_rgba(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_oqr_ffi_fn_func_probe_image_size(`inputJson`: RustBuffer.ByValue,`version`: Byte,`image`: Long,uniffi_out_err: Pointer, 
-    ): Float
     external fun ffi_oqr_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -977,9 +973,6 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_oqr_ffi_checksum_func_probe_image_size() and 0xFFFF) != 21980) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_details() and 0xFFFF) != 58668) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -4445,24 +4438,4 @@ public object FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer<Lis
         }
     }
 }
-        /**
-         * The largest fraction of the code's width, without its padding, that
-         * `image` can take at exactly `version` (1 to 40) with the code still
-         * scanning. `input_json` is the input `QrCode.from_json` takes. Its styling
-         * that only changes the look is ignored.
-         */
-    @Throws(OqrException::class) fun `probeImageSize`(`inputJson`: kotlin.String, `version`: kotlin.UByte, `image`: CenterImage): kotlin.Float {
-            return FfiConverterFloat.lift(
-    uniffiRustCallWithError(OqrException) { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_func_probe_image_size(
-    
-        
-        FfiConverterString.lower(`inputJson`),
-        FfiConverterUByte.lower(`version`),
-        FfiConverterTypeCenterImage.lower(`image`),_status)
-}
-    )
-    }
-    
-
 
