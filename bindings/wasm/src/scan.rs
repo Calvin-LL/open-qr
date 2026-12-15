@@ -59,6 +59,30 @@ fn build_matrix(dimension: i32, data: &JsValue) -> Result<Object, JsError> {
     Ok(obj)
 }
 
+/// The decoder's mode names as the generator spells them.
+fn mode(name: &str) -> &'static str {
+    match name {
+        "NUMERIC" => "numeric",
+        "ALPHANUMERIC" => "alphanumeric",
+        "BYTE" => "byte",
+        "KANJI" => "kanji",
+        "HANZI" => "hanzi",
+        "ECI" => "eci",
+        "STRUCTURED_APPEND" => "structured-append",
+        _ => "fnc1",
+    }
+}
+
+/// The decoder's level letters as the generator spells them.
+fn error_correction_level(letter: &str) -> &'static str {
+    match letter {
+        "L" => "low",
+        "M" => "medium",
+        "Q" => "quartile",
+        _ => "high",
+    }
+}
+
 fn parse_effort(effort: Option<&str>) -> Result<Effort, JsError> {
     match effort {
         None | Some("high") => Ok(Effort::High),
@@ -160,10 +184,10 @@ fn details_to_js(decoded: &mut DecodeResult) -> Result<Object, JsError> {
     {
         let item = Object::new();
         let data = decode_bytes(&segment.data, segment.charset);
-        set_prop(&item, "data", &JsValue::from_str(&data))?;
-        set_prop(&item, "startIndex", &JsValue::from(segment.start as f64))?;
-        set_prop(&item, "endIndex", &JsValue::from(segment.end as f64))?;
-        set_prop(&item, "modeName", &JsValue::from_str(segment.mode_name))?;
+        set_prop(&item, "mode", &JsValue::from_str(mode(segment.mode_name)))?;
+        set_prop(&item, "text", &JsValue::from_str(&data))?;
+        set_prop(&item, "startBit", &JsValue::from(segment.start as f64))?;
+        set_prop(&item, "endBit", &JsValue::from(segment.end as f64))?;
         if let Some(value) = segment.value {
             let key = if segment.mode_name == "ECI" {
                 "eci"
@@ -209,10 +233,10 @@ fn to_js(codes: Vec<Code>, details: bool) -> Result<JsValue, JsError> {
 
         let points = Array::new_with_length(4);
         for (j, (x, y)) in code.corners.into_iter().enumerate() {
-            let pair = Array::new_with_length(2);
-            pair.set(0, JsValue::from(x));
-            pair.set(1, JsValue::from(y));
-            points.set(j as u32, pair.into());
+            let point = Object::new();
+            set_prop(&point, "x", &JsValue::from(x))?;
+            set_prop(&point, "y", &JsValue::from(y))?;
+            points.set(j as u32, point.into());
         }
 
         let text = decode_chunks(&decoded.text_chunks);
@@ -223,11 +247,11 @@ fn to_js(codes: Vec<Code>, details: bool) -> Result<JsValue, JsError> {
             &Uint8Array::from(decoded.text.as_slice()).into(),
         )?;
         set_prop(&item, "version", &JsValue::from(decoded.qrcode_version))?;
-        set_prop(&item, "mask", &JsValue::from(decoded.mask))?;
+        set_prop(&item, "maskPattern", &JsValue::from(decoded.mask))?;
         set_prop(
             &item,
             "errorCorrectionLevel",
-            &JsValue::from_str(&decoded.ec_level),
+            &JsValue::from_str(error_correction_level(&decoded.ec_level)),
         )?;
         if let Some(structured_append) = decoded.structured_append {
             let header = Object::new();

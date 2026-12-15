@@ -1,6 +1,4 @@
-import type { Code, CodeDetails, Effort } from "../scan.js";
-
-export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
+import type { Code, CodeDetails, Effort, WasmSource } from "../scan.js";
 
 /** A code as the binary returns it: with details only when the call asked, and never their `imageData`. */
 interface WasmCode extends Code {

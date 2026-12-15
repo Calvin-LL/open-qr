@@ -1,7 +1,8 @@
 import { loadWasm } from "#load";
-import { createScanner, type WasmSource } from "./wasm/oqr_scan.js";
+import { createScanner } from "./wasm/oqr_scan.js";
 
-export type { WasmSource };
+/** Where the WebAssembly binary comes from: its URL, its bytes, or a compiled module. */
+export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
 
 export interface ImageDataLike {
   data: Uint8ClampedArray | Uint8Array;
@@ -123,20 +124,30 @@ export interface ModuleRoles {
   readonly data: Uint16Array;
 }
 
+/** A position in the scanned image, in pixels from its top left corner. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export type ErrorCorrectionLevel = "low" | "medium" | "quartile" | "high";
+
 /** One QR code found in an image. */
 export interface Code {
-  readonly version: number;
   /** The message as text. Bytes in Shift JIS, GB18030 and other charsets are converted. */
   readonly text: string;
   /** The message as the bytes the code holds, before any charset conversion. */
   readonly bytes: Uint8Array;
-  readonly errorCorrectionLevel: "L" | "M" | "Q" | "H";
-  readonly mask: number;
   /**
-   * The corners of the code in source pixels: top left, top right, bottom
-   * right and bottom left, as the code itself is oriented.
+   * The corners of the code: top left, top right, bottom right and bottom
+   * left, as the code itself is oriented.
    */
-  readonly corners: [x: number, y: number][];
+  readonly corners: Point[];
+  /** The version of the code, 1 to 40, which sets its size. */
+  readonly version: number;
+  readonly errorCorrectionLevel: ErrorCorrectionLevel;
+  /** The mask the code was written with, 0 to 7. */
+  readonly maskPattern: number;
   /**
    * Set when the code is one part of a message split over several codes.
    * Codes of the same message share `total` and `parity`. Join their `text`
@@ -192,6 +203,16 @@ export interface StructuredAppend {
   readonly parity: number;
 }
 
+export type SegmentMode =
+  | "numeric"
+  | "alphanumeric"
+  | "byte"
+  | "kanji"
+  | "hanzi"
+  | "eci"
+  | "fnc1"
+  | "structured-append";
+
 /**
  * One stretch of the data bit stream, from its mode indicator to its last
  * bit. The headers that carry no text (ECI, FNC1 and Structured Append) are
@@ -199,28 +220,19 @@ export interface StructuredAppend {
  * terminator, and `moduleRoles` marks the modules of each.
  */
 export interface Segment {
+  readonly mode: SegmentMode;
   /**
    * The text of a data segment or the charset name of an ECI. Empty for FNC1
-   * and Structured Append, whose values are on the result.
+   * and Structured Append, whose values are on the code.
    */
-  readonly data: string;
+  readonly text: string;
   /** The first bit of the segment, which starts its mode indicator. */
-  readonly startIndex: number;
+  readonly startBit: number;
   /** The bit after the last one of the segment. */
-  readonly endIndex: number;
-  readonly modeName:
-    | "NUMERIC"
-    | "ALPHANUMERIC"
-    | "BYTE"
-    | "KANJI"
-    | "HANZI"
-    | "ECI"
-    | "FNC1_FIRST_POSITION"
-    | "FNC1_SECOND_POSITION"
-    | "STRUCTURED_APPEND";
-  /** The assignment number of an ECI segment. */
+  readonly endBit: number;
+  /** The assignment number of an `eci` segment. */
   readonly eci?: number;
-  /** The application indicator of an FNC1_SECOND_POSITION segment. */
+  /** The application indicator of an `fnc1` segment in second position. */
   readonly applicationIndicator?: number;
 }
 
