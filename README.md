@@ -19,7 +19,7 @@ See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 
 - **[Scan QR codes](#scanning-qr-codes)** in photos and camera frames, including small, blurred, curved and partially damaged codes. [Scanner benchmark](#scanner-benchmark)
 - **[Generate QR codes](#generating-qr-codes)** as SVG or PNG. oqr mixes Numeric, Alphanumeric, Byte and Kanji segments to fit the message in fewer modules. [Generator benchmark](#generator-benchmark)
-- **[Style the output](#styling)** with custom colors, rounded modules and finder patterns. oqr wraps modules around your logo’s outline and automatically sizes the logo to keep the code scannable.
+- **[Style the output](#styling)** with custom colors and per-corner rounding for modules, finder patterns, alignment patterns and the background. oqr wraps modules around your logo’s outline and automatically sizes the logo to keep the code scannable.
 - **Encode structured data** with ECI and FNC1 (GS1 and AIM). Use Structured Append to split a message across up to 16 symbols.
 
 ## Installation
