@@ -885,6 +885,202 @@ public func FfiConverterTypeQrCode_lift(_ handle: UInt64) throws -> QrCode {
 
 
 /**
+ * One message spread over up to 16 QR codes of the same version with
+ * Structured Append. Scanners that support it put the message back
+ * together; the others read each code's own part.
+ */
+public protocol QrCodeSequenceProtocol: AnyObject, Sendable {
+    
+    /**
+     * The parity byte every code carries, which identifies the message:
+     * every byte of it XORed together.
+     */
+    func parity()  -> UInt8
+    
+    /**
+     * The codes in the order scanners put them back together.
+     */
+    func symbols()  -> [QrCode]
+    
+}
+/**
+ * One message spread over up to 16 QR codes of the same version with
+ * Structured Append. Scanners that support it put the message back
+ * together; the others read each code's own part.
+ */
+open class QrCodeSequence: QrCodeSequenceProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_oqr_ffi_fn_clone_qrcodesequence(self.handle, $0) }
+    }
+    /**
+     * Splits `text` over `symbol_count` codes, 1 to 16. Scanners decode
+     * each code by itself, so the text is only cut between characters.
+     */
+public convenience init(text: String, symbolCount: UInt8, options: QrOptions = QrOptions())throws  {
+    let handle =
+        try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_constructor_qrcodesequence_new(
+        FfiConverterString.lower(text),
+        FfiConverterUInt8.lower(symbolCount),
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_oqr_ffi_fn_free_qrcodesequence(handle, $0) }
+    }
+
+    
+    /**
+     * Splits arbitrary bytes over `symbol_count` codes, 1 to 16.
+     */
+public static func fromBytes(bytes: Data, symbolCount: UInt8, options: QrOptions = QrOptions())throws  -> QrCodeSequence  {
+    return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_bytes(
+        FfiConverterData.lower(bytes),
+        FfiConverterUInt8.lower(symbolCount),
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Splits the message of the complete input as JSON, the one
+     * `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
+     * `structuredAppend` is ignored: every code gets its own.
+     */
+public static func fromJson(inputJson: String, symbolCount: UInt8)throws  -> QrCodeSequence  {
+    return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_json(
+        FfiConverterString.lower(inputJson),
+        FfiConverterUInt8.lower(symbolCount),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+    /**
+     * The parity byte every code carries, which identifies the message:
+     * every byte of it XORed together.
+     */
+open func parity() -> UInt8  {
+    return try!  FfiConverterUInt8.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_qrcodesequence_parity(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The codes in the order scanners put them back together.
+     */
+open func symbols() -> [QrCode]  {
+    return try!  FfiConverterSequenceTypeQrCode.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_qrcodesequence_symbols(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeQrCodeSequence: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = QrCodeSequence
+
+    public static func lift(_ handle: UInt64) throws -> QrCodeSequence {
+        return QrCodeSequence(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: QrCodeSequence) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCodeSequence {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: QrCodeSequence, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeQrCodeSequence_lift(_ handle: UInt64) throws -> QrCodeSequence {
+    return try FfiConverterTypeQrCodeSequence.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeQrCodeSequence_lower(_ value: QrCodeSequence) -> UInt64 {
+    return FfiConverterTypeQrCodeSequence.lower(value)
+}
+
+
+
+
+
+
+/**
  * Finds and reads the QR codes in images. Loading the networks takes a
  * moment, so make one scanner and reuse it for every frame. It can be
  * shared between threads.
@@ -2027,6 +2223,31 @@ fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer {
+    typealias SwiftType = [QrCode]
+
+    public static func write(_ value: [QrCode], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeQrCode.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [QrCode] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [QrCode]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeQrCode.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePoint: FfiConverterRustBuffer {
     typealias SwiftType = [Point]
 
@@ -2107,6 +2328,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_method_qrcode_version() != 61382) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_oqr_ffi_checksum_method_qrcodesequence_parity() != 49245) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_qrcodesequence_symbols() != 8688) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_oqr_ffi_checksum_method_scanner_scan_gray() != 54725) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2120,6 +2347,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_new() != 9581) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_bytes() != 26001) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json() != 39861) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_new() != 48662) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_scanner_new() != 36142) {

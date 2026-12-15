@@ -49,6 +49,11 @@ impl QrCodeSequence {
         &self.symbols
     }
 
+    /// The symbols themselves, for callers that keep each one on its own.
+    pub fn into_symbols(self) -> Vec<QrCode> {
+        self.symbols
+    }
+
     pub fn parity(&self) -> u8 {
         self.parity
     }

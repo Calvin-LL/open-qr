@@ -130,6 +130,32 @@ def test_json_input() -> None:
     assert qr_code.error_correction_level() == oqr.ErrorCorrectionLevel.HIGH
 
 
+def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
+    message = "A message long enough to be worth splitting over several QR codes. " * 4
+    sequence = oqr.QrCodeSequence(message, 3)
+    symbols = sequence.symbols()
+    assert len(symbols) == 3
+
+    text = ""
+    for index, symbol in enumerate(symbols):
+        assert symbol.version() == symbols[0].version()
+        pixels, width, height = decode_rgba_png(symbol.png(500))
+        code = scanner.scan_rgba(pixels, width, height)[0]
+        assert code.structured_append == oqr.StructuredAppend(
+            index=index, total=3, parity=sequence.parity()
+        )
+        text += code.text
+    assert text == message
+
+    assert len(oqr.QrCodeSequence.from_bytes(bytes(40), 2).symbols()) == 2
+    from_json = oqr.QrCodeSequence.from_json('{"data": {"text": "hello there"}}', 2)
+    assert len(from_json.symbols()) == 2
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        oqr.QrCodeSequence("hello", 17)
+    with pytest.raises(oqr.OqrError.Generate):
+        oqr.QrCodeSequence("hello", 6)
+
+
 def test_errors(scanner: oqr.Scanner) -> None:
     with pytest.raises(oqr.OqrError.InvalidArgument):
         oqr.QrCode("hi", oqr.QrOptions(min_version=41))

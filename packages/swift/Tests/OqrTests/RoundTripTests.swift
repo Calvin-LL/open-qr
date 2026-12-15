@@ -104,6 +104,45 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(qrCode.errorCorrectionLevel(), .high)
     }
 
+    func testSequenceRoundTrips() throws {
+        let message = String(
+            repeating: "A message long enough to be worth splitting over several QR codes. ", count: 4)
+        let sequence = try QrCodeSequence(text: message, symbolCount: 3)
+        let symbols = sequence.symbols()
+        XCTAssertEqual(symbols.count, 3)
+
+        let scanner = try QrScanner()
+        var text = ""
+        for (index, symbol) in symbols.enumerated() {
+            XCTAssertEqual(symbol.version(), symbols[0].version())
+            let image = try rgba(png: symbol.png(size: 500))
+            let codes = try scanner.scanRgba(
+                pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
+            let code = try XCTUnwrap(codes.first)
+            XCTAssertEqual(
+                code.structuredAppend,
+                StructuredAppend(index: UInt8(index), total: 3, parity: sequence.parity()))
+            text += code.text
+        }
+        XCTAssertEqual(text, message)
+
+        XCTAssertEqual(
+            try QrCodeSequence.fromBytes(bytes: Data(count: 40), symbolCount: 2).symbols().count, 2)
+        let fromJson = try QrCodeSequence.fromJson(
+            inputJson: #"{"data": {"text": "hello there"}}"#, symbolCount: 2)
+        XCTAssertEqual(fromJson.symbols().count, 2)
+        XCTAssertThrowsError(try QrCodeSequence(text: "hello", symbolCount: 17)) { error in
+            guard case OqrError.InvalidArgument = error else {
+                return XCTFail("unexpected error: \(error)")
+            }
+        }
+        XCTAssertThrowsError(try QrCodeSequence(text: "hello", symbolCount: 6)) { error in
+            guard case OqrError.Generate = error else {
+                return XCTFail("unexpected error: \(error)")
+            }
+        }
+    }
+
     func testErrors() throws {
         XCTAssertThrowsError(try QrCode(text: "hi", options: QrOptions(minVersion: 41))) { error in
             guard case OqrError.InvalidArgument = error else {

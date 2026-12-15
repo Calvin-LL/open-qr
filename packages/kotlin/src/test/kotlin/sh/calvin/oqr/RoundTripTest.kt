@@ -119,6 +119,36 @@ class RoundTripTest {
     }
 
     @Test
+    fun sequenceRoundTrips() {
+        val message =
+            "A message long enough to be worth splitting over several QR codes. ".repeat(4)
+        val sequence = QrCodeSequence(message, 3u)
+        val symbols = sequence.symbols()
+        assertEquals(3, symbols.size)
+
+        val scanner = Scanner()
+        val text = StringBuilder()
+        symbols.forEachIndexed { index, symbol ->
+            assertEquals(symbols[0].version(), symbol.version())
+            val image = rgba(symbol.png(500u))
+            val code =
+                scanner.scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())[0]
+            assertEquals(
+                StructuredAppend(index.toUByte(), 3u, sequence.parity()),
+                code.structuredAppend,
+            )
+            text.append(code.text)
+        }
+        assertEquals(message, text.toString())
+
+        assertEquals(2, QrCodeSequence.fromBytes(ByteArray(40), 2u).symbols().size)
+        val fromJson = QrCodeSequence.fromJson("""{"data": {"text": "hello there"}}""", 2u)
+        assertEquals(2, fromJson.symbols().size)
+        assertThrows(OqrException.InvalidArgument::class.java) { QrCodeSequence("hello", 17u) }
+        assertThrows(OqrException.Generate::class.java) { QrCodeSequence("hello", 6u) }
+    }
+
+    @Test
     fun errors() {
         assertThrows(OqrException.InvalidArgument::class.java) {
             QrCode("hi", QrOptions(minVersion = 41u))

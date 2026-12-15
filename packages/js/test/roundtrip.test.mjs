@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
-import { generateQrCode, generateQrCodeWithPng, init } from "oqr/generate";
+import { generateQrCode, generateQrCodeSequence, generateQrCodeWithPng, init } from "oqr/generate";
 import { Scanner } from "oqr/scan";
 
 await init();
@@ -37,6 +37,19 @@ test("the result carries an SVG and a PNG", () => {
   assert.ok(qrCode.svg.startsWith("<svg"));
   assert.ok(png instanceof Uint8Array);
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+});
+
+test("a message splits over a sequence of codes", () => {
+  const text = "A message long enough to be worth splitting over several QR codes. ".repeat(4);
+  const { symbols, parity } = generateQrCodeSequence({ data: { text } }, 3);
+  assert.equal(symbols.length, 3);
+  assert.ok(symbols.every((symbol) => symbol.version === symbols[0].version));
+  assert.equal(
+    parity,
+    Buffer.from(text).reduce((parity, byte) => parity ^ byte, 0),
+  );
+  assert.throws(() => generateQrCodeSequence({ data: { text } }, 17));
+  assert.throws(() => generateQrCodeSequence({ data: { text: "hello" } }, 6));
 });
 
 test("both halves are also on the package root", async () => {

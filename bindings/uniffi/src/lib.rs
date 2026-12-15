@@ -2,7 +2,10 @@
 //! which the Kotlin, Swift and Python packages are generated.
 
 use oqr::{
-    generate::{self, GenerateQrCodeInput, InputData, MaskPattern, Version},
+    generate::{
+        self, GenerateQrCodeInput, InputData, MaskPattern, StructuredAppend as SequenceHeader,
+        Version,
+    },
     scan,
 };
 use std::sync::Arc;
@@ -167,6 +170,11 @@ impl QrOptions {
     }
 }
 
+fn parse_input(input_json: &str) -> Result<GenerateQrCodeInput, OqrError> {
+    serde_json::from_str(input_json)
+        .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))
+}
+
 /// One generated QR code.
 #[derive(uniffi::Object)]
 pub struct QrCode {
@@ -203,9 +211,7 @@ impl QrCode {
     /// ```
     #[uniffi::constructor]
     pub fn from_json(input_json: String) -> Result<Arc<Self>, OqrError> {
-        let input: GenerateQrCodeInput = serde_json::from_str(&input_json)
-            .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))?;
-        Self::generate(&input)
+        Self::generate(&parse_input(&input_json)?)
     }
 
     /// The code as an SVG document in which one module is one unit.
@@ -242,6 +248,74 @@ impl QrCode {
     /// Number of modules along one side of the code, without the quiet zone.
     pub fn module_count(&self) -> u8 {
         self.inner.module_count()
+    }
+}
+
+/// One message spread over up to 16 QR codes of the same version with
+/// Structured Append. Scanners that support it put the message back
+/// together; the others read each code's own part.
+#[derive(uniffi::Object)]
+pub struct QrCodeSequence {
+    symbols: Vec<Arc<QrCode>>,
+    parity: u8,
+}
+
+impl QrCodeSequence {
+    fn generate(input: &GenerateQrCodeInput, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
+        if symbol_count == 0 || symbol_count > SequenceHeader::MAX_SYMBOLS {
+            return Err(OqrError::InvalidArgument(format!(
+                "A sequence has 1 to {} QR codes, not {symbol_count}",
+                SequenceHeader::MAX_SYMBOLS
+            )));
+        }
+        let sequence =
+            generate::QrCodeSequence::new(input, symbol_count, None).map_err(OqrError::Generate)?;
+        let parity = sequence.parity();
+        let symbols = sequence
+            .into_symbols()
+            .into_iter()
+            .map(|inner| Arc::new(QrCode { inner }))
+            .collect();
+        Ok(Arc::new(Self { symbols, parity }))
+    }
+}
+
+#[uniffi::export]
+impl QrCodeSequence {
+    /// Splits `text` over `symbol_count` codes, 1 to 16. Scanners decode
+    /// each code by itself, so the text is only cut between characters.
+    #[uniffi::constructor(default(options))]
+    pub fn new(text: String, symbol_count: u8, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&options.into_input(InputData::Text(text))?, symbol_count)
+    }
+
+    /// Splits arbitrary bytes over `symbol_count` codes, 1 to 16.
+    #[uniffi::constructor(default(options))]
+    pub fn from_bytes(
+        bytes: Vec<u8>,
+        symbol_count: u8,
+        options: QrOptions,
+    ) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&options.into_input(InputData::Bytes(bytes))?, symbol_count)
+    }
+
+    /// Splits the message of the complete input as JSON, the one
+    /// `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
+    /// `structuredAppend` is ignored: every code gets its own.
+    #[uniffi::constructor]
+    pub fn from_json(input_json: String, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&parse_input(&input_json)?, symbol_count)
+    }
+
+    /// The codes in the order scanners put them back together.
+    pub fn symbols(&self) -> Vec<Arc<QrCode>> {
+        self.symbols.clone()
+    }
+
+    /// The parity byte every code carries, which identifies the message:
+    /// every byte of it XORed together.
+    pub fn parity(&self) -> u8 {
+        self.parity
     }
 }
 
@@ -579,6 +653,49 @@ mod tests {
 
         let png = qr_code.png(256).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+    }
+
+    #[test]
+    fn sequence_round_trips() {
+        let message =
+            "A message long enough to be worth splitting over several QR codes. ".repeat(4);
+        let sequence = QrCodeSequence::new(message.clone(), 3, QrOptions::default()).unwrap();
+        let symbols = sequence.symbols();
+        assert_eq!(symbols.len(), 3);
+
+        let scanner = Scanner::new().unwrap();
+        let mut text = String::new();
+        for (index, symbol) in symbols.iter().enumerate() {
+            assert_eq!(symbol.version(), symbols[0].version());
+            let codes = scanner
+                .scan_rgba(rgba(symbol, 500), 500, 500, ScanOptions::default())
+                .unwrap();
+            assert_eq!(
+                codes[0].structured_append,
+                Some(StructuredAppend {
+                    index: index as u8,
+                    total: 3,
+                    parity: sequence.parity(),
+                })
+            );
+            text += &codes[0].text;
+        }
+        assert_eq!(text, message);
+        assert_eq!(
+            sequence.parity(),
+            message.bytes().fold(0, |parity, byte| parity ^ byte)
+        );
+
+        let from_bytes = QrCodeSequence::from_bytes(vec![7; 40], 2, QrOptions::default()).unwrap();
+        assert_eq!(from_bytes.symbols().len(), 2);
+        let from_json = QrCodeSequence::from_json(r#"{"data": {"text": "hello there"}}"#.into(), 2);
+        assert_eq!(from_json.unwrap().symbols().len(), 2);
+
+        let count =
+            |symbol_count| QrCodeSequence::new("hello".into(), symbol_count, QrOptions::default());
+        assert!(matches!(count(0), Err(OqrError::InvalidArgument(_))));
+        assert!(matches!(count(17), Err(OqrError::InvalidArgument(_))));
+        assert!(matches!(count(6), Err(OqrError::Generate(_))));
     }
 
     #[test]
