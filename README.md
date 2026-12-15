@@ -193,22 +193,22 @@ We called Apple Vision from Swift in the iOS 27.2 Simulator and ML Kit from Kotl
 | **oqr (Low)** | **2,354** | 77.0% | 6.18 | **105** | **37** | **57** | **144** | **2** | **55** | **488** | **62** | **1,354** | **50** |
 | Apple Vision (iOS 27.2 Simulator, rev. 2, Swift) | 1,976 | 64.6% | N/A | 88 | 23 | 44 | 137 | 0 | 54 | 488 | 65 | 1,023 | 54 |
 | qr 0.7.2 (JavaScript) | 1,900 | 62.1% | 1.14 | 77 | 36 | 56 | 78 | 0 | 39 | 488 | 30 | 1,050 | 46 |
-| ZXing-C++ 3.2.2 (C++ via Python) | 1,867 | 61.0% | 0.36 | 103 | 40 | 53 | 84 | 2 | 52 | 488 | 63 | 951 | 31 |
-| zxing-wasm 3.1.8 (C++ via Wasm) | 1,863 | 60.9% | 0.75 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
-| qr-scanner-wechat 0.1.3 (C++ via Wasm) | 1,828 | 59.8% | 49.17 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
+| ZXing-C++ 3.2.2 (Python) | 1,867 | 61.0% | 0.36 | 103 | 40 | 53 | 84 | 2 | 52 | 488 | 63 | 951 | 31 |
+| zxing-wasm 3.1.8 (JavaScript) | 1,863 | 60.9% | 0.75 | 101 | 40 | 53 | 84 | 1 | 52 | 488 | 63 | 951 | 30 |
+| qr-scanner-wechat 0.1.3 (JavaScript) | 1,828 | 59.8% | 49.17 | 98 | 38 | 52 | 144 | 1 | 41 | 488 | 46 | 873 | 47 |
 | qr-scanner 1.4.2 (JavaScript) | 1,781 | 58.2% | 9.92 | 65 | 16 | 33 | 74 | 1 | 40 | 488 | 43 | 999 | 22 |
 | @nuintun/qrcode 5.1.0 (JavaScript) | 1,778 | 58.1% | 2.74 | 73 | 33 | 29 | 90 | 0 | 40 | 488 | 48 | 951 | 26 |
 | jsqr 1.4.0 (JavaScript) | 1,763 | 57.6% | 16.17 | 63 | 16 | 29 | 69 | 1 | 40 | 488 | 42 | 995 | 20 |
 | @zxing/library 0.23.0 (JavaScript) | 1,722 | 56.3% | 2.20 | 61 | 15 | 21 | 66 | 0 | 49 | 456 | 35 | 992 | 27 |
 | ML Kit barcode-scanning 17.3.0 (Android 17, Kotlin) | 867 | 28.3% | N/A | 107 | 37 | 53 | 78 | 2 | 37 | 478 | 45 | 0 | 30 |
-| ZBar 0.23.95 (C via Python) | 842 | 27.5% | 1.76 | 63 | 40 | 43 | 93 | 1 | 41 | 488 | 45 | 0 | 28 |
-| @undecaf/zbar-wasm 0.11.0 (C via Wasm) | 840 | 27.5% | 3.17 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
+| ZBar 0.23.95 (Python) | 842 | 27.5% | 1.76 | 63 | 40 | 43 | 93 | 1 | 41 | 488 | 45 | 0 | 28 |
+| @undecaf/zbar-wasm 0.11.0 (JavaScript) | 840 | 27.5% | 3.17 | 63 | 40 | 43 | 91 | 1 | 42 | 488 | 45 | 0 | 27 |
 | ZXing 3.5.4 (Java) | 761 | 24.9% | 0.39 | 58 | 32 | 33 | 60 | 0 | 49 | 488 | 23 | 0 | 18 |
 | rqrr 0.11.0 (Rust) | 750 | 24.5% | 1.89 | 70 | 32 | 28 | 11 | 0 | 30 | 488 | 54 | 27 | 10 |
 | rxing 0.9.4 (Rust) | 741 | 24.2% | 0.25 | 58 | 16 | 26 | 60 | 0 | 51 | 488 | 23 | 0 | 19 |
-| quircs-wasm 0.1.1 (Rust via Wasm) | 740 | 24.2% | 5.80 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
+| quircs-wasm 0.1.1 (JavaScript) | 740 | 24.2% | 5.80 | 89 | 35 | 38 | 12 | 0 | 31 | 484 | 39 | 0 | 12 |
 | qrcode-reader 1.0.4 (JavaScript) | 510 | 16.7% | 2.19 | 56 | 12 | 23 | 38 | 0 | 28 | 314 | 21 | 0 | 18 |
-| OpenCV 5.1.0 (C++ via Python) | 483 | 15.8% | 7.19 | 56 | 12 | 26 | 15 | 0 | 21 | 303 | 47 | 0 | 3 |
+| OpenCV 5.1.0 (Python) | 483 | 15.8% | 7.19 | 56 | 12 | 26 | 15 | 0 | 21 | 303 | 47 | 0 | 3 |
 
 - **Distortions:** pitch and yaw up to 75 degrees, labels wrapped around a cylinder, ripples, symbols down to 1.15 pixels a module, blur and low contrast.
 - **Large codes:** versions 10 to 40 with full payloads, and labels filling the frame.
@@ -231,13 +231,13 @@ Each column counts images whose complete payload the scanner recovered. The four
 | **oqr (Medium)** | **64** | **39** | **5** | **3** | **17** |
 | Apple Vision (iOS 27.2 Simulator, rev. 2, Swift) | 54 | 38 | 2 | 1 | 13 |
 | **oqr (Low)** | **50** | **32** | **5** | **0** | **13** |
-| qr-scanner-wechat 0.1.3 (C++ via Wasm) | 47 | 30 | 5 | 0 | 12 |
+| qr-scanner-wechat 0.1.3 (JavaScript) | 47 | 30 | 5 | 0 | 12 |
 | qr 0.7.2 (JavaScript) | 46 | 38 | 2 | 0 | 6 |
-| ZXing-C++ 3.2.2 (C++ via Python) | 31 | 24 | 1 | 0 | 6 |
-| zxing-wasm 3.1.8 (C++ via Wasm) | 30 | 24 | 1 | 0 | 5 |
+| ZXing-C++ 3.2.2 (Python) | 31 | 24 | 1 | 0 | 6 |
+| zxing-wasm 3.1.8 (JavaScript) | 30 | 24 | 1 | 0 | 5 |
 | ML Kit barcode-scanning 17.3.0 (Android 17, Kotlin) | 30 | 27 | 1 | 0 | 2 |
-| ZBar 0.23.95 (C via Python) | 28 | 24 | 1 | 0 | 3 |
-| @undecaf/zbar-wasm 0.11.0 (C via Wasm) | 27 | 24 | 1 | 0 | 2 |
+| ZBar 0.23.95 (Python) | 28 | 24 | 1 | 0 | 3 |
+| @undecaf/zbar-wasm 0.11.0 (JavaScript) | 27 | 24 | 1 | 0 | 2 |
 | @zxing/library 0.23.0 (JavaScript) | 27 | 22 | 2 | 0 | 3 |
 | @nuintun/qrcode 5.1.0 (JavaScript) | 26 | 19 | 4 | 0 | 3 |
 | qr-scanner 1.4.2 (JavaScript) | 22 | 21 | 0 | 0 | 1 |
@@ -245,9 +245,9 @@ Each column counts images whose complete payload the scanner recovered. The four
 | rxing 0.9.4 (Rust) | 19 | 18 | 0 | 0 | 1 |
 | qrcode-reader 1.0.4 (JavaScript) | 18 | 16 | 1 | 0 | 1 |
 | ZXing 3.5.4 (Java) | 18 | 17 | 0 | 0 | 1 |
-| quircs-wasm 0.1.1 (Rust via Wasm) | 12 | 9 | 0 | 0 | 3 |
+| quircs-wasm 0.1.1 (JavaScript) | 12 | 9 | 0 | 0 | 3 |
 | rqrr 0.11.0 (Rust) | 10 | 9 | 0 | 0 | 1 |
-| OpenCV 5.1.0 (C++ via Python) | 3 | 2 | 0 | 0 | 1 |
+| OpenCV 5.1.0 (Python) | 3 | 2 | 0 | 0 | 1 |
 
 On the 240 distortion frames, the median scan time for oqr was 3.8 ms at Low effort, 11.7 ms at Medium and 11.4 ms at High. [Scanner benchmark method](benchmarks/scanner/README.md)
 

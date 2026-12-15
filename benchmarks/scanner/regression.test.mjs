@@ -196,3 +196,19 @@ test("the Pareto frontier keeps exact ties and uses unrounded times and hit coun
   assert.doesNotMatch(svg, /NaN|Infinity/);
   assert.throws(() => frontierSvg([{ ...fast, ms: 0 }], 12), /positive, finite/);
 });
+
+test("scanner labels reuse embedded logos and keep the package language in the tooltip", () => {
+  const svg = frontierSvg([
+    { name: "qr", logo: "JavaScript", ms: 1, total: 8 },
+    { name: "zxing-wasm", logo: "JavaScript", ms: 2, total: 7 },
+    { name: "oqr (Low)", logo: "oqr", ms: 3, total: 9 },
+  ], 10);
+  assert.equal(svg.match(/<symbol id="logo-JavaScript"/g).length, 1);
+  assert.equal(svg.match(/<use href="#logo-JavaScript"/g).length, 2);
+  assert.match(svg, /<title>zxing-wasm \(JavaScript\)/);
+  assert.match(svg, /<use href="#logo-oqr"/);
+  assert.match(svg, /text-anchor:start"[^>]*>oqr \(Low\)<\/text>/);
+  assert.match(svg, /text-anchor:end"[^>]*>qr<\/text>/);
+  assert.match(svg, /<path class="axes"/);
+  assert.doesNotMatch(svg, /class="(language|grid)"/);
+});

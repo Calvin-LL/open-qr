@@ -32,21 +32,16 @@ function median(samples) {
   return sorted[Math.ceil(0.5 * sorted.length) - 1];
 }
 
-// Name the decoder and the binding used to call it. For mobile SDKs, the
-// language identifies the client that made the platform request.
+// Use the language of the package we call, including for native and Wasm wrappers.
 const languages = {
   rxing: "Rust",
   rqrr: "Rust",
   java: "Java",
-  "zxing-cpp": "C++ via Python",
-  zbar: "C via Python",
-  opencv: "C++ via Python",
+  "zxing-cpp": "Python",
+  zbar: "Python",
+  opencv: "Python",
   "apple-vision": "Swift",
   "ml-kit": "Kotlin",
-  "qr-scanner-wechat": "C++ via Wasm",
-  "zxing-wasm": "C++ via Wasm",
-  "@undecaf/zbar-wasm": "C via Wasm",
-  "quircs-wasm": "Rust via Wasm",
 };
 
 function isOqr(name) {
@@ -109,7 +104,7 @@ if (means) {
   const points = decoders.filter(({ name }) => comparable(name))
     .map(({ name, total }) => ({
       name: readerName(name, true),
-      language: language(name),
+      logo: isOqr(name) ? "oqr" : language(name),
       ms: means.get(name), total,
     }));
   const file = outputFile ? parse(reportPath).name + "-frontier.svg" : "frontier.svg";
