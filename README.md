@@ -303,6 +303,34 @@ Structured Append spreads one message over up to 16 codes of the same version. E
 
 Text is only cut between characters. In Python, Kotlin and Swift the sequence is itself the collection of its codes, and it also takes bytes or the JSON input in place of text.
 
+To read the message back, add every scanned code to a `ScannedSequence`. The parts can come in any order and from any number of scans, and codes that are not part of the message are refused. Once every part has arrived it has the whole message as text and as bytes.
+
+```js
+import { ScannedSequence, Scanner } from "oqr/scan";
+
+const scanner = await Scanner.load();
+const sequence = new ScannedSequence();
+
+function onFrame(videoElement) {
+  for (const code of scanner.scan(videoElement)) {
+    sequence.add(code);
+  }
+  if (sequence.isComplete) {
+    console.log(sequence.text);
+  } else {
+    console.log("Still to scan:", sequence.missing);
+  }
+}
+```
+
+| Language | Collect and join |
+| --- | --- |
+| Rust | `sequence.add(&code)`, then `sequence.text()` or `sequence.bytes()`, which are `None` until complete |
+| JavaScript | `sequence.add(code)`, then `sequence.text` or `sequence.bytes` |
+| Python | `sequence.add(code)`, then `sequence.text` or `sequence.bytes` |
+| Kotlin | `sequence.add(code)`, then `sequence.text` or `sequence.bytes` |
+| Swift | `sequence.add(code)` on a `var`, then `sequence.text` or `sequence.bytes` |
+
 ### Putting an image in the middle
 
 A center image hides the modules under its opaque pixels. oqr draws it only as large as the code can take and still scan, so raise the error correction level to leave it more room. Along with the image, pass its alpha channel at the stated width and height, one byte per pixel.
