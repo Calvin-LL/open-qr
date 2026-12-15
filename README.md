@@ -176,9 +176,7 @@ The scanner ships with both models (about 1 MB combined). Inference runs in Rust
 
 ## Scanner benchmark
 
-We tested 21 scanner configurations on 3,059 labeled images, four negative controls and 94 web examples with unverified payloads. At High effort, oqr (revision `08957d3`) recovered **2,485 of 3,059 labeled images (81.2%)**, including 67 of 68 labeled web examples.
-
-The Barcelona print set accounts for 1,872 of the 3,059 images, all with the same payload. At High effort, oqr decoded 1,368 of those images (73.1%) and 1,117 of the other 1,187 (94.1%).
+We tested 21 scanners on 3,059 labeled images. At High effort, oqr recovered **2,485 of 3,059 labeled images (81.2%)**.
 
 ![Accuracy versus mean scan time. The Pareto frontier connects rxing, ZXing-C++, qr and the Low, Medium and High effort settings of oqr.](benchmarks/scanner/frontier.svg)
 
