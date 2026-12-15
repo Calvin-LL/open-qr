@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -29,32 +30,72 @@ private fun rgba(png: ByteArray): Rgba {
 }
 
 class RoundTripTest {
+    private val scanner = Scanner()
+
+    private fun scan(qrCode: QrCode, size: Int, options: ScanOptions = ScanOptions()): ScannedCode {
+        val image = rgba(qrCode.png(size))
+        return scanner.scanRgba(image.pixels, image.width, image.height, options).single()
+    }
+
     @Test
     fun defaults() {
         QrCode("hi").use { qrCode ->
-            assertTrue(qrCode.svg().startsWith("<svg"))
-            assertEquals(1.toUByte(), qrCode.version())
-            assertEquals(21.toUByte(), qrCode.moduleCount())
-            assertTrue(qrCode.maskPattern() < 8u)
+            assertTrue(qrCode.svg.startsWith("<svg"))
+            assertEquals(1, qrCode.version)
+            assertEquals(21, qrCode.size)
+            assertTrue(qrCode.maskPattern in 0..7)
+            assertTrue(qrCode.toString().startsWith("QrCode(version=1, size=21"))
         }
+    }
+
+    @Test
+    fun matrix() {
+        val qrCode = QrCode("hello from a matrix")
+        val matrix = qrCode.matrix
+        assertEquals(qrCode.size, matrix.size)
+        // A corner of a finder, and the ring of light modules inside it
+        assertTrue(matrix[0, 0])
+        assertFalse(matrix[1, 1])
+        assertEquals(matrix.size, matrix.rows().size)
+        assertTrue(matrix.rows()[0].take(7).all { it })
+        assertEquals(matrix, qrCode.matrix)
+        assertThrows(IndexOutOfBoundsException::class.java) { matrix[matrix.size, 0] }
+
+        // Drawn at 8 pixels a module with a 4 module quiet zone, it scans
+        val scale = 8
+        val quiet = 4
+        val side = (matrix.size + 2 * quiet) * scale
+        val gray = ByteArray(side * side) { 0xff.toByte() }
+        for (y in 0 until matrix.size) {
+            for (x in 0 until matrix.size) {
+                if (!matrix[x, y]) continue
+                for (line in 0 until scale) {
+                    val start = ((y + quiet) * scale + line) * side + (x + quiet) * scale
+                    gray.fill(0, start, start + scale)
+                }
+            }
+        }
+        assertEquals("hello from a matrix", scanner.scanGray(gray, side, side).single().text)
     }
 
     @Test
     fun textRoundTripsThroughRgba() {
         val qrCode = QrCode("hello from kotlin")
-        val image = rgba(qrCode.png(400u))
+        val image = rgba(qrCode.png(400))
         assertEquals(400, image.width)
 
-        val codes = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
+        val codes = scanner.scanRgba(image.pixels, image.width, image.height)
         assertEquals(1, codes.size)
         val code = codes[0]
         assertEquals("hello from kotlin", code.text)
         assertArrayEquals("hello from kotlin".toByteArray(), code.bytes)
         assertEquals(4, code.corners.size)
-        assertEquals(qrCode.version(), code.version)
-        assertEquals(qrCode.maskPattern(), code.mask)
-        assertEquals(qrCode.errorCorrectionLevel(), code.errorCorrectionLevel)
+        assertEquals(qrCode.version, code.version)
+        assertEquals(qrCode.maskPattern, code.maskPattern)
+        assertEquals(qrCode.errorCorrectionLevel, code.errorCorrectionLevel)
         assertNull(code.structuredAppend)
+        assertNull(code.fnc1)
+        assertNull(code.details)
     }
 
     @Test
@@ -65,37 +106,30 @@ class RoundTripTest {
                 QrOptions(
                     errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
                     autoUpgradeErrorCorrectionLevel = false,
-                    minVersion = 5u,
-                    maskPattern = 3u,
+                    minVersion = 5,
+                    maskPattern = 3,
                     autoCapitalizeDomain = false,
                     style = Style.ROUNDED,
                     backgroundPadding = 4f,
                 ),
             )
-        assertEquals(5.toUByte(), qrCode.version())
-        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel())
-        assertEquals(3.toUByte(), qrCode.maskPattern())
+        assertEquals(5, qrCode.version)
+        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel)
+        assertEquals(3, qrCode.maskPattern)
 
-        val image = rgba(qrCode.png(600u))
-        val scanner = Scanner()
-        val codes = scanner.scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
-        assertEquals("https://example.com/menu", codes[0].text)
-        for (effort in listOf(Effort.LOW, Effort.MEDIUM, Effort.HIGH)) {
-            val found =
-                scanner.scanRgba(
-                    image.pixels,
-                    image.width.toUInt(),
-                    image.height.toUInt(),
-                    ScanOptions(effort = effort),
-                )
-            assertEquals("https://example.com/menu", found[0].text)
+        assertEquals("https://example.com/menu", scan(qrCode, 600).text)
+        for (effort in Effort.entries) {
+            assertEquals(
+                "https://example.com/menu",
+                scan(qrCode, 600, ScanOptions(effort = effort)).text,
+            )
         }
     }
 
     @Test
     fun bytesRoundTripThroughStridedGray() {
         val message = byteArrayOf(0x00, 0xff.toByte(), 0x80.toByte(), 0x7f)
-        val image = rgba(QrCode.fromBytes(message).png(300u))
+        val image = rgba(QrCode(message).png(300))
         val rowStride = image.width + 20
         val gray = ByteArray(rowStride * image.height)
         for (y in 0 until image.height) {
@@ -104,8 +138,7 @@ class RoundTripTest {
             }
         }
 
-        val codes =
-            Scanner().scanGray(gray, image.width.toUInt(), image.height.toUInt(), rowStride.toUInt())
+        val codes = scanner.scanGray(gray, image.width, image.height, rowStride)
         assertArrayEquals(message, codes[0].bytes)
     }
 
@@ -115,89 +148,82 @@ class RoundTripTest {
             QrCode.fromJson(
                 """{"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}"""
             )
-        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel())
+        assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel)
     }
 
     @Test
     fun sequenceRoundTrips() {
         val message =
             "A message long enough to be worth splitting over several QR codes. ".repeat(4)
-        val sequence = QrCodeSequence(message, 3u)
-        val symbols = sequence.symbols()
-        assertEquals(3, symbols.size)
+        val sequence = QrCodeSequence(message, 3)
+        assertEquals(3, sequence.size)
 
-        val scanner = Scanner()
         val text = StringBuilder()
-        symbols.forEachIndexed { index, symbol ->
-            assertEquals(symbols[0].version(), symbol.version())
-            val image = rgba(symbol.png(500u))
-            val code =
-                scanner.scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())[0]
-            assertEquals(
-                StructuredAppend(index.toUByte(), 3u, sequence.parity()),
-                code.structuredAppend,
-            )
+        sequence.forEachIndexed { index, qrCode ->
+            assertEquals(sequence[0].version, qrCode.version)
+            val code = scan(qrCode, 500)
+            assertEquals(StructuredAppend(index, 3, sequence.parity), code.structuredAppend)
             text.append(code.text)
         }
         assertEquals(message, text.toString())
 
-        assertEquals(2, QrCodeSequence.fromBytes(ByteArray(40), 2u).symbols().size)
-        val fromJson = QrCodeSequence.fromJson("""{"data": {"text": "hello there"}}""", 2u)
-        assertEquals(2, fromJson.symbols().size)
-        assertThrows(OqrException.InvalidArgument::class.java) { QrCodeSequence("hello", 17u) }
-        assertThrows(OqrException.Generate::class.java) { QrCodeSequence("hello", 6u) }
+        assertEquals(2, QrCodeSequence(ByteArray(40), 2).size)
+        assertEquals(2, QrCodeSequence.fromJson("""{"data": {"text": "hello there"}}""", 2).size)
+        assertThrows(IllegalArgumentException::class.java) { QrCodeSequence("hello", 17) }
+        assertThrows(GenerateException::class.java) { QrCodeSequence("hello", 6) }
     }
 
     @Test
-    fun generatedMetadata() {
+    fun generatedDetails() {
         val qrCode = QrCode("0123456789012345 hello")
-        val segments = qrCode.segments()
+        val details = qrCode.details
         assertEquals(
             listOf(EncodedSegmentMode.NUMERIC, EncodedSegmentMode.BYTE),
-            segments.map { it.mode },
+            details.segments.map { it.mode },
         )
-        assertEquals("0123456789012345", segments[0].text)
-        assertEquals(68.toUShort(), segments[0].bitCount)
-        assertEquals(qrCode.moduleCount().toFloat() + 3f, qrCode.svgSize())
+        assertEquals(
+            EncodedSegment(EncodedSegmentMode.NUMERIC, "0123456789012345", 68),
+            details.segments[0],
+        )
+        assertEquals(qrCode.size + 3f, details.svgSize)
 
-        val png = rgba(squarePng("hello", 3u))
+        val png = rgba(squarePng("hello", 3))
         assertEquals((21 + 8) * 3, png.width)
-        assertThrows(OqrException.InvalidArgument::class.java) { squarePng("hello", 0u) }
+        assertThrows(IllegalArgumentException::class.java) { squarePng("hello", 0) }
     }
 
     @Test
-    fun scanMetadata() {
+    fun scanDetails() {
         val qrCode =
             QrCode.fromJson(
                 """{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"""
             )
-        val image = rgba(qrCode.png(400u))
-        val code = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())[0]
+        val code = scan(qrCode, 400, ScanOptions(details = true))
         assertEquals(Fnc1.Gs1, code.fnc1)
+        val details = code.details!!
         assertEquals(
             listOf(SegmentMode.FNC1_FIRST_POSITION, SegmentMode.NUMERIC, SegmentMode.BYTE),
-            code.segments.map { it.mode },
+            details.segments.map { it.mode },
         )
-        assertEquals("0109506000134352", code.segments[1].text)
-        assertEquals(code.segments[0].endBit, code.segments[1].startBit)
+        assertEquals("0109506000134352", details.segments[1].text)
+        assertEquals(details.segments[0].endBit, details.segments[1].startBit)
 
-        val modules = code.modules
-        val last = (modules.dimension() - 1u).toUByte()
-        assertEquals(qrCode.moduleCount(), modules.dimension())
-        assertTrue(modules.isDark(0u, 0u))
-        assertTrue(!modules.isDark(1u, 1u))
-        assertEquals(ModuleRole.Finder, modules.role(0u, 0u))
-        assertEquals(ModuleRole.Segment(0u), modules.role(last, last))
-        assertThrows(OqrException.InvalidArgument::class.java) {
-            modules.isDark(modules.dimension(), 0u)
-        }
+        // A clean render samples back to exactly the modules it was drawn from
+        assertEquals(qrCode.matrix, details.matrix)
+        val last = details.matrix.size - 1
+        assertEquals(ModuleRole.Finder, details.roleAt(0, 0))
+        assertEquals(ModuleRole.Segment(0), details.roleAt(last, last))
+        assertThrows(IndexOutOfBoundsException::class.java) { details.roleAt(last + 1, 0) }
+
+        val aim = QrCode.fromJson("""{"data": {"text": "hello"}, "fnc1": {"aim": 37}}""")
+        assertEquals(Fnc1.Aim(37), scan(aim, 400).fnc1)
     }
 
     @Test
     fun centerImage() {
         val logoSvg =
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"""
-        val logo = CenterImage.fromSvg(logoSvg, ByteArray(1600) { 255.toByte() }, 40u, 40u)
+        val logo = CenterImage.fromSvg(logoSvg, ByteArray(1600) { 255.toByte() }, 40, 40)
         val text = "https://example.com/a-menu-with-a-logo-in-the-middle"
         val qrCode =
             QrCode(
@@ -208,35 +234,31 @@ class RoundTripTest {
                     image = logo,
                 ),
             )
-        assertTrue(qrCode.svg().contains("1d4ed8"))
-        val image = rgba(qrCode.png(600u))
-        val codes = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
-        assertEquals(text, codes[0].text)
+        assertTrue(qrCode.svg.contains("1d4ed8"))
+        assertEquals(text, scan(qrCode, 600).text)
 
-        val inputJson =
-            """{"data": {"text": "$text"}, "encoding": {"errorCorrectionLevel": "high"}}"""
-        val fromJson = QrCode.fromJson(inputJson, logo)
-        assertTrue(fromJson.svg().contains("1d4ed8"))
-        val fraction = probeImageSize(inputJson, fromJson.version(), logo)
+        val json = """{"data": {"text": "$text"}, "encoding": {"errorCorrectionLevel": "high"}}"""
+        val fromJson = QrCode.fromJson(json, logo)
+        assertTrue(fromJson.svg.contains("1d4ed8"))
+        val fraction = probeImageSize(json, fromJson.version, logo)
         assertTrue(fraction > 0f && fraction <= 1f)
 
-        val linked = CenterImage.fromUrl("https://example.com/logo.png", 40u, 40u)
+        val linked = CenterImage.fromUrl("https://example.com/logo.png", 40, 40)
         val withLink =
             QrCode(text, QrOptions(errorCorrectionLevel = ErrorCorrectionLevel.HIGH, image = linked))
-        assertTrue(withLink.svg().contains("https://example.com/logo.png"))
-        assertThrows(OqrException.InvalidArgument::class.java) {
-            CenterImage.fromSvg(logoSvg, ByteArray(10), 40u, 40u)
+        assertTrue(withLink.svg.contains("https://example.com/logo.png"))
+        assertThrows(IllegalArgumentException::class.java) {
+            CenterImage.fromSvg(logoSvg, ByteArray(10), 40, 40)
         }
     }
 
     @Test
     fun errors() {
-        assertThrows(OqrException.InvalidArgument::class.java) {
-            QrCode("hi", QrOptions(minVersion = 41u))
+        assertThrows(IllegalArgumentException::class.java) {
+            QrCode("hi", QrOptions(minVersion = 41))
         }
-        assertThrows(OqrException.Generate::class.java) { QrCode.fromBytes(ByteArray(3000)) }
-        assertThrows(OqrException.InvalidArgument::class.java) {
-            Scanner().scanGray(ByteArray(99), 10u, 10u, 10u)
-        }
+        assertThrows(IllegalArgumentException::class.java) { QrCode("hi").png(-1) }
+        assertThrows(GenerateException::class.java) { QrCode(ByteArray(3000)) }
+        assertThrows(IllegalArgumentException::class.java) { scanner.scanGray(ByteArray(99), 10, 10) }
     }
 }

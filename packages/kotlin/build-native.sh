@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds liboqr_ffi.so for Android into src/main/jniLibs and writes the
-# Kotlin bindings to src/main/kotlin. Needs cargo-ndk and the Android NDK,
-# found through ANDROID_NDK_HOME or the SDK's ndk folder.
+# generated Kotlin bindings to src/main/kotlin/sh/calvin/oqr/ffi. Needs
+# cargo-ndk and the Android NDK, found through ANDROID_NDK_HOME or the SDK's
+# ndk folder.
 #
 # Usage: build-native.sh [abi...]
 #
@@ -54,7 +55,7 @@ cargo run -p oqr-uniffi --features cli --bin uniffi-bindgen -- \
 
 # UniFFI's templates use dashes this repository keeps out of its sources.
 perl -CSD -pi -e 's/ \x{2014} /, /g; s/[\x{2013}\x{2014}]/-/g' \
-    "$generated/sh/calvin/oqr/oqr_ffi.kt"
+    "$generated/sh/calvin/oqr/ffi/oqr_ffi.kt"
 
-mkdir -p "$here/src/main/kotlin/sh/calvin/oqr"
-cp "$generated/sh/calvin/oqr/oqr_ffi.kt" "$here/src/main/kotlin/sh/calvin/oqr/Oqr.kt"
+mkdir -p "$here/src/main/kotlin/sh/calvin/oqr/ffi"
+cp "$generated/sh/calvin/oqr/ffi/oqr_ffi.kt" "$here/src/main/kotlin/sh/calvin/oqr/ffi/OqrFfi.kt"

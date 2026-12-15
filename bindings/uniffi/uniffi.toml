@@ -1,5 +1,7 @@
 [bindings.kotlin]
-package_name = "sh.calvin.oqr"
+# The generated code is the layer under the hand-written API of
+# packages/kotlin, which is what apps use.
+package_name = "sh.calvin.oqr.ffi"
 cdylib_name = "oqr_ffi"
 
 [bindings.swift]

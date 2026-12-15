@@ -19,10 +19,21 @@ import android.graphics.BitmapFactory
 import sh.calvin.oqr.*
 
 val qrCode = QrCode("https://example.com/menu")
-val svg = qrCode.svg()
-val png = qrCode.png(512u)
+```
+
+A code has three outputs:
+
+```kotlin
+val svg = qrCode.svg         // an SVG document
+val png = qrCode.png(512)    // a 512 by 512 PNG
+val matrix = qrCode.matrix   // the modules themselves, to draw the code your own way
+
 val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
 ```
+
+`matrix[x, y]` is `true` for a dark module, `matrix.size` is the number of modules along one side and `matrix.rows()` returns them all.
+
+`qrCode.version`, `qrCode.size`, `qrCode.errorCorrectionLevel` and `qrCode.maskPattern` describe the code. `qrCode.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
 
 oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `autoCapitalizeDomain = false` in `QrOptions`. Other fields keep their defaults.
 
@@ -47,7 +58,7 @@ val qrCode = QrCode(
 | `style`                | `ROUNDED`  | `ROUNDED` or `SQUARE`                                        |
 | `backgroundPadding`            | the style's | Modules of background around the code                        |
 
-`QrCode.fromBytes(bytes)` encodes arbitrary bytes. `QrCode.fromJson(json)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append).
+`QrCode(bytes)` encodes a `ByteArray` as it is. `QrCode.fromJson(json)` takes the library's complete input as JSON, which reaches every styling option (colors and corner radii per part, hand-picked segments, FNC1, structured append).
 
 A style in JSON starts from a `base` (`"rounded"`, the default, or `"square"`) and names only what it changes:
 
@@ -60,19 +71,19 @@ QrCode.fromJson("""{"data": {"text": "hello"}, "style": {"base": "square", "find
 
 The parts are `finderOuter`, `finderInner`, `alignmentOuter`, `alignmentInner`, `alignmentCenterOuter`, `alignmentCenterInner`, `modules` and `background`, each with a `color` and four corner radii in modules. Any field left out keeps the base's value.
 
-`QrCodeSequence` splits one message over up to 16 codes of the same version with Structured Append. It has the same three constructors as `QrCode`, each taking the number of codes after the message:
+`QrCodeSequence` splits one message over up to 16 codes of the same version with Structured Append. It takes the number of codes after the message and is a `List<QrCode>`:
 
 ```kotlin
-val sequence = QrCodeSequence("a message too long for one small code", 3u)
-val pngs = sequence.symbols().map { it.png(512u) }
+val sequence = QrCodeSequence("a message too long for one small code", 3)
+val pngs = sequence.map { it.png(512) }
 ```
 
-Every scanned part reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity()`), so the parts can be joined in order.
+Every scanned part reports `structuredAppend.index`, `.total` and `.parity` (the same as `sequence.parity`), so the parts can be joined in order.
 
 `CenterImage` puts an image, such as a logo, in the middle of a code. Pass the SVG markup and its alpha channel, one byte per pixel, which decides the modules the image hides. The image is drawn only as large as the code can take and still scan, so a higher error correction level leaves it more room:
 
 ```kotlin
-val logo = CenterImage.fromSvg(svg, alpha, width.toUShort(), height.toUShort())
+val logo = CenterImage.fromSvg(svg, alpha, width, height)
 val qr = QrCode(
     "https://example.com/menu",
     QrOptions(errorCorrectionLevel = ErrorCorrectionLevel.HIGH, image = logo),
@@ -81,7 +92,7 @@ val qr = QrCode(
 
 `QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it, `QrCode.fromJson(json, logo)` takes the image next to the JSON input, and `probeImageSize(json, version, logo)` reports how large the image can be at a given version.
 
-A generated code describes itself with `qr.segments()` (the mode, text and bit count of each segment) and `qr.svgSize()`. `squarePng(text, modulePixels)` renders a plain code for low resolution printers, with every module exactly `modulePixels` wide.
+`squarePng(text, modulePixels)` renders a plain code for low resolution printers, with every module exactly `modulePixels` wide.
 
 ## Scan camera frames
 
@@ -102,12 +113,7 @@ class QrAnalyzer(private val onCodes: (List<ScannedCode>) -> Unit) : ImageAnalys
             val pixels = ByteArray(plane.buffer.remaining())
             plane.buffer.get(pixels)
 
-            val codes = scanner.scanGray(
-                pixels,
-                image.width.toUInt(),
-                image.height.toUInt(),
-                plane.rowStride.toUInt(),
-            )
+            val codes = scanner.scanGray(pixels, image.width, image.height, plane.rowStride)
             if (codes.isNotEmpty()) onCodes(codes)
         }
     }
@@ -123,17 +129,19 @@ Corners are in the pixels of the frame as the sensor delivers it, so rotate them
 
 Pass `ScanOptions(effort = Effort.LOW)` or `ScanOptions(effort = Effort.MEDIUM)` to `scanGray` or `scanRgba` when you want faster frame times on live camera feeds (the default is `Effort.HIGH`).
 
-Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `mask`, `errorCorrectionLevel`, `structuredAppend`, `fnc1`, `segments` (the stretches of the data bit stream, each with a `mode`, `text` and bit range) and `modules`. `modules` is the sampled grid: `modules.isDark(x, y)` and `modules.role(x, y)` describe one module, and `modules.packedBits()` returns them all.
+Each `ScannedCode` has `text`, `bytes`, `corners` (four `Point`s: top left, top right, bottom right, bottom left), `version`, `maskPattern`, `errorCorrectionLevel`, `structuredAppend` and `fnc1`.
+
+Pass `ScanOptions(details = true)` to also get `code.details`: the `segments` of the data bit stream (each with a `mode`, `text` and bit range), the sampled `matrix`, and `roleAt(x, y)`, which says what each module is for. It is off by default because most apps only need the message, and a camera analyzer should not pay for the rest on every frame.
 
 ## Errors and memory
 
-Everything throws a subclass of `OqrException`: `InvalidArgument`, `Generate`, `ModelLoad` or `Scan`.
+Bad arguments throw `IllegalArgumentException`. Everything else throws a subclass of `OqrException`: `GenerateException`, `ModelLoadException` or `ScanException`.
 
-`QrCode`, `QrCodeSequence`, `CenterImage`, `Scanner` and the `modules` of a scanned code hold native memory that is freed when they are garbage collected. All are `AutoCloseable`, so `close()` or `use { }` frees it sooner.
+`QrCode`, `QrCodeSequence`, `CenterImage` and `Scanner` hold native memory that is freed when they are garbage collected. All are `AutoCloseable`, so `close()` or `use { }` frees it sooner.
 
 ## Development
 
-From `packages/kotlin`, run `./build-native.sh` with the Android NDK installed. It builds `liboqr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/oqr/Oqr.kt` with UniFFI. Run it before `./gradlew assembleRelease`.
+From `packages/kotlin`, run `./build-native.sh` with the Android NDK installed. It builds `liboqr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/oqr/ffi/OqrFfi.kt` with UniFFI. The API apps use is the hand-written `src/main/kotlin/sh/calvin/oqr/Oqr.kt` on top of it. Run it before `./gradlew assembleRelease`.
 
 The unit tests run on the host JVM against a host build of the library:
 
