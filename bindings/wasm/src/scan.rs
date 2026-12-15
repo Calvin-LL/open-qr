@@ -1,7 +1,7 @@
 use js_sys::{Array, Object, Reflect, Uint8Array, Uint16Array};
 use oqr::scan::{
     Code, Effort, ScanOptions, Scanner,
-    decoder::{Fnc1, TextChunk},
+    decoder::{DecodeResult, Fnc1, TextChunk},
     module_roles,
 };
 use wasm_bindgen::prelude::*;
@@ -80,12 +80,15 @@ impl BrowserScanner {
         Scanner::load().map(Self).map_err(|e| JsError::new(&e))
     }
 
+    /// Scans RGBA pixels. `details` adds the segments, the sampled modules
+    /// and the role of each module to every code.
     pub fn scan(
         &self,
         rgba: &[u8],
         width: usize,
         height: usize,
         effort: Option<String>,
+        details: bool,
     ) -> Result<JsValue, JsError> {
         let options = ScanOptions {
             effort: parse_effort(effort.as_deref())?,
@@ -94,7 +97,7 @@ impl BrowserScanner {
             .0
             .scan_rgba_with(rgba, width, height, &options)
             .map_err(|e| JsError::new(&e))?;
-        to_js(codes)
+        to_js(codes, details)
     }
 
     /// Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
@@ -108,6 +111,7 @@ impl BrowserScanner {
         height: usize,
         row_stride: usize,
         effort: Option<String>,
+        details: bool,
     ) -> Result<JsValue, JsError> {
         let options = ScanOptions {
             effort: parse_effort(effort.as_deref())?,
@@ -139,36 +143,64 @@ impl BrowserScanner {
             self.0
                 .scan_gray_strided_with(gray, width, height, row_stride, &options)
         };
-        to_js(codes.map_err(|e| JsError::new(&e))?)
+        to_js(codes.map_err(|e| JsError::new(&e))?, details)
     }
 }
 
-/// The codes as the array of plain objects the TypeScript `Code` describes,
-/// without its `imageData`.
-fn to_js(codes: Vec<Code>) -> Result<JsValue, JsError> {
+/// What a scan that asked for details adds to a code: the TypeScript
+/// `CodeDetails`, without its `imageData`.
+fn details_to_js(decoded: &mut DecodeResult) -> Result<Object, JsError> {
+    let dimension = 17 + 4 * decoded.qrcode_version;
+    let roles = module_roles(decoded);
+
+    let segments = Array::new_with_length(decoded.segments.len() as u32);
+    for (index, segment) in std::mem::take(&mut decoded.segments)
+        .into_iter()
+        .enumerate()
+    {
+        let item = Object::new();
+        let data = decode_bytes(&segment.data, segment.charset);
+        set_prop(&item, "data", &JsValue::from_str(&data))?;
+        set_prop(&item, "startIndex", &JsValue::from(segment.start as f64))?;
+        set_prop(&item, "endIndex", &JsValue::from(segment.end as f64))?;
+        set_prop(&item, "modeName", &JsValue::from_str(segment.mode_name))?;
+        if let Some(value) = segment.value {
+            let key = if segment.mode_name == "ECI" {
+                "eci"
+            } else {
+                "applicationIndicator"
+            };
+            set_prop(&item, key, &JsValue::from(value))?;
+        }
+        segments.set(index as u32, item.into());
+    }
+
+    let bit_data = Uint8Array::from(decoded.packed_bits.as_slice());
+    let role_data = Uint16Array::from(roles.as_slice());
+
+    let details = Object::new();
+    set_prop(&details, "segments", &segments.into())?;
+    set_prop(
+        &details,
+        "bitMatrix",
+        &build_matrix(dimension, &bit_data.into())?.into(),
+    )?;
+    set_prop(
+        &details,
+        "moduleRoles",
+        &build_matrix(dimension, &role_data.into())?.into(),
+    )?;
+    Ok(details)
+}
+
+/// The codes as the array of plain objects the TypeScript `Code` describes.
+fn to_js(codes: Vec<Code>, details: bool) -> Result<JsValue, JsError> {
     let results = Array::new_with_length(codes.len() as u32);
     for (i, code) in codes.into_iter().enumerate() {
-        let decoded = code.decoded;
-        let dimension = 17 + 4 * decoded.qrcode_version;
-        let roles = module_roles(&decoded);
-
-        let segments = Array::new_with_length(decoded.segments.len() as u32);
-        for (j, s) in decoded.segments.into_iter().enumerate() {
-            let seg = Object::new();
-            let data = decode_bytes(&s.data, s.charset);
-            set_prop(&seg, "data", &JsValue::from_str(&data))?;
-            set_prop(&seg, "startIndex", &JsValue::from(s.start as f64))?;
-            set_prop(&seg, "endIndex", &JsValue::from(s.end as f64))?;
-            set_prop(&seg, "modeName", &JsValue::from_str(s.mode_name))?;
-            if let Some(value) = s.value {
-                let key = if s.mode_name == "ECI" {
-                    "eci"
-                } else {
-                    "applicationIndicator"
-                };
-                set_prop(&seg, key, &JsValue::from(value))?;
-            }
-            segments.set(j as u32, seg.into());
+        let mut decoded = code.decoded;
+        let item = Object::new();
+        if details {
+            set_prop(&item, "details", &details_to_js(&mut decoded)?.into())?;
         }
 
         let points = Array::new_with_length(4);
@@ -179,14 +211,7 @@ fn to_js(codes: Vec<Code>) -> Result<JsValue, JsError> {
             points.set(j as u32, pair.into());
         }
 
-        let bit_data = Uint8Array::from(decoded.packed_bits.as_slice());
-        let bit_matrix = build_matrix(dimension, &bit_data.into())?;
-
-        let role_data = Uint16Array::from(roles.as_slice());
-        let module_roles_obj = build_matrix(dimension, &role_data.into())?;
-
         let text = decode_chunks(&decoded.text_chunks);
-        let item = Object::new();
         set_prop(&item, "text", &JsValue::from_str(&text))?;
         set_prop(
             &item,
@@ -216,10 +241,7 @@ fn to_js(codes: Vec<Code>) -> Result<JsValue, JsError> {
             }
             None => {}
         }
-        set_prop(&item, "segments", &segments.into())?;
         set_prop(&item, "corners", &points.into())?;
-        set_prop(&item, "bitMatrix", &bit_matrix.into())?;
-        set_prop(&item, "moduleRoles", &module_roles_obj.into())?;
 
         results.set(i as u32, item.into());
     }

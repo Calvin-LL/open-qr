@@ -1,5 +1,8 @@
-use oqr::generate::{GenerateQrCodeInput, ImageData, QrCode, QrCodeSequence, Version, presets};
-use serde::{Deserialize, Serialize};
+use oqr::generate::{
+    self, ErrorCorrectionLevel, GenerateQrCodeInput, HumanReadableSegment, ImageData, MaskPattern,
+    ResultRects, Version, presets,
+};
+use serde::{Serialize, Serializer};
 use std::cell::RefCell;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
@@ -41,13 +44,116 @@ pub fn remove_image() {
 pub fn probe_image_size(input: GenerateQrCodeInput, version: u8) -> Result<f32, String> {
     let version = Version::try_from(version).map_err(|error| error.to_string())?;
     IMAGE_DATA.with_borrow(|image_data| {
-        QrCode::probe_max_image_fraction(&input, version, image_data.as_ref())
+        generate::QrCode::probe_max_image_fraction(&input, version, image_data.as_ref())
     })
 }
 
+/// The modules of a code, one bit each, row by row: module `i` is bit
+/// `i % 8`, counted from the lowest, of byte `i / 8`. A set bit is a dark
+/// module.
+#[derive(Tsify, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BitMatrix {
+    /// Number of modules along one side.
+    dimension: u8,
+    #[tsify(type = "Uint8Array")]
+    #[serde(serialize_with = "serialize_typed_array")]
+    data: Vec<u8>,
+}
+
+/// How a code was encoded and where its parts sit in the SVG.
+#[derive(Tsify, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QrCodeDetails {
+    segments: Vec<HumanReadableSegment>,
+    /// Width and height of the SVG in its own units, where a module is 1.
+    svg_size: f32,
+    /// How many modules each part of the code takes.
+    #[tsify(type = "[Extract<SourceExternal, string> | `segment_${number}`, number][]")]
+    statistics: Vec<(String, u16)>,
+    /// Where every finder, alignment pattern, module and image sits in the
+    /// SVG, for drawing over or around them.
+    rects: ResultRects,
+}
+
+/// One generated QR code.
+#[derive(Tsify, Serialize)]
+#[tsify(into_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct QrCode {
+    /// The code as an SVG document in which one module is one unit.
+    svg: String,
+    /// The code as plain modules, without the styling, the padding or the
+    /// image.
+    bit_matrix: BitMatrix,
+    version: Version,
+    error_correction_level: ErrorCorrectionLevel,
+    mask_pattern: MaskPattern,
+    /// Only when the call asked for details.
+    #[tsify(optional)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    details: Option<QrCodeDetails>,
+}
+
+impl QrCode {
+    fn new(qr_code: &generate::QrCode, details: bool) -> Self {
+        let modules = qr_code.modules();
+        Self {
+            svg: qr_code.svg().to_owned(),
+            bit_matrix: BitMatrix {
+                dimension: modules.size(),
+                data: modules.packed_bits().to_vec(),
+            },
+            version: qr_code.version(),
+            error_correction_level: qr_code.error_correction_level(),
+            mask_pattern: qr_code.mask_pattern(),
+            details: details.then(|| QrCodeDetails {
+                segments: qr_code.segments().to_vec(),
+                svg_size: qr_code.svg_size(),
+                statistics: qr_code.statistics().to_vec(),
+                rects: qr_code.rects().clone(),
+            }),
+        }
+    }
+}
+
+/// The symbols of one message spread over several QR codes with Structured
+/// Append, in the order readers put them back together.
+#[derive(Tsify, Serialize)]
+#[tsify(into_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct QrCodeSequence {
+    symbols: Vec<QrCode>,
+    /// The byte every symbol carries to identify the message: every byte of
+    /// it XORed together.
+    parity: u8,
+}
+
+#[derive(Tsify, Serialize)]
+#[tsify(into_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct QrCodeWithPng {
+    qr_code: QrCode,
+    #[tsify(type = "Uint8Array")]
+    #[serde(serialize_with = "serialize_typed_array")]
+    png: Vec<u8>,
+}
+
+/// serde-wasm-bindgen turns a byte buffer into a `Uint8Array` only when it
+/// is serialized as bytes; a plain `Vec<u8>` becomes an array of numbers.
+fn serialize_typed_array<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_bytes(bytes)
+}
+
+fn generate(input: &GenerateQrCodeInput) -> Result<generate::QrCode, String> {
+    IMAGE_DATA.with_borrow(|image_data| generate::QrCode::new(input, image_data.as_ref()))
+}
+
+/// Generates one code. `details` adds how it was encoded and where its
+/// parts sit in the SVG.
 #[wasm_bindgen(js_name = generateQrCode)]
-pub fn generate_qr_code(input: GenerateQrCodeInput) -> Result<QrCode, String> {
-    IMAGE_DATA.with_borrow(|image_data| QrCode::new(&input, image_data.as_ref()))
+pub fn generate_qr_code(input: GenerateQrCodeInput, details: bool) -> Result<QrCode, String> {
+    Ok(QrCode::new(&generate(&input)?, details))
 }
 
 /// Splits the message of `input` over `symbol_count` QR codes (at most 16)
@@ -57,33 +163,19 @@ pub fn generate_qr_code(input: GenerateQrCodeInput) -> Result<QrCode, String> {
 pub fn generate_qr_code_sequence(
     input: GenerateQrCodeInput,
     symbol_count: u8,
+    details: bool,
 ) -> Result<QrCodeSequence, String> {
-    IMAGE_DATA
-        .with_borrow(|image_data| QrCodeSequence::new(&input, symbol_count, image_data.as_ref()))
-}
-
-#[derive(Tsify, Serialize, Deserialize)]
-#[tsify(into_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub struct QrCodeWithPng {
-    qr_code: QrCode,
-    #[tsify(type = "Uint8Array")]
-    #[serde(with = "serde_bytes_as_typed_array")]
-    png: Vec<u8>,
-}
-
-/// serde-wasm-bindgen turns a byte buffer into a `Uint8Array` only when it
-/// is serialized as bytes; a plain `Vec<u8>` becomes an array of numbers.
-mod serde_bytes_as_typed_array {
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_bytes(bytes)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u8>, D::Error> {
-        Vec::<u8>::deserialize(deserializer)
-    }
+    let sequence = IMAGE_DATA.with_borrow(|image_data| {
+        generate::QrCodeSequence::new(&input, symbol_count, image_data.as_ref())
+    })?;
+    Ok(QrCodeSequence {
+        symbols: sequence
+            .symbols()
+            .iter()
+            .map(|symbol| QrCode::new(symbol, details))
+            .collect(),
+        parity: sequence.parity(),
+    })
 }
 
 /// The code together with a PNG rendering `image_size` pixels wide, or at
@@ -92,18 +184,20 @@ mod serde_bytes_as_typed_array {
 pub fn generate_qr_code_with_png(
     input: GenerateQrCodeInput,
     image_size: Option<u32>,
+    details: bool,
 ) -> Result<QrCodeWithPng, String> {
-    let qr_code = generate_qr_code(input)?;
-    let png = qr_code.to_png(image_size);
-    Ok(QrCodeWithPng { qr_code, png })
+    let qr_code = generate(&input)?;
+    Ok(QrCodeWithPng {
+        png: qr_code.to_png(image_size),
+        qr_code: QrCode::new(&qr_code, details),
+    })
 }
 
-/// A PNG rendering of a code that was already generated, such as a symbol
-/// of a sequence, `image_size` pixels wide, or at the SVG's own size when
-/// left out.
-#[wasm_bindgen(js_name = qrCodeToPng)]
-pub fn qr_code_to_png(qr_code: QrCode, image_size: Option<u32>) -> Vec<u8> {
-    qr_code.to_png(image_size)
+/// A PNG rendering of the SVG of a code, `image_size` pixels wide, or at
+/// the SVG's own size when left out.
+#[wasm_bindgen(js_name = svgToPng)]
+pub fn svg_to_png(svg: &str, image_size: Option<u32>) -> Vec<u8> {
+    generate::svg_to_png(svg, image_size)
 }
 
 /// Renders `text` as a plain PNG for low resolution printers, such as

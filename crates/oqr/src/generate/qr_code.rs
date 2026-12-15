@@ -29,8 +29,6 @@ use strum_macros::VariantArray;
 use tsify::Tsify;
 
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 #[serde(rename_all = "camelCase")]
 pub struct QrCode {
     version: Version,
@@ -43,17 +41,12 @@ pub struct QrCode {
     qr_size: u8,
     /// size of the svg in pixels
     svg_size: f32,
-    #[cfg_attr(
-        feature = "wasm",
-        tsify(type = "[Extract<SourceExternal, string> | `segment_${number}`, number][]")
-    )]
     statistics: Vec<(String, u16)>,
 
     rects: ResultRects,
 
     /// The symbol itself, before any module makes way for an image.
     #[serde(skip)]
-    #[cfg_attr(feature = "wasm", tsify(skip))]
     modules: BitMatrix,
 }
 
@@ -1405,7 +1398,7 @@ impl QrCode {
     }
 
     pub fn to_pixmap(&self, image_size: Option<u32>) -> tiny_skia::Pixmap {
-        render_svg(&self.svg, self.svg_size, image_size)
+        render_svg(&self.svg, image_size)
     }
 
     pub fn to_png(&self, image_size: Option<u32>) -> Vec<u8> {
@@ -1414,11 +1407,9 @@ impl QrCode {
     }
 }
 
-fn render_svg(svg: &str, svg_size: f32, image_size: Option<u32>) -> tiny_skia::Pixmap {
-    let mut options = usvg::Options::default();
-    options.default_size = tiny_skia::Size::from_wh(svg_size, svg_size).unwrap();
-
-    let tree = usvg::Tree::from_data(svg.as_bytes(), &options).unwrap();
+fn render_svg(svg: &str, image_size: Option<u32>) -> tiny_skia::Pixmap {
+    let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).unwrap();
+    let svg_size = tree.size().width();
 
     let image_size = image_size.unwrap_or(svg_size as u32);
     let mut pixmap = tiny_skia::Pixmap::new(image_size, image_size).unwrap();
@@ -1431,10 +1422,10 @@ fn render_svg(svg: &str, svg_size: f32, image_size: Option<u32>) -> tiny_skia::P
     pixmap
 }
 
-/// A PNG of the SVG of a code, `svg_size` units wide (`QrCode::svg_size`),
-/// `image_size` pixels wide, or at the SVG's own size when left out.
-pub fn svg_to_png(svg: &str, svg_size: f32, image_size: Option<u32>) -> Vec<u8> {
-    render_svg(svg, svg_size, image_size).encode_png().unwrap()
+/// A PNG of the SVG of a code (`QrCode::svg`), `image_size` pixels wide, or
+/// at the SVG's own size when left out.
+pub fn svg_to_png(svg: &str, image_size: Option<u32>) -> Vec<u8> {
+    render_svg(svg, image_size).encode_png().unwrap()
 }
 
 impl QrCode {

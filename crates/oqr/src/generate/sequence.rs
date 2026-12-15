@@ -8,14 +8,10 @@ use crate::generate::{
 };
 use serde::{Deserialize, Serialize};
 use std::ops::Range;
-#[cfg(feature = "wasm")]
-use tsify::Tsify;
 
 /// The symbols of one message spread over several QR codes with Structured
 /// Append, in the order readers put them back together.
 #[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
 #[serde(rename_all = "camelCase")]
 pub struct QrCodeSequence {
     symbols: Vec<QrCode>,

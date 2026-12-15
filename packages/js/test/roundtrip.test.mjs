@@ -6,6 +6,7 @@ import {
   generateQrCodeSequence,
   generateQrCodeWithPng,
   init,
+  isDark,
   qrCodeToPng,
   squarePng,
 } from "oqr/generate";
@@ -27,7 +28,74 @@ test("a generated code scans back to its text", () => {
   // The kanji are stored as Shift JIS, so only plain text has the bytes of its UTF-8
   assert.deepEqual([...read({ data: { text: "lower case" } })[0].bytes], [...Buffer.from("lower case")]);
   assert.equal(code.corners.length, 4);
-  assert.equal(code.bitMatrix.dimension, 17 + 4 * code.version);
+  assert.equal(code.details, undefined);
+});
+
+test("a code is an SVG, a PNG or a bit matrix", () => {
+  const { qrCode, png } = generateQrCodeWithPng({ data: { text: "three outputs" } }, 256);
+  assert.deepEqual(Object.keys(qrCode).sort(), [
+    "bitMatrix",
+    "errorCorrectionLevel",
+    "maskPattern",
+    "svg",
+    "version",
+  ]);
+  assert.ok(qrCode.svg.startsWith("<svg"));
+  assert.ok(png instanceof Uint8Array);
+  assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
+  assert.deepEqual([...qrCodeToPng(qrCode, 256)], [...png]);
+
+  const { bitMatrix } = qrCode;
+  assert.equal(bitMatrix.dimension, 17 + 4 * qrCode.version);
+  assert.ok(bitMatrix.data instanceof Uint8Array);
+  // A corner of a finder, and the ring of light modules inside it
+  assert.equal(isDark(bitMatrix, 0, 0), true);
+  assert.equal(isDark(bitMatrix, 1, 1), false);
+  assert.equal(isDark(bitMatrix, -1, 0), false);
+
+  // Drawn at 8 pixels a module with a 4 module quiet zone, it scans
+  const side = (bitMatrix.dimension + 8) * 8;
+  const gray = new Uint8Array(side * side).fill(255);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      if (isDark(bitMatrix, (x >> 3) - 4, (y >> 3) - 4)) {
+        gray[y * side + x] = 0;
+      }
+    }
+  }
+  assert.equal(scanner.scanGray({ data: gray, width: side, height: side })[0].text, "three outputs");
+});
+
+test("details come only on request", () => {
+  const input = { data: { text: "0123456789012345 hello" }, style: { base: "square" } };
+  const { details } = generateQrCode(input, { details: true });
+  assert.deepEqual(
+    details.segments.map((segment) => segment.mode),
+    ["numeric", "byte"],
+  );
+  assert.ok(details.svgSize > 21);
+  assert.ok(details.statistics.length > 0);
+  assert.ok(details.rects.modules.length > 0);
+  assert.ok(generateQrCodeSequence(input, 2, { details: true }).symbols.every((symbol) => symbol.details));
+  assert.ok(generateQrCodeWithPng(input, 300, { details: true }).qrCode.details);
+
+  const { qrCode, png } = generateQrCodeWithPng(input, 300);
+  const image = PNG.sync.read(Buffer.from(png));
+  const frame = { data: image.data, width: image.width, height: image.height };
+  const [code] = scanner.scan(frame, { details: true });
+  assert.deepEqual(
+    code.details.segments.map((segment) => segment.modeName),
+    ["NUMERIC", "BYTE"],
+  );
+  // A clean render samples back to exactly the modules it was drawn from
+  assert.deepEqual(code.details.bitMatrix, qrCode.bitMatrix);
+  assert.equal(code.details.moduleRoles.data.length, qrCode.bitMatrix.dimension ** 2);
+  assert.equal(code.details.imageData.width, 300);
+
+  const gray = image.data.filter((_, index) => index % 4 === 0);
+  const [fromGray] = scanner.scanGray({ data: gray, width: 300, height: 300 }, { details: true });
+  assert.deepEqual(fromGray.details.bitMatrix, qrCode.bitMatrix);
+  assert.equal(fromGray.details.imageData, undefined);
 });
 
 test("a web address goes in upper case when the code gets smaller", () => {
@@ -39,13 +107,6 @@ test("a web address goes in upper case when the code gets smaller", () => {
   assert.equal(smallest.version, 1);
   assert.equal(asGiven.version, 2);
   assert.equal(read({ data: { text: "https://example.com" } })[0].text, "https://EXAMPLE.COM");
-});
-
-test("the result carries an SVG and a PNG", () => {
-  const { qrCode, png } = generateQrCodeWithPng({ data: { text: "oqr" } }, 256);
-  assert.ok(qrCode.svg.startsWith("<svg"));
-  assert.ok(png instanceof Uint8Array);
-  assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
 });
 
 test("a message splits over a sequence of codes", () => {

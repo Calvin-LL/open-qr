@@ -1,6 +1,8 @@
 import { loadWasm } from "#load";
+import type { BitMatrix } from "./bitMatrix.js";
 import { createScanner, type WasmSource } from "./wasm/oqr_scan.js";
 
+export { isDark, type BitMatrix } from "./bitMatrix.js";
 export type { WasmSource };
 
 export interface ImageDataLike {
@@ -103,11 +105,6 @@ export interface GrayImage {
   rowStride?: number;
 }
 
-export interface BitMatrix {
-  readonly dimension: number;
-  readonly data: Uint8Array;
-}
-
 export const MODULE_ROLE = {
   unset: 0,
   finder: 1,
@@ -130,13 +127,6 @@ export interface ModuleRoles {
 
 /** One QR code found in an image. */
 export interface Code {
-  /** The pixels the code was found in. */
-  readonly imageData: ImageDataLike;
-  /** The modules as sampled, one bit each, row by row. */
-  readonly bitMatrix: BitMatrix;
-  /** What each module is for: a `MODULE_ROLE` value per module. */
-  readonly moduleRoles: ModuleRoles;
-  readonly segments: Segment[];
   readonly version: number;
   /** The message as text. Bytes in Shift JIS, GB18030 and other charsets are converted. */
   readonly text: string;
@@ -157,6 +147,25 @@ export interface Code {
   readonly structuredAppend?: StructuredAppend;
   /** Set when the code marks its message as GS1 or AIM formatted data. */
   readonly fnc1?: Fnc1;
+  /** Only when the scan asked for details. */
+  readonly details?: CodeDetails;
+}
+
+/** A code scanned with `details: true`. */
+export interface DetailedCode extends Code {
+  readonly details: CodeDetails;
+}
+
+/** What `details: true` adds to a scanned code. */
+export interface CodeDetails {
+  /** The stretches of the data bit stream, in order. */
+  readonly segments: Segment[];
+  /** The modules as they were sampled from the image. */
+  readonly bitMatrix: BitMatrix;
+  /** What each module is for: a `MODULE_ROLE` value per module. */
+  readonly moduleRoles: ModuleRoles;
+  /** The RGBA pixels the code was found in. Not set by `scanGray`. */
+  readonly imageData?: ImageDataLike;
 }
 
 /**
@@ -216,6 +225,16 @@ export type Effort = "low" | "medium" | "high";
 export interface ScanOptions {
   /** How hard the scanner works before giving up on a frame. Defaults to `"high"`. */
   effort?: Effort;
+  /**
+   * Also report the segments, the sampled modules and the role of each
+   * module, as `details` on every code. Off by default, because most apps
+   * only need the message.
+   */
+  details?: boolean;
+}
+
+interface WithDetails {
+  details: true;
 }
 
 export class Scanner {
@@ -255,24 +274,31 @@ export class Scanner {
    * Finds and decodes every QR code in an image, a canvas, a video frame or
    * raw RGBA pixels.
    */
+  scan(input: ImageSource, options: ScanOptions & WithDetails): DetailedCode[];
+  scan(input: ImageSource, options?: ScanOptions): Code[];
   scan(input: ImageSource, options?: ScanOptions): Code[] {
     const imageData = getImageData(input, () => this.getScratchCanvas());
-    return this.wasm
-      .scan(imageData.data, imageData.width, imageData.height, options?.effort)
-      .map((code) => ({ ...code, imageData }));
+    const codes = this.wasm.scan(
+      imageData.data,
+      imageData.width,
+      imageData.height,
+      options?.effort,
+      options?.details ?? false,
+    );
+    return codes.map((code) => (code.details ? { ...code, details: { ...code.details, imageData } } : code));
   }
 
-  /**
-   * Finds and decodes every QR code in pixels of one byte each. The codes
-   * come without `imageData`, which is always RGBA.
-   */
-  scanGray(image: GrayImage, options?: ScanOptions): Omit<Code, "imageData">[] {
+  /** Finds and decodes every QR code in pixels of one byte each. */
+  scanGray(image: GrayImage, options: ScanOptions & WithDetails): DetailedCode[];
+  scanGray(image: GrayImage, options?: ScanOptions): Code[];
+  scanGray(image: GrayImage, options?: ScanOptions): Code[] {
     return this.wasm.scanGray(
       image.data,
       image.width,
       image.height,
       image.rowStride ?? image.width,
       options?.effort,
+      options?.details ?? false,
     );
   }
 }
