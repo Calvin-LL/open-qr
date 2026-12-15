@@ -18,7 +18,7 @@ See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 ## Features
 
 - **[Scan QR codes](#scanning-qr-codes)** in photos and camera frames, including small, blurred, curved and partially damaged codes. [Scanner benchmark](#scanner-benchmark)
-- **[Generate QR codes](#generating-qr-codes)** as SVG or PNG. oqr mixes Numeric, Alphanumeric, Byte and Kanji segments to fit the message in fewer modules. [Generator benchmark](#generator-benchmark)
+- **[Generate QR codes](#generating-qr-codes)** as SVG, PNG or a bit matrix. oqr mixes Numeric, Alphanumeric, Byte and Kanji segments to fit the message in fewer modules. [Generator benchmark](#generator-benchmark)
 - **[Style the output](#styling)** with custom colors and per-corner rounding for modules, finder patterns, alignment patterns and the background. oqr wraps modules around your logo’s outline and automatically sizes the logo to keep the code scannable.
 - **Encode structured data** with ECI and FNC1 (GS1 and AIM). Use Structured Append to split a message across up to 16 symbols.
 
@@ -36,7 +36,7 @@ See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 
 ## Scanning QR codes
 
-Create a scanner once and reuse it across frames. The scanner returns an empty list if it finds no readable codes. The RGBA examples expect rows of raw pixels, four bytes per pixel. Decode PNG or JPEG files first.
+Create a scanner once and reuse it across frames. The scanner returns an empty list if it finds no readable codes. The RGBA examples expect rows of raw pixels, four bytes per pixel.
 
 ### Rust
 
@@ -49,10 +49,18 @@ for code in scanner.scan_rgba(&rgba, width, height)? {
 }
 ```
 
-Both the scanner and generator are enabled by default. For a scanner-only build, keep `charsets` for non-UTF-8 text and `metadata` for segments and module grids. For the generator alone, select `generate`.
+All four features below are enabled by default. Remove `generate` for a scanner-only build, or keep only `generate` for a generator-only build.
 
 ```toml
-oqr = { version = "0.1", default-features = false, features = ["scan", "metadata", "charsets"] }
+[dependencies.oqr]
+version = "0.1"
+default-features = false
+features = [
+    "generate",    # Generate QR codes as SVG, PNG or a BitMatrix
+    "scan",        # Detect and decode QR codes
+    "metadata",    # Include segments and module grids in scan results
+    "charsets",    # Decode text in Shift JIS, GB18030 and other encodings
+]
 ```
 
 ### JavaScript

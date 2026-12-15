@@ -1,6 +1,6 @@
 # oqr for Android
 
-The Kotlin bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG or PNG and scan camera frames on Android.
+The Kotlin bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG, PNG or a bit matrix and scan camera frames on Android.
 
 Before the first release, [build from source](#development). For released versions, add the Maven Central dependency.
 

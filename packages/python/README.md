@@ -1,6 +1,6 @@
 # oqr
 
-The Python 3.9+ bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG or PNG and scan raw RGBA or grayscale pixels.
+The Python 3.9+ bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG, PNG or a bit matrix and scan raw RGBA or grayscale pixels.
 
 Before the first release, [build from source](#development). For released versions, install the package from PyPI with pip.
 
