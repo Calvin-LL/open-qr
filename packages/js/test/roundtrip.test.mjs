@@ -10,7 +10,7 @@ import {
   qrCodeToPng,
   squarePng,
 } from "oqr/generate";
-import { Scanner } from "oqr/scan";
+import { ScannedSequence, Scanner } from "oqr/scan";
 
 await init();
 const scanner = await Scanner.load();
@@ -121,13 +121,38 @@ test("a message splits over a sequence of codes", () => {
   assert.throws(() => generateQrCodeSequence({ data: { text } }, 17));
   assert.throws(() => generateQrCodeSequence({ data: { text: "hello" } }, 6));
 
-  const parts = symbols.map((symbol, index) => {
-    const image = PNG.sync.read(Buffer.from(qrCodeToPng(symbol, 500)));
-    const [code] = scanner.scan({ data: image.data, width: image.width, height: image.height });
+  function scan(qrCode, size = 500) {
+    const image = PNG.sync.read(Buffer.from(qrCodeToPng(qrCode, size)));
+    return scanner.scan({ data: image.data, width: image.width, height: image.height })[0];
+  }
+  const codes = symbols.map((symbol, index) => {
+    const code = scan(symbol);
     assert.deepEqual(code.structuredAppend, { index, total: 3, parity });
-    return code.text;
+    return code;
   });
-  assert.equal(parts.join(""), text);
+
+  // The parts join whatever order they are scanned in
+  const scanned = new ScannedSequence();
+  assert.deepEqual([scanned.total, scanned.text, scanned.isComplete], [undefined, undefined, false]);
+  assert.ok(scanned.add(codes[2]));
+  assert.deepEqual([scanned.total, scanned.parity], [3, parity]);
+  assert.deepEqual(scanned.missing, [0, 1]);
+  assert.ok(scanned.add(codes[0]) && scanned.add(codes[0]));
+  assert.deepEqual([scanned.text, scanned.bytes], [undefined, undefined]);
+  assert.ok(scanned.add(codes[1]));
+  assert.ok(scanned.isComplete);
+  assert.deepEqual(scanned.missing, []);
+  assert.equal(scanned.text, text);
+  assert.deepEqual([...scanned.bytes], [...Buffer.from(text)]);
+  assert.equal(new ScannedSequence(codes).text, text);
+
+  // Codes that are not parts of this message are refused
+  const other = generateQrCodeSequence({ data: { text: "another message, also split in three" } }, 3);
+  assert.equal(scanned.add(scan(other.symbols[0])), false);
+  assert.equal(scanned.add(scan(generateQrCode({ data: { text: "on its own" } }), 300)), false);
+  assert.equal(scanned.text, text);
+  scanned.clear();
+  assert.deepEqual([scanned.total, scanned.parity], [undefined, undefined]);
 });
 
 test("raw bytes round trip through a padded grayscale frame", () => {

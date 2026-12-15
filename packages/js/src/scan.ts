@@ -237,6 +237,97 @@ interface WithDetails {
   details: true;
 }
 
+/**
+ * Collects the scanned codes of one message that was split over several
+ * codes, in any order and from any number of scans, and joins them once
+ * every part has been seen.
+ */
+export class ScannedSequence {
+  private parts: (Code | undefined)[] = [];
+  private sharedParity?: number;
+
+  /** Starts with `codes`, as if each had been passed to `add`. */
+  constructor(codes: Iterable<Code> = []) {
+    for (const code of codes) {
+      this.add(code);
+    }
+  }
+
+  /**
+   * Takes one scanned code and returns whether it is a part of this
+   * message. That is `false` for a code that is not part of a split
+   * message, and for a part of another message than the one the first part
+   * belonged to. A part that was already added is kept as it was.
+   */
+  add(code: Code): boolean {
+    const header = code.structuredAppend;
+    if (!header || header.index < 0 || header.index >= header.total) {
+      return false;
+    }
+    if (this.parts.length === 0) {
+      this.sharedParity = header.parity;
+      this.parts = new Array<Code | undefined>(header.total).fill(undefined);
+    } else if (this.parts.length !== header.total || this.sharedParity !== header.parity) {
+      return false;
+    }
+    this.parts[header.index] ??= code;
+    return true;
+  }
+
+  /** How many codes the message was split over, once a part has arrived. */
+  get total(): number | undefined {
+    return this.parts.length || undefined;
+  }
+
+  /** The byte every part carries to identify the message, once a part has arrived. */
+  get parity(): number | undefined {
+    return this.sharedParity;
+  }
+
+  /** The positions, starting at 0, of the parts still to be scanned. */
+  get missing(): number[] {
+    return this.parts.flatMap((part, index) => (part ? [] : [index]));
+  }
+
+  /** Whether every part has arrived. */
+  get isComplete(): boolean {
+    return this.complete() !== undefined;
+  }
+
+  /** The whole message as text, once every part has arrived. */
+  get text(): string | undefined {
+    return this.complete()
+      ?.map((part) => part.text)
+      .join("");
+  }
+
+  /** The whole message as the bytes the codes hold, once every part has arrived. */
+  get bytes(): Uint8Array | undefined {
+    const parts = this.complete();
+    if (!parts) {
+      return undefined;
+    }
+    const bytes = new Uint8Array(parts.reduce((length, part) => length + part.bytes.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+      bytes.set(part.bytes, offset);
+      offset += part.bytes.length;
+    }
+    return bytes;
+  }
+
+  /** Forgets every part, to collect another message. */
+  clear(): void {
+    this.parts = [];
+    this.sharedParity = undefined;
+  }
+
+  private complete(): Code[] | undefined {
+    const present = this.parts.filter((part) => part !== undefined);
+    return present.length > 0 && present.length === this.parts.length ? present : undefined;
+  }
+}
+
 export class Scanner {
   private scratch?: ScratchCanvas;
 
