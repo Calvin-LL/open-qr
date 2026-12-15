@@ -234,11 +234,6 @@ def test_generated_details() -> None:
     )
     assert details.svg_size == qr_code.size + 3
 
-    png = oqr.square_png("hello", 3)
-    assert struct.unpack(">I", png[16:20])[0] == (21 + 8) * 3
-    with pytest.raises(oqr.InvalidArgumentError):
-        oqr.square_png("hello", 0)
-
 
 def test_scan_details(scanner: oqr.Scanner) -> None:
     qr_code = oqr.QrCode.from_json(

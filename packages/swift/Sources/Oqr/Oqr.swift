@@ -287,13 +287,6 @@ public final class QRCode: Sendable, CustomStringConvertible {
         return try native { try bindings.png(size: size) }
     }
 
-    /// A plain PNG for low resolution printers: black square modules, a 4
-    /// module quiet zone, and every module exactly `modulePixels` wide.
-    public static func squarePNG(_ text: String, modulePixels: Int) throws -> Data {
-        let modulePixels: UInt32 = try narrow(modulePixels, "module width")
-        return try native { try OqrBindings.squarePng(text: text, modulePixels: modulePixels) }
-    }
-
     public var description: String {
         "QRCode(version: \(version), size: \(size), errorCorrectionLevel: \(errorCorrectionLevel))"
     }

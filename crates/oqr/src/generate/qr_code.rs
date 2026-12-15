@@ -979,13 +979,6 @@ impl QrEncoding {
         self.segments.parity()
     }
 
-    pub(crate) fn into_masked_modules(self) -> PixelCanvas {
-        let mut modules = self.unmasked_modules();
-        let mask = modules.ranked_masks(self.error_correction_level, None)[0];
-        modules.apply_mask_and_format(self.error_correction_level, mask);
-        modules
-    }
-
     fn unmasked_modules(&self) -> PixelCanvas {
         let bits = Self::build_interleaved_bit_buffer(
             &self.version,

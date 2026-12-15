@@ -3512,22 +3512,6 @@ public func probeImageSize(inputJson: String, version: UInt8, image: CenterImage
     )
 })
 }
-/**
- * Renders `text` as a plain PNG for low resolution printers, such as
- * thermal label printers: black square modules, a 4 module quiet zone, and
- * every module exactly `module_pixels` by `module_pixels` pixels, so no
- * module edge falls between two printer dots. The image is as wide as the
- * code needs.
- */
-public func squarePng(text: String, modulePixels: UInt32)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
-        uniffiCallStatus in
-    uniffi_oqr_ffi_fn_func_square_png(
-        FfiConverterString.lower(text),
-        FfiConverterUInt32.lower(modulePixels),uniffiCallStatus
-    )
-})
-}
 
 private enum InitializationResult {
     case ok
@@ -3545,9 +3529,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_oqr_ffi_checksum_func_probe_image_size() != 21980) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_oqr_ffi_checksum_func_square_png() != 3397) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_details() != 58668) {

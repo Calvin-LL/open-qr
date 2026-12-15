@@ -1,7 +1,6 @@
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use oqr::generate::canvas::color::Color;
 use oqr::generate::error_correction::ErrorCorrectionLevel;
-use oqr::generate::presets::square_png;
 use oqr::generate::qr_code::{
     ImageConfig, ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
 };
@@ -146,21 +145,5 @@ fn benchmark_generation(criterion: &mut Criterion) {
     group.finish();
 }
 
-fn benchmark_square_png(criterion: &mut Criterion) {
-    let mut group = criterion.benchmark_group("square_png");
-    for (name, content) in [
-        ("inventory_label", "OO1K7Q2M9XR4T"),
-        (
-            "url",
-            "https://example.com/inventory/items/749f195899c32db4fc8e4112dedba2f7",
-        ),
-    ] {
-        group.bench_function(name, |bencher| {
-            bencher.iter(|| square_png(black_box(content), 4).unwrap());
-        });
-    }
-    group.finish();
-}
-
-criterion_group!(benches, benchmark_generation, benchmark_square_png);
+criterion_group!(benches, benchmark_generation);
 criterion_main!(benches);

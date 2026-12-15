@@ -103,8 +103,6 @@ val qr = QrCode(
 
 `QrOptions` also takes `maxImageSize` (default `1f`) and `imageMargin` (default `0.05f`), both fractions of the code's width. `CenterImage.fromUrl` links an image instead of inlining it, `QrCode.fromJson(json, logo)` takes the image next to the JSON input, and `probeImageSize(json, version, logo)` reports how large the image can be at a given version.
 
-`squarePng(text, modulePixels)` renders a plain code for low resolution printers, with every module exactly `modulePixels` wide.
-
 ## Scan camera frames
 
 Make one `Scanner` and reuse it for every frame. It is safe to share between threads. The Y plane of a CameraX `YUV_420_888` frame is already a grayscale image, so it goes to `scanGray` with the plane's row stride and no color conversion:

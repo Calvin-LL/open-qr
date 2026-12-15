@@ -213,10 +213,6 @@ class RoundTripTest {
             details.segments[0],
         )
         assertEquals(qrCode.size + 3f, details.svgSize)
-
-        val png = rgba(squarePng("hello", 3))
-        assertEquals((21 + 8) * 3, png.width)
-        assertThrows(IllegalArgumentException::class.java) { squarePng("hello", 0) }
     }
 
     @Test

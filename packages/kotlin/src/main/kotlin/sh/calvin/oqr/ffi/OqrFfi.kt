@@ -735,8 +735,6 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_oqr_ffi_checksum_func_probe_image_size(
     ): Int
-    external fun uniffi_oqr_ffi_checksum_func_square_png(
-    ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_details(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level(
@@ -860,8 +858,6 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_oqr_ffi_fn_func_probe_image_size(`inputJson`: RustBuffer.ByValue,`version`: Byte,`image`: Long,uniffi_out_err: Pointer, 
     ): Float
-    external fun uniffi_oqr_ffi_fn_func_square_png(`text`: RustBuffer.ByValue,`modulePixels`: Int,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -982,9 +978,6 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_func_probe_image_size() and 0xFFFF) != 21980) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_oqr_ffi_checksum_func_square_png() and 0xFFFF) != 3397) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_details() and 0xFFFF) != 58668) {
@@ -4467,26 +4460,6 @@ public object FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer<Lis
         FfiConverterString.lower(`inputJson`),
         FfiConverterUByte.lower(`version`),
         FfiConverterTypeCenterImage.lower(`image`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Renders `text` as a plain PNG for low resolution printers, such as
-         * thermal label printers: black square modules, a 4 module quiet zone, and
-         * every module exactly `module_pixels` by `module_pixels` pixels, so no
-         * module edge falls between two printer dots. The image is as wide as the
-         * code needs.
-         */
-    @Throws(OqrException::class) fun `squarePng`(`text`: kotlin.String, `modulePixels`: kotlin.UInt): kotlin.ByteArray {
-            return FfiConverterByteArray.lift(
-    uniffiRustCallWithError(OqrException) { _status ->
-    UniffiLib.uniffi_oqr_ffi_fn_func_square_png(
-    
-        
-        FfiConverterString.lower(`text`),
-        FfiConverterUInt.lower(`modulePixels`),_status)
 }
     )
     }

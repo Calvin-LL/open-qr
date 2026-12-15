@@ -112,9 +112,6 @@ for frame in frames:
 
 `add` returns `False` for a code that is not a part of the message being collected. `scanned.total` is the number of parts and `scanned.missing` the positions still to scan. Each part also reports `structured_append.index`, `.total` and `.parity` (the same as `sequence.parity`).
 
-### Low resolution printers
-
-`oqr.square_png(text, module_pixels)` renders a plain code with every module exactly `module_pixels` wide, so no module edge falls between two printer dots.
 
 ## Scan
 

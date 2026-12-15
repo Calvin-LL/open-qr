@@ -49,7 +49,6 @@ __all__ = [
     "StructuredAppend",
     "Style",
     "probe_image_size",
-    "square_png",
 ]
 
 T = TypeVar("T")
@@ -398,12 +397,6 @@ def probe_image_size(input: str | Mapping[str, Any], version: int, image: Center
     exactly ``version`` with the code still scanning. ``input`` is what
     ``QrCode.from_json`` takes."""
     return _call(_native.probe_image_size, _json(input), version, image._native)
-
-
-def square_png(text: str, module_pixels: int) -> bytes:
-    """A plain PNG for low resolution printers: black square modules, a 4
-    module quiet zone, and every module exactly ``module_pixels`` wide."""
-    return _call(_native.square_png, text, module_pixels)
 
 
 class Point(NamedTuple):

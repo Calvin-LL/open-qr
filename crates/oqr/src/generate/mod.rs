@@ -12,7 +12,6 @@ mod gb2312;
 mod image_data;
 pub mod input;
 mod mask;
-pub mod presets;
 pub mod qr_code;
 mod segment;
 mod sequence;

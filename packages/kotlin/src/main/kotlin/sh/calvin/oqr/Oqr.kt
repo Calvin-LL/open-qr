@@ -321,14 +321,6 @@ fun probeImageSize(json: String, version: Int, image: CenterImage): Float = nati
     sh.calvin.oqr.ffi.probeImageSize(json, version.toUByteChecked("version"), image.ffi)
 }
 
-/**
- * A plain PNG for low resolution printers: black square modules, a 4 module
- * quiet zone, and every module exactly [modulePixels] wide.
- */
-fun squarePng(text: String, modulePixels: Int): ByteArray = native {
-    sh.calvin.oqr.ffi.squarePng(text, modulePixels.toUIntChecked("module width"))
-}
-
 /** A position in the scanned image, in pixels from its top left corner. */
 data class Point(val x: Float, val y: Float)
 

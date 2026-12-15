@@ -206,10 +206,6 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(details.segments[0].text, "0123456789012345")
         XCTAssertEqual(details.segments[0].bitCount, 68)
         XCTAssertEqual(details.svgSize, Double(qrCode.size) + 3)
-
-        let png = try rgba(png: QRCode.squarePNG("hello", modulePixels: 3))
-        XCTAssertEqual(png.width, (21 + 8) * 3)
-        XCTAssertThrowsError(try QRCode.squarePNG("hello", modulePixels: 0))
     }
 
     func testScanDetails() throws {

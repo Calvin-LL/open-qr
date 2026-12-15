@@ -367,21 +367,6 @@ pub struct QrCodeDetails {
     pub svg_size: f32,
 }
 
-/// Renders `text` as a plain PNG for low resolution printers, such as
-/// thermal label printers: black square modules, a 4 module quiet zone, and
-/// every module exactly `module_pixels` by `module_pixels` pixels, so no
-/// module edge falls between two printer dots. The image is as wide as the
-/// code needs.
-#[uniffi::export]
-pub fn square_png(text: String, module_pixels: u32) -> Result<Vec<u8>, OqrError> {
-    if module_pixels == 0 {
-        return Err(OqrError::InvalidArgument(
-            "A module must be at least 1 pixel wide".into(),
-        ));
-    }
-    generate::presets::square_png(&text, module_pixels).map_err(OqrError::Generate)
-}
-
 /// One generated QR code.
 #[derive(uniffi::Object)]
 pub struct QrCode {
@@ -1039,15 +1024,6 @@ mod tests {
         // The rounded style has 1.5 modules of padding on every side
         assert_eq!(svg_size, f32::from(qr_code.module_count()) + 3.0);
         assert_eq!(qr_code.modules().size, qr_code.module_count());
-
-        let png = square_png("hello".into(), 3).unwrap();
-        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
-        let side = u32::from_be_bytes(png[16..20].try_into().unwrap());
-        assert_eq!(side, (21 + 2 * 4) * 3);
-        assert!(matches!(
-            square_png("hello".into(), 0),
-            Err(OqrError::InvalidArgument(_))
-        ));
     }
 
     #[test]
