@@ -75,9 +75,11 @@ In Node.js 20 or later, pass `scanner.scan({ data, width, height })` with RGBA b
 import oqr
 
 scanner = oqr.Scanner()
-for code in scanner.scan_rgba(pixels, width, height):
+for code in scanner.scan(image):  # a Pillow image or a NumPy array
     print(code.text, code.corners)
 ```
+
+For raw pixels, call `scan_rgba(pixels, width, height)` or `scan_gray(pixels, width, height)`.
 
 ### Kotlin
 
@@ -86,19 +88,19 @@ import sh.calvin.oqr.*
 
 val scanner = Scanner()
 // Pass the Y plane of each camera frame as a ByteArray.
-val codes = scanner.scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt())
+val codes = scanner.scanGray(yPlane, width, height, rowStride)
 ```
 
 ### Swift
 
-Pass the RGBA buffer as `Data` and its width and height as `UInt32`.
-
 ```swift
 import Oqr
 
-let scanner = try QrScanner()
-let codes = try scanner.scanRgba(pixels: data, width: width, height: height)
+let scanner = try QRScanner()
+let codes = try scanner.scan(cgImage)
 ```
+
+For raw pixels, call `scan(rgba:width:height:)`, or `scan(gray:width:height:bytesPerRow:)` with the luma plane of a camera frame.
 
 ### Scan effort
 
@@ -114,9 +116,9 @@ Every scan call defaults to `High` effort for maximum recall on distorted, blurr
 | --- | --- |
 | Rust | `scanner.scan_rgba_with(&rgba, width, height, &ScanOptions { effort: Effort::Low })` |
 | JavaScript | `scanner.scan(videoElement, { effort: "low" })` |
-| Python | `scanner.scan_rgba(pixels, width, height, oqr.ScanOptions(effort=oqr.Effort.LOW))` |
-| Kotlin | `scanner.scanGray(yPlane, width.toUInt(), height.toUInt(), rowStride.toUInt(), ScanOptions(effort = Effort.LOW))` |
-| Swift | `try scanner.scanRgba(pixels: data, width: width, height: height, options: ScanOptions(effort: .low))` |
+| Python | `scanner.scan(image, effort=oqr.Effort.LOW)` |
+| Kotlin | `scanner.scanGray(yPlane, width, height, rowStride, ScanOptions(effort = Effort.LOW))` |
+| Swift | `try scanner.scan(cgImage, options: QRScanner.Options(effort: .low))` |
 
 ## How the scanner works
 
@@ -124,7 +126,18 @@ oqr implements the WeChat QR pipeline in Rust. A neural detector locates candida
 
 The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM. It needs no separate model download or machine learning runtime.
 
-All bindings return the text, raw payload bytes, four corners in source pixels, version, mask, error correction level, any Structured Append header, the FNC1 marker, the segments of the data bit stream and the sampled module grid with the role of every module. In Rust, the segments and grid require the `metadata` feature. The grid is `bitMatrix` and `moduleRoles` in JavaScript and `modules` in Python, Kotlin and Swift.
+All bindings return the text, raw payload bytes, four corners in source pixels, version, mask, error correction level, any Structured Append header and the FNC1 marker.
+
+### Scan details
+
+The segments of the data bit stream and the sampled module grid, with the role of every module, come only when a scan asks for them. Each code then has them as `details`. In Rust they are always on the result and require the `metadata` feature.
+
+| Language | Scan with details |
+| --- | --- |
+| JavaScript | `scanner.scan(videoElement, { details: true })` |
+| Python | `scanner.scan(image, details=True)` |
+| Kotlin | `scanner.scanGray(yPlane, width, height, rowStride, ScanOptions(details = true))` |
+| Swift | `try scanner.scan(cgImage, options: QRScanner.Options(includesDetails: true))` |
 
 ## Scanner benchmark
 
@@ -207,7 +220,7 @@ On the 240 distortion frames, the median scan time for oqr was 3.8 ms at Low eff
 
 ## Generating QR codes
 
-By default, oqr may [uppercase a URL host](#why-the-codes-are-smaller) to reduce the symbol size or improve error correction. To preserve the exact input text, set `input.encoding.auto_capitalize_domain = false` in Rust or pass `encoding: { autoCapitalizeDomain: false }` in JavaScript. In `QrOptions`, use `auto_capitalize_domain=False` in Python, `autoCapitalizeDomain = false` in Kotlin or `autoCapitalizeDomain: false` in Swift.
+By default, oqr may [uppercase a URL host](#why-the-codes-are-smaller) to reduce the symbol size or improve error correction. To preserve the exact input text, set `input.encoding.auto_capitalize_domain = false` in Rust or pass `encoding: { autoCapitalizeDomain: false }` in JavaScript. Pass `auto_capitalize_domain=False` to `QrCode` in Python, `autoCapitalizeDomain = false` in `QrOptions` in Kotlin or `autoCapitalizesDomain: false` in `QRCode.Options` in Swift.
 
 ### Rust
 
@@ -218,18 +231,21 @@ let input = GenerateQrCodeInput::new(InputData::text("https://example.com/menu")
 let qr_code = QrCode::new(&input, None)?;
 std::fs::write("menu.svg", qr_code.svg())?;
 std::fs::write("menu.png", qr_code.to_png(Some(512)))?;
+let dark = qr_code.modules().get(0, 0);
 ```
 
 ### JavaScript
 
 ```js
-import { init, generateQrCode } from "oqr/generate";
+import { init, generateQrCode, qrCodeToPng } from "oqr/generate";
 
 await init();
-const { svg, version } = generateQrCode({ data: { text: "https://example.com/menu" } });
+const qrCode = generateQrCode({ data: { text: "https://example.com/menu" } });
+const { svg, bitMatrix, version } = qrCode;
+const png = qrCodeToPng(qrCode, 512); // a Uint8Array
 ```
 
-For a PNG, call `generateQrCodeWithPng(input, 512)` from `oqr/generate`. It returns `{ qrCode, png }`, where `png` is a `Uint8Array`. `qrCodeToPng(qrCode, 512)` renders a code you already have, such as one of a sequence. You can also import both namespaces with `import { scan, generate } from "oqr"`.
+`isDark(bitMatrix, x, y)` reads one module. `generateQrCodeWithPng(input, 512)` returns `{ qrCode, png }` in one call. You can also import both namespaces with `import { scan, generate } from "oqr"`.
 
 The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `oqr/generate.wasm` yourself, pass a URL or bytes to `init`.
 
@@ -240,8 +256,9 @@ from pathlib import Path
 import oqr
 
 qr = oqr.QrCode("https://example.com/menu")
-Path("menu.svg").write_text(qr.svg(), encoding="utf-8")
+Path("menu.svg").write_text(qr.svg, encoding="utf-8")
 Path("menu.png").write_bytes(qr.png(512))
+dark = qr.matrix.is_dark(0, 0)
 ```
 
 ### Kotlin
@@ -250,7 +267,9 @@ Path("menu.png").write_bytes(qr.png(512))
 import sh.calvin.oqr.*
 
 val qr = QrCode("https://example.com/menu")
-val png = qr.png(512u)
+val svg = qr.svg
+val png = qr.png(512)
+val dark = qr.matrix[0, 0]
 ```
 
 ### Swift
@@ -258,9 +277,17 @@ val png = qr.png(512u)
 ```swift
 import Oqr
 
-let qr = try QrCode(text: "https://example.com/menu")
+let qr = try QRCode("https://example.com/menu")
+let svg = qr.svg
 let png = try qr.png(size: 512)
+let dark = qr.matrix[0, 0]
 ```
+
+### Outputs and details
+
+Every generated code comes as an SVG, a PNG or a bit matrix: the plain modules, dark or light, for drawing the code your own way. It also reports its version, error correction level and mask pattern.
+
+How the message was encoded is on request. In Python, Kotlin and Swift, `details` on the code has its segments and the size of the SVG. In JavaScript, pass `{ details: true }` as the last argument of `generateQrCode`, `generateQrCodeSequence` or `generateQrCodeWithPng`, and each code has `details` with its `segments`, `svgSize`, `statistics` and `rects` (where every finder, module and image sits in the SVG).
 
 ### Splitting a message over several codes
 
@@ -270,11 +297,11 @@ Structured Append spreads one message over up to 16 codes of the same version. E
 | --- | --- |
 | Rust | `QrCodeSequence::new(&input, 3, None)?.symbols()` |
 | JavaScript | `generateQrCodeSequence({ data: { text } }, 3).symbols` |
-| Python | `oqr.QrCodeSequence(text, 3).symbols()` |
-| Kotlin | `QrCodeSequence(text, 3u).symbols()` |
-| Swift | `try QrCodeSequence(text: text, symbolCount: 3).symbols()` |
+| Python | `oqr.QrCodeSequence(text, 3)` |
+| Kotlin | `QrCodeSequence(text, 3)` |
+| Swift | `try QRCodeSequence(text, count: 3)` |
 
-Text is only cut between characters. Python, Kotlin and Swift also have `from_bytes` and `from_json` constructors (`fromBytes` and `fromJson` in Kotlin and Swift), which take the same arguments as those of `QrCode` followed by the number of codes.
+Text is only cut between characters. In Python, Kotlin and Swift the sequence is itself the collection of its codes, and it also takes bytes or the JSON input in place of text.
 
 ### Putting an image in the middle
 
@@ -284,15 +311,15 @@ A center image hides the modules under its opaque pixels. oqr draws it only as l
 | --- | --- |
 | Rust | `QrCode::new(&input, Some(&ImageData::new_svg(svg, &alpha, width, height)))` with `input.image` set |
 | JavaScript | `setImageSvg(svg, alpha, width, height)`, then generate with `image: { maxImageSize: 1, imageMargin: 0.05 }` |
-| Python | `oqr.QrCode(text, oqr.QrOptions(image=oqr.CenterImage.from_svg(svg, alpha, width, height)))` |
+| Python | `oqr.QrCode(text, image=oqr.CenterImage.from_svg(svg, alpha, width, height))` |
 | Kotlin | `QrCode(text, QrOptions(image = CenterImage.fromSvg(svg, alpha, width, height)))` |
-| Swift | `try QrCode(text: text, options: QrOptions(image: CenterImage.fromSvg(svg: svg, alpha: alpha, width: width, height: height)))` |
+| Swift | `try QRCode(text, options: QRCode.Options(image: CenterImage(svg: svg, alpha: alpha, width: width, height: height)))` |
 
-Every language can also link the image by URL instead of inlining SVG, and can ask how large an image fits a given version before generating (`QrCode::probe_max_image_fraction` in Rust, `probeImageSize` in JavaScript, Kotlin and Swift, `probe_image_size` in Python).
+Every language can also link the image by URL instead of inlining SVG, and can ask how large an image fits a given version before generating (`QrCode::probe_max_image_fraction` in Rust, `probeImageSize` in JavaScript and Kotlin, `probe_image_size` in Python, `largestFraction(inCodeFromJSON:version:)` on the image in Swift).
 
 ### PNGs for low resolution printers
 
-`square_png` (`squarePng` in JavaScript, Kotlin and Swift) renders black square modules with a four-module quiet zone, each module an exact number of pixels wide, so no module edge falls between two printer dots. In Rust it is `oqr::generate::presets::square_png`.
+`square_png` (`squarePng` in JavaScript and Kotlin, `QRCode.squarePNG` in Swift) renders black square modules with a four-module quiet zone, each module an exact number of pixels wide, so no module edge falls between two printer dots. In Rust it is `oqr::generate::presets::square_png`.
 
 ### Styling
 
@@ -302,9 +329,9 @@ The default style uses rounded finders and modules on a white background with 1.
 | --- | --- |
 | Rust | `input.style = Style::square();` on a mutable input |
 | JavaScript | `style: { base: "square" }` |
-| Python | `oqr.QrOptions(style=oqr.Style.SQUARE)` |
+| Python | `oqr.QrCode(text, style=oqr.Style.SQUARE)` |
 | Kotlin | `QrOptions(style = Style.SQUARE)` |
-| Swift | `QrOptions(style: .square)` |
+| Swift | `QRCode.Options(style: .square)` |
 
 In JavaScript and JSON, omitted colors and corner radii inherit from the base style.
 
@@ -328,7 +355,7 @@ input.style.modules = input.style.modules.with(&ShapeStylingOverrides {
 });
 ```
 
-For custom styles in other bindings, pass the full JSON input to `QrCode.fromJson(json)` in [Kotlin](packages/kotlin/README.md), `oqr.QrCode.from_json(json)` in [Python](packages/python/README.md) or `QrCode.fromJson(inputJson: json)` in Swift.
+For custom styles in other bindings, pass the full JSON input to `QrCode.fromJson(json)` in [Kotlin](packages/kotlin/README.md), `oqr.QrCode.from_json(json)` in [Python](packages/python/README.md) or `QRCode(json: json)` in Swift.
 
 ## Why the codes are smaller
 
