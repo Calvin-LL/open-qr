@@ -735,6 +735,14 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_oqr_ffi_checksum_func_probe_image_size(
     ): Int
+    external fun uniffi_oqr_ffi_checksum_method_modulegrid_dimension(
+    ): Int
+    external fun uniffi_oqr_ffi_checksum_method_modulegrid_is_dark(
+    ): Int
+    external fun uniffi_oqr_ffi_checksum_method_modulegrid_packed_bits(
+    ): Int
+    external fun uniffi_oqr_ffi_checksum_method_modulegrid_role(
+    ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_mask_pattern(
@@ -802,6 +810,18 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_oqr_ffi_fn_constructor_centerimage_from_url(`url`: RustBuffer.ByValue,`width`: Short,`height`: Short,`alpha`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_oqr_ffi_fn_clone_modulegrid(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_oqr_ffi_fn_free_modulegrid(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_oqr_ffi_fn_method_modulegrid_dimension(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Int
+    external fun uniffi_oqr_ffi_fn_method_modulegrid_is_dark(`ptr`: Long,`x`: Byte,`y`: Byte,uniffi_out_err: Pointer, 
+    ): Byte
+    external fun uniffi_oqr_ffi_fn_method_modulegrid_packed_bits(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_oqr_ffi_fn_method_modulegrid_role(`ptr`: Long,`x`: Byte,`y`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_oqr_ffi_fn_clone_qrcode(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_oqr_ffi_fn_free_qrcode(`handle`: Long,uniffi_out_err: Pointer, 
@@ -970,6 +990,18 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_func_probe_image_size() and 0xFFFF) != 21980) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_oqr_ffi_checksum_method_modulegrid_dimension() and 0xFFFF) != 38866) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_oqr_ffi_checksum_method_modulegrid_is_dark() and 0xFFFF) != 43332) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_oqr_ffi_checksum_method_modulegrid_packed_bits() and 0xFFFF) != 14661) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_oqr_ffi_checksum_method_modulegrid_role() and 0xFFFF) != 43485) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level() and 0xFFFF) != 60139) {
@@ -1677,6 +1709,351 @@ public object FfiConverterTypeCenterImage: FfiConverter<CenterImage, Long> {
     override fun allocationSize(value: CenterImage) = 8UL
 
     override fun write(value: CenterImage, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The modules of a scanned code as they were sampled from the image.
+ */
+public interface ModuleGridInterface {
+    
+    /**
+     * Number of modules along one side of the code.
+     */
+    fun `dimension`(): kotlin.UByte
+    
+    /**
+     * Whether the module in column `x` of row `y` is dark, counting from
+     * the code's own top left corner.
+     */
+    fun `isDark`(`x`: kotlin.UByte, `y`: kotlin.UByte): kotlin.Boolean
+    
+    /**
+     * Every module as one bit, row by row: module `i` is bit `i % 8`,
+     * counted from the lowest, of byte `i / 8`.
+     */
+    fun `packedBits`(): kotlin.ByteArray
+    
+    /**
+     * What the module in column `x` of row `y` is for.
+     */
+    fun `role`(`x`: kotlin.UByte, `y`: kotlin.UByte): ModuleRole
+    
+    companion object
+}
+
+/**
+ * The modules of a scanned code as they were sampled from the image.
+ */
+open class ModuleGrid: Disposable, AutoCloseable, ModuleGridInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_oqr_ffi_fn_free_modulegrid(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_oqr_ffi_fn_clone_modulegrid(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * Number of modules along one side of the code.
+     */override fun `dimension`(): kotlin.UByte {
+            return FfiConverterUByte.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_modulegrid_dimension(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the module in column `x` of row `y` is dark, counting from
+     * the code's own top left corner.
+     */
+    @Throws(OqrException::class)override fun `isDark`(`x`: kotlin.UByte, `y`: kotlin.UByte): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCallWithError(OqrException) { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_modulegrid_is_dark(
+        it,
+        
+        FfiConverterUByte.lower(`x`),
+        FfiConverterUByte.lower(`y`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every module as one bit, row by row: module `i` is bit `i % 8`,
+     * counted from the lowest, of byte `i / 8`.
+     */override fun `packedBits`(): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_modulegrid_packed_bits(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What the module in column `x` of row `y` is for.
+     */
+    @Throws(OqrException::class)override fun `role`(`x`: kotlin.UByte, `y`: kotlin.UByte): ModuleRole {
+            return FfiConverterTypeModuleRole.lift(
+    callWithHandle {
+    uniffiRustCallWithError(OqrException) { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_modulegrid_role(
+        it,
+        
+        FfiConverterUByte.lower(`x`),
+        FfiConverterUByte.lower(`y`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModuleGrid: FfiConverter<ModuleGrid, Long> {
+    override fun lower(value: ModuleGrid): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ModuleGrid {
+        return ModuleGrid(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ModuleGrid {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ModuleGrid) = 8UL
+
+    override fun write(value: ModuleGrid, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -3052,12 +3429,44 @@ data class ScannedCode (
      * Set when the code is one part of a message split over several codes.
      */
     var `structuredAppend`: StructuredAppend?
+    , 
+    /**
+     * Set when the code marks its message as GS1 or AIM formatted data.
+     */
+    var `fnc1`: Fnc1?
+    , 
+    /**
+     * The stretches of the data bit stream, in order.
+     */
+    var `segments`: List<ScannedSegment>
+    , 
+    /**
+     * The sampled modules and what each one is for.
+     */
+    var `modules`: ModuleGrid
     
-){
+): Disposable{
     
 
     
 
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        
+    Disposable.destroy(
+        this.`text`,
+        this.`bytes`,
+        this.`corners`,
+        this.`version`,
+        this.`mask`,
+        this.`errorCorrectionLevel`,
+        this.`structuredAppend`,
+        this.`fnc1`,
+        this.`segments`,
+        this.`modules`
+    )
+    }
     
     companion object
 }
@@ -3075,6 +3484,9 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterUByte.read(buf),
             FfiConverterTypeErrorCorrectionLevel.read(buf),
             FfiConverterOptionalTypeStructuredAppend.read(buf),
+            FfiConverterOptionalTypeFnc1.read(buf),
+            FfiConverterSequenceTypeScannedSegment.read(buf),
+            FfiConverterTypeModuleGrid.read(buf),
         )
     }
 
@@ -3085,7 +3497,10 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterUByte.allocationSize(value.`version`) +
             FfiConverterUByte.allocationSize(value.`mask`) +
             FfiConverterTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
-            FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`)
+            FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`) +
+            FfiConverterOptionalTypeFnc1.allocationSize(value.`fnc1`) +
+            FfiConverterSequenceTypeScannedSegment.allocationSize(value.`segments`) +
+            FfiConverterTypeModuleGrid.allocationSize(value.`modules`)
     )
 
     override fun write(value: ScannedCode, buf: ByteBuffer) {
@@ -3096,6 +3511,89 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
             FfiConverterUByte.write(value.`mask`, buf)
             FfiConverterTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
             FfiConverterOptionalTypeStructuredAppend.write(value.`structuredAppend`, buf)
+            FfiConverterOptionalTypeFnc1.write(value.`fnc1`, buf)
+            FfiConverterSequenceTypeScannedSegment.write(value.`segments`, buf)
+            FfiConverterTypeModuleGrid.write(value.`modules`, buf)
+    }
+}
+
+
+
+/**
+ * One stretch of a scanned code's data bit stream, from its mode indicator
+ * to its last bit. The headers that carry no text (ECI, FNC1 and Structured
+ * Append) are segments too, so together the segments cover every bit up to
+ * the terminator.
+ */
+data class ScannedSegment (
+    var `mode`: SegmentMode
+    , 
+    /**
+     * The text of a data segment or the charset name of an ECI. Empty for
+     * FNC1 and Structured Append, whose values are on the code.
+     */
+    var `text`: kotlin.String
+    , 
+    /**
+     * The first bit of the segment, which starts its mode indicator.
+     */
+    var `startBit`: kotlin.UInt
+    , 
+    /**
+     * The bit after the last one of the segment.
+     */
+    var `endBit`: kotlin.UInt
+    , 
+    /**
+     * The assignment number of an ECI segment.
+     */
+    var `eci`: kotlin.UInt?
+    , 
+    /**
+     * The application indicator of an FNC1 in second position.
+     */
+    var `applicationIndicator`: kotlin.UByte?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScannedSegment: FfiConverterRustBuffer<ScannedSegment> {
+    override fun read(buf: ByteBuffer): ScannedSegment {
+        return ScannedSegment(
+            FfiConverterTypeSegmentMode.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScannedSegment) = (
+            FfiConverterTypeSegmentMode.allocationSize(value.`mode`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterUInt.allocationSize(value.`startBit`) +
+            FfiConverterUInt.allocationSize(value.`endBit`) +
+            FfiConverterOptionalUInt.allocationSize(value.`eci`) +
+            FfiConverterOptionalUByte.allocationSize(value.`applicationIndicator`)
+    )
+
+    override fun write(value: ScannedSegment, buf: ByteBuffer) {
+            FfiConverterTypeSegmentMode.write(value.`mode`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterUInt.write(value.`startBit`, buf)
+            FfiConverterUInt.write(value.`endBit`, buf)
+            FfiConverterOptionalUInt.write(value.`eci`, buf)
+            FfiConverterOptionalUByte.write(value.`applicationIndicator`, buf)
     }
 }
 
@@ -3256,6 +3754,318 @@ public object FfiConverterTypeErrorCorrectionLevel: FfiConverterRustBuffer<Error
 
 
 
+/**
+ * The FNC1 marker of a code whose message follows an industry data format.
+ */
+sealed class Fnc1 {
+    
+    /**
+     * FNC1 in first position: GS1 data.
+     */
+    object Gs1 : Fnc1()
+    
+    
+    /**
+     * FNC1 in second position: data in a format of an AIM member. The
+     * application indicator names the format: 0 to 99 for a two digit
+     * number, or 100 plus the ASCII code of a letter.
+     */
+    data class Aim(
+        val `applicationIndicator`: kotlin.UByte) : Fnc1()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFnc1 : FfiConverterRustBuffer<Fnc1>{
+    override fun read(buf: ByteBuffer): Fnc1 {
+        return when(buf.getInt()) {
+            1 -> Fnc1.Gs1
+            2 -> Fnc1.Aim(
+                FfiConverterUByte.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: Fnc1): ULong = when(value) {
+        is Fnc1.Gs1 -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is Fnc1.Aim -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUByte.allocationSize(value.`applicationIndicator`)
+            )
+        }
+    }
+
+    override fun write(value: Fnc1, buf: ByteBuffer) {
+        when(value) {
+            is Fnc1.Gs1 -> {
+                buf.putInt(1)
+                Unit
+            }
+            is Fnc1.Aim -> {
+                buf.putInt(2)
+                FfiConverterUByte.write(value.`applicationIndicator`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What a module of a code is for.
+ */
+sealed class ModuleRole {
+    
+    object Unset : ModuleRole()
+    
+    
+    object Finder : ModuleRole()
+    
+    
+    object Timing : ModuleRole()
+    
+    
+    object Alignment : ModuleRole()
+    
+    
+    object Format : ModuleRole()
+    
+    
+    object Version : ModuleRole()
+    
+    
+    object DarkModule : ModuleRole()
+    
+    
+    /**
+     * The zero bits that end the data.
+     */
+    object Terminator : ModuleRole()
+    
+    
+    /**
+     * Filler after the data, up to the code's capacity.
+     */
+    object Padding : ModuleRole()
+    
+    
+    object ErrorCorrection : ModuleRole()
+    
+    
+    /**
+     * Bits left over once every codeword is placed.
+     */
+    object Remainder : ModuleRole()
+    
+    
+    /**
+     * Data of the segment at `index` of the code's `segments`.
+     */
+    data class Segment(
+        val `index`: kotlin.UShort) : ModuleRole()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModuleRole : FfiConverterRustBuffer<ModuleRole>{
+    override fun read(buf: ByteBuffer): ModuleRole {
+        return when(buf.getInt()) {
+            1 -> ModuleRole.Unset
+            2 -> ModuleRole.Finder
+            3 -> ModuleRole.Timing
+            4 -> ModuleRole.Alignment
+            5 -> ModuleRole.Format
+            6 -> ModuleRole.Version
+            7 -> ModuleRole.DarkModule
+            8 -> ModuleRole.Terminator
+            9 -> ModuleRole.Padding
+            10 -> ModuleRole.ErrorCorrection
+            11 -> ModuleRole.Remainder
+            12 -> ModuleRole.Segment(
+                FfiConverterUShort.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ModuleRole): ULong = when(value) {
+        is ModuleRole.Unset -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Finder -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Timing -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Alignment -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Format -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Version -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.DarkModule -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Terminator -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Padding -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.ErrorCorrection -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Remainder -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is ModuleRole.Segment -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUShort.allocationSize(value.`index`)
+            )
+        }
+    }
+
+    override fun write(value: ModuleRole, buf: ByteBuffer) {
+        when(value) {
+            is ModuleRole.Unset -> {
+                buf.putInt(1)
+                Unit
+            }
+            is ModuleRole.Finder -> {
+                buf.putInt(2)
+                Unit
+            }
+            is ModuleRole.Timing -> {
+                buf.putInt(3)
+                Unit
+            }
+            is ModuleRole.Alignment -> {
+                buf.putInt(4)
+                Unit
+            }
+            is ModuleRole.Format -> {
+                buf.putInt(5)
+                Unit
+            }
+            is ModuleRole.Version -> {
+                buf.putInt(6)
+                Unit
+            }
+            is ModuleRole.DarkModule -> {
+                buf.putInt(7)
+                Unit
+            }
+            is ModuleRole.Terminator -> {
+                buf.putInt(8)
+                Unit
+            }
+            is ModuleRole.Padding -> {
+                buf.putInt(9)
+                Unit
+            }
+            is ModuleRole.ErrorCorrection -> {
+                buf.putInt(10)
+                Unit
+            }
+            is ModuleRole.Remainder -> {
+                buf.putInt(11)
+                Unit
+            }
+            is ModuleRole.Segment -> {
+                buf.putInt(12)
+                FfiConverterUShort.write(value.`index`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 sealed class OqrException(message: String): kotlin.Exception(message) {
@@ -3335,6 +4145,50 @@ public object FfiConverterTypeOqrError : FfiConverterRustBuffer<OqrException> {
 
 
 /**
+ * What a stretch of a code's data bit stream holds.
+ */
+
+enum class SegmentMode {
+    
+    NUMERIC,
+    ALPHANUMERIC,
+    BYTE,
+    KANJI,
+    HANZI,
+    ECI,
+    FNC1_FIRST_POSITION,
+    FNC1_SECOND_POSITION,
+    STRUCTURED_APPEND;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSegmentMode: FfiConverterRustBuffer<SegmentMode> {
+    override fun read(buf: ByteBuffer) = try {
+        SegmentMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: SegmentMode) = 4UL
+
+    override fun write(value: SegmentMode, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * A ready-made way to draw the code. `QrCode.from_json` takes the full
  * style, part by part.
  */
@@ -3406,6 +4260,38 @@ public object FfiConverterOptionalUByte: FfiConverterRustBuffer<kotlin.UByte?> {
         } else {
             buf.put(1)
             FfiConverterUByte.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
         }
     }
 }
@@ -3608,6 +4494,38 @@ public object FfiConverterOptionalTypeErrorCorrectionLevel: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFnc1: FfiConverterRustBuffer<Fnc1?> {
+    override fun read(buf: ByteBuffer): Fnc1? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFnc1.read(buf)
+    }
+
+    override fun allocationSize(value: Fnc1?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFnc1.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Fnc1?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFnc1.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
     override fun read(buf: ByteBuffer): Style? {
         if (buf.get().toInt() == 0) {
@@ -3714,6 +4632,34 @@ public object FfiConverterSequenceTypeScannedCode: FfiConverterRustBuffer<List<S
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeScannedCode.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer<List<ScannedSegment>> {
+    override fun read(buf: ByteBuffer): List<ScannedSegment> {
+        val len = buf.getInt()
+        return List<ScannedSegment>(len) {
+            FfiConverterTypeScannedSegment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ScannedSegment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeScannedSegment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ScannedSegment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeScannedSegment.write(it, buf)
         }
     }
 }

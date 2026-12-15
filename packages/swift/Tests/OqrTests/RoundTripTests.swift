@@ -143,6 +143,31 @@ final class RoundTripTests: XCTestCase {
         }
     }
 
+    func testScanMetadata() throws {
+        let qrCode = try QrCode.fromJson(
+            inputJson:
+                #"{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"#
+        )
+        let image = try rgba(png: qrCode.png(size: 400))
+        let codes = try QrScanner().scanRgba(
+            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
+        let code = try XCTUnwrap(codes.first)
+        XCTAssertEqual(code.fnc1, .gs1)
+        XCTAssertEqual(
+            code.segments.map(\.mode), [.fnc1FirstPosition, .numeric, .byte])
+        XCTAssertEqual(code.segments[1].text, "0109506000134352")
+        XCTAssertEqual(code.segments[0].endBit, code.segments[1].startBit)
+
+        let modules = code.modules
+        let last = modules.dimension() - 1
+        XCTAssertEqual(modules.dimension(), qrCode.moduleCount())
+        XCTAssertTrue(try modules.isDark(x: 0, y: 0))
+        XCTAssertFalse(try modules.isDark(x: 1, y: 1))
+        XCTAssertEqual(try modules.role(x: 0, y: 0), .finder)
+        XCTAssertEqual(try modules.role(x: last, y: last), .segment(index: 0))
+        XCTAssertThrowsError(try modules.isDark(x: modules.dimension(), y: 0))
+    }
+
     func testCenterImage() throws {
         let logoSvg =
             ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"##

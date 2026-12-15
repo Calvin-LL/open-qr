@@ -20,6 +20,10 @@ const MAX_PNG_SIZE: u32 = 16_384;
 const DEFAULT_MAX_IMAGE_SIZE: f32 = 1.0;
 const DEFAULT_IMAGE_MARGIN: f32 = 0.05;
 
+/// The `scan::module_roles` value of the first segment's modules. The next
+/// segment's is one higher, and so on.
+const SEGMENT_ROLE_BASE: u16 = 1000;
+
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum OqrError {
@@ -491,6 +495,184 @@ pub struct StructuredAppend {
     pub parity: u8,
 }
 
+/// The FNC1 marker of a code whose message follows an industry data format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum Fnc1 {
+    /// FNC1 in first position: GS1 data.
+    Gs1,
+    /// FNC1 in second position: data in a format of an AIM member. The
+    /// application indicator names the format: 0 to 99 for a two digit
+    /// number, or 100 plus the ASCII code of a letter.
+    Aim { application_indicator: u8 },
+}
+
+/// What a stretch of a code's data bit stream holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SegmentMode {
+    Numeric,
+    Alphanumeric,
+    Byte,
+    Kanji,
+    Hanzi,
+    Eci,
+    Fnc1FirstPosition,
+    Fnc1SecondPosition,
+    StructuredAppend,
+}
+
+impl SegmentMode {
+    fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "NUMERIC" => Self::Numeric,
+            "ALPHANUMERIC" => Self::Alphanumeric,
+            "BYTE" => Self::Byte,
+            "KANJI" => Self::Kanji,
+            "HANZI" => Self::Hanzi,
+            "ECI" => Self::Eci,
+            "FNC1_FIRST_POSITION" => Self::Fnc1FirstPosition,
+            "FNC1_SECOND_POSITION" => Self::Fnc1SecondPosition,
+            "STRUCTURED_APPEND" => Self::StructuredAppend,
+            _ => return None,
+        })
+    }
+}
+
+/// One stretch of a scanned code's data bit stream, from its mode indicator
+/// to its last bit. The headers that carry no text (ECI, FNC1 and Structured
+/// Append) are segments too, so together the segments cover every bit up to
+/// the terminator.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ScannedSegment {
+    pub mode: SegmentMode,
+    /// The text of a data segment or the charset name of an ECI. Empty for
+    /// FNC1 and Structured Append, whose values are on the code.
+    pub text: String,
+    /// The first bit of the segment, which starts its mode indicator.
+    pub start_bit: u32,
+    /// The bit after the last one of the segment.
+    pub end_bit: u32,
+    /// The assignment number of an ECI segment.
+    pub eci: Option<u32>,
+    /// The application indicator of an FNC1 in second position.
+    pub application_indicator: Option<u8>,
+}
+
+impl ScannedSegment {
+    fn new(segment: &scan::decoder::Segment) -> Option<Self> {
+        let mode = SegmentMode::from_name(segment.mode_name)?;
+        let value = |wanted: SegmentMode| segment.value.filter(|_| mode == wanted);
+        Some(Self {
+            mode,
+            text: scan::decode_bytes(&segment.data, segment.charset),
+            start_bit: segment.start as u32,
+            end_bit: segment.end as u32,
+            eci: value(SegmentMode::Eci).map(|eci| eci as u32),
+            application_indicator: value(SegmentMode::Fnc1SecondPosition)
+                .map(|indicator| indicator as u8),
+        })
+    }
+}
+
+/// What a module of a code is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum ModuleRole {
+    Unset,
+    Finder,
+    Timing,
+    Alignment,
+    Format,
+    Version,
+    DarkModule,
+    /// The zero bits that end the data.
+    Terminator,
+    /// Filler after the data, up to the code's capacity.
+    Padding,
+    ErrorCorrection,
+    /// Bits left over once every codeword is placed.
+    Remainder,
+    /// Data of the segment at `index` of the code's `segments`.
+    Segment {
+        index: u16,
+    },
+}
+
+impl From<u16> for ModuleRole {
+    fn from(role: u16) -> Self {
+        match role {
+            1 => Self::Finder,
+            2 => Self::Timing,
+            3 => Self::Alignment,
+            4 => Self::Format,
+            5 => Self::Version,
+            6 => Self::DarkModule,
+            7 => Self::Terminator,
+            8 => Self::Padding,
+            9 => Self::ErrorCorrection,
+            10 => Self::Remainder,
+            SEGMENT_ROLE_BASE.. => Self::Segment {
+                index: role - SEGMENT_ROLE_BASE,
+            },
+            _ => Self::Unset,
+        }
+    }
+}
+
+/// The modules of a scanned code as they were sampled from the image.
+#[derive(Debug, uniffi::Object)]
+pub struct ModuleGrid {
+    dimension: u8,
+    /// One bit a module, row by row, the first module in the lowest bit.
+    packed_bits: Vec<u8>,
+    /// One `scan::module_roles` value a module, row by row.
+    roles: Vec<u16>,
+}
+
+impl ModuleGrid {
+    fn new(decoded: &scan::decoder::DecodeResult) -> Arc<Self> {
+        Arc::new(Self {
+            dimension: (17 + 4 * decoded.qrcode_version) as u8,
+            packed_bits: decoded.packed_bits.clone(),
+            roles: scan::module_roles(decoded),
+        })
+    }
+
+    fn index(&self, x: u8, y: u8) -> Result<usize, OqrError> {
+        if x >= self.dimension || y >= self.dimension {
+            return Err(OqrError::InvalidArgument(format!(
+                "Module {x}, {y} is outside a code of {0} by {0} modules",
+                self.dimension
+            )));
+        }
+        Ok(usize::from(y) * usize::from(self.dimension) + usize::from(x))
+    }
+}
+
+#[uniffi::export]
+impl ModuleGrid {
+    /// Number of modules along one side of the code.
+    pub fn dimension(&self) -> u8 {
+        self.dimension
+    }
+
+    /// Whether the module in column `x` of row `y` is dark, counting from
+    /// the code's own top left corner.
+    pub fn is_dark(&self, x: u8, y: u8) -> Result<bool, OqrError> {
+        let index = self.index(x, y)?;
+        Ok(self.packed_bits[index / 8] >> (index % 8) & 1 == 1)
+    }
+
+    /// What the module in column `x` of row `y` is for.
+    pub fn role(&self, x: u8, y: u8) -> Result<ModuleRole, OqrError> {
+        Ok(self.roles[self.index(x, y)?].into())
+    }
+
+    /// Every module as one bit, row by row: module `i` is bit `i % 8`,
+    /// counted from the lowest, of byte `i / 8`.
+    pub fn packed_bits(&self) -> Vec<u8> {
+        self.packed_bits.clone()
+    }
+}
+
 /// One QR code found in an image.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ScannedCode {
@@ -510,6 +692,12 @@ pub struct ScannedCode {
     pub error_correction_level: ErrorCorrectionLevel,
     /// Set when the code is one part of a message split over several codes.
     pub structured_append: Option<StructuredAppend>,
+    /// Set when the code marks its message as GS1 or AIM formatted data.
+    pub fnc1: Option<Fnc1>,
+    /// The stretches of the data bit stream, in order.
+    pub segments: Vec<ScannedSegment>,
+    /// The sampled modules and what each one is for.
+    pub modules: Arc<ModuleGrid>,
 }
 
 impl From<scan::Code> for ScannedCode {
@@ -532,6 +720,19 @@ impl From<scan::Code> for ScannedCode {
                 total: part.total,
                 parity: part.parity,
             }),
+            fnc1: code.fnc1().map(|fnc1| match fnc1 {
+                scan::decoder::Fnc1::Gs1 => Fnc1::Gs1,
+                scan::decoder::Fnc1::Aim(application_indicator) => Fnc1::Aim {
+                    application_indicator,
+                },
+            }),
+            segments: code
+                .decoded
+                .segments
+                .iter()
+                .filter_map(ScannedSegment::new)
+                .collect(),
+            modules: ModuleGrid::new(&code.decoded),
         }
     }
 }
@@ -707,6 +908,74 @@ mod tests {
             qr_code.error_correction_level()
         );
         assert_eq!(code.structured_append, None);
+    }
+
+    #[test]
+    fn scanned_codes_carry_their_metadata() {
+        let qr_code = QrCode::from_json(
+            r#"{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"#
+                .into(),
+            None,
+        )
+        .unwrap();
+        let scanner = Scanner::new().unwrap();
+        let codes = scanner
+            .scan_rgba(rgba(&qr_code, 400), 400, 400, ScanOptions::default())
+            .unwrap();
+        let code = &codes[0];
+        assert_eq!(code.fnc1, Some(Fnc1::Gs1));
+
+        let modes: Vec<_> = code.segments.iter().map(|segment| segment.mode).collect();
+        assert_eq!(
+            modes,
+            [
+                SegmentMode::Fnc1FirstPosition,
+                SegmentMode::Numeric,
+                SegmentMode::Byte
+            ]
+        );
+        assert_eq!(code.segments[1].text, "0109506000134352");
+        assert_eq!(code.segments[2].text, "hello");
+        assert_eq!(code.segments[0].start_bit, 0);
+        for pair in code.segments.windows(2) {
+            assert_eq!(pair[0].end_bit, pair[1].start_bit);
+        }
+
+        let modules = &code.modules;
+        let last = modules.dimension() - 1;
+        assert_eq!(modules.dimension(), qr_code.module_count());
+        // A corner of a finder, and the ring of light modules inside it
+        assert!(modules.is_dark(0, 0).unwrap());
+        assert!(!modules.is_dark(1, 1).unwrap());
+        assert_eq!(modules.role(0, 0).unwrap(), ModuleRole::Finder);
+        assert_eq!(modules.role(10, 6).unwrap(), ModuleRole::Timing);
+        assert_eq!(modules.role(8, last - 7).unwrap(), ModuleRole::DarkModule);
+        // The data starts in the bottom right corner
+        assert_eq!(
+            modules.role(last, last).unwrap(),
+            ModuleRole::Segment { index: 0 }
+        );
+        assert_eq!(
+            modules.packed_bits().len(),
+            usize::from(modules.dimension()).pow(2).div_ceil(8)
+        );
+        assert!(modules.is_dark(last + 1, 0).is_err());
+        assert!(modules.role(0, last + 1).is_err());
+
+        let aim = QrCode::from_json(
+            r#"{"data": {"text": "hello"}, "fnc1": {"aim": 37}}"#.into(),
+            None,
+        );
+        let codes = scanner
+            .scan_rgba(rgba(&aim.unwrap(), 400), 400, 400, ScanOptions::default())
+            .unwrap();
+        assert_eq!(
+            codes[0].fnc1,
+            Some(Fnc1::Aim {
+                application_indicator: 37
+            })
+        );
+        assert_eq!(codes[0].segments[0].application_indicator, Some(37));
     }
 
     #[test]

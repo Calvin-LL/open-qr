@@ -149,6 +149,34 @@ class RoundTripTest {
     }
 
     @Test
+    fun scanMetadata() {
+        val qrCode =
+            QrCode.fromJson(
+                """{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}"""
+            )
+        val image = rgba(qrCode.png(400u))
+        val code = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())[0]
+        assertEquals(Fnc1.Gs1, code.fnc1)
+        assertEquals(
+            listOf(SegmentMode.FNC1_FIRST_POSITION, SegmentMode.NUMERIC, SegmentMode.BYTE),
+            code.segments.map { it.mode },
+        )
+        assertEquals("0109506000134352", code.segments[1].text)
+        assertEquals(code.segments[0].endBit, code.segments[1].startBit)
+
+        val modules = code.modules
+        val last = (modules.dimension() - 1u).toUByte()
+        assertEquals(qrCode.moduleCount(), modules.dimension())
+        assertTrue(modules.isDark(0u, 0u))
+        assertTrue(!modules.isDark(1u, 1u))
+        assertEquals(ModuleRole.Finder, modules.role(0u, 0u))
+        assertEquals(ModuleRole.Segment(0u), modules.role(last, last))
+        assertThrows(OqrException.InvalidArgument::class.java) {
+            modules.isDark(modules.dimension(), 0u)
+        }
+    }
+
+    @Test
     fun centerImage() {
         val logoSvg =
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"""

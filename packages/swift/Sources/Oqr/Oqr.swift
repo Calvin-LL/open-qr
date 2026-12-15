@@ -791,6 +791,194 @@ public func FfiConverterTypeCenterImage_lift(_ handle: UInt64) throws -> CenterI
 
 
 /**
+ * The modules of a scanned code as they were sampled from the image.
+ */
+public protocol ModuleGridProtocol: AnyObject, Sendable {
+    
+    /**
+     * Number of modules along one side of the code.
+     */
+    func dimension()  -> UInt8
+    
+    /**
+     * Whether the module in column `x` of row `y` is dark, counting from
+     * the code's own top left corner.
+     */
+    func isDark(x: UInt8, y: UInt8) throws  -> Bool
+    
+    /**
+     * Every module as one bit, row by row: module `i` is bit `i % 8`,
+     * counted from the lowest, of byte `i / 8`.
+     */
+    func packedBits()  -> Data
+    
+    /**
+     * What the module in column `x` of row `y` is for.
+     */
+    func role(x: UInt8, y: UInt8) throws  -> ModuleRole
+    
+}
+/**
+ * The modules of a scanned code as they were sampled from the image.
+ */
+open class ModuleGrid: ModuleGridProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_oqr_ffi_fn_clone_modulegrid(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_oqr_ffi_fn_free_modulegrid(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Number of modules along one side of the code.
+     */
+open func dimension() -> UInt8  {
+    return try!  FfiConverterUInt8.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_modulegrid_dimension(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Whether the module in column `x` of row `y` is dark, counting from
+     * the code's own top left corner.
+     */
+open func isDark(x: UInt8, y: UInt8)throws  -> Bool  {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_modulegrid_is_dark(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt8.lower(x),
+        FfiConverterUInt8.lower(y),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Every module as one bit, row by row: module `i` is bit `i % 8`,
+     * counted from the lowest, of byte `i / 8`.
+     */
+open func packedBits() -> Data  {
+    return try!  FfiConverterData.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_modulegrid_packed_bits(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What the module in column `x` of row `y` is for.
+     */
+open func role(x: UInt8, y: UInt8)throws  -> ModuleRole  {
+    return try  FfiConverterTypeModuleRole_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_modulegrid_role(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt8.lower(x),
+        FfiConverterUInt8.lower(y),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModuleGrid: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = ModuleGrid
+
+    public static func lift(_ handle: UInt64) throws -> ModuleGrid {
+        return ModuleGrid(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: ModuleGrid) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModuleGrid {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ModuleGrid, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModuleGrid_lift(_ handle: UInt64) throws -> ModuleGrid {
+    return try FfiConverterTypeModuleGrid.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeModuleGrid_lower(_ value: ModuleGrid) -> UInt64 {
+    return FfiConverterTypeModuleGrid.lower(value)
+}
+
+
+
+
+
+
+/**
  * One generated QR code.
  */
 public protocol QrCodeProtocol: AnyObject, Sendable {
@@ -1717,7 +1905,7 @@ public func FfiConverterTypeScanOptions_lift(_ buf: RustBuffer) throws -> ScanOp
 /**
  * One QR code found in an image.
  */
-public struct ScannedCode: Equatable, Hashable {
+public struct ScannedCode {
     /**
      * The message as text. Bytes in Shift JIS, GB18030 and other charsets
      * are converted.
@@ -1746,6 +1934,18 @@ public struct ScannedCode: Equatable, Hashable {
      * Set when the code is one part of a message split over several codes.
      */
     public var structuredAppend: StructuredAppend?
+    /**
+     * Set when the code marks its message as GS1 or AIM formatted data.
+     */
+    public var fnc1: Fnc1?
+    /**
+     * The stretches of the data bit stream, in order.
+     */
+    public var segments: [ScannedSegment]
+    /**
+     * The sampled modules and what each one is for.
+     */
+    public var modules: ModuleGrid
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1770,7 +1970,16 @@ public struct ScannedCode: Equatable, Hashable {
          */mask: UInt8, errorCorrectionLevel: ErrorCorrectionLevel, 
         /**
          * Set when the code is one part of a message split over several codes.
-         */structuredAppend: StructuredAppend?) {
+         */structuredAppend: StructuredAppend?, 
+        /**
+         * Set when the code marks its message as GS1 or AIM formatted data.
+         */fnc1: Fnc1?, 
+        /**
+         * The stretches of the data bit stream, in order.
+         */segments: [ScannedSegment], 
+        /**
+         * The sampled modules and what each one is for.
+         */modules: ModuleGrid) {
         self.text = text
         self.bytes = bytes
         self.corners = corners
@@ -1778,6 +1987,9 @@ public struct ScannedCode: Equatable, Hashable {
         self.mask = mask
         self.errorCorrectionLevel = errorCorrectionLevel
         self.structuredAppend = structuredAppend
+        self.fnc1 = fnc1
+        self.segments = segments
+        self.modules = modules
     }
 
     
@@ -1802,7 +2014,10 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
                 version: FfiConverterUInt8.read(from: &buf), 
                 mask: FfiConverterUInt8.read(from: &buf), 
                 errorCorrectionLevel: FfiConverterTypeErrorCorrectionLevel.read(from: &buf), 
-                structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf)
+                structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf), 
+                fnc1: FfiConverterOptionTypeFnc1.read(from: &buf), 
+                segments: FfiConverterSequenceTypeScannedSegment.read(from: &buf), 
+                modules: FfiConverterTypeModuleGrid.read(from: &buf)
         )
     }
 
@@ -1814,6 +2029,9 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
         FfiConverterUInt8.write(value.mask, into: &buf)
         FfiConverterTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
         FfiConverterOptionTypeStructuredAppend.write(value.structuredAppend, into: &buf)
+        FfiConverterOptionTypeFnc1.write(value.fnc1, into: &buf)
+        FfiConverterSequenceTypeScannedSegment.write(value.segments, into: &buf)
+        FfiConverterTypeModuleGrid.write(value.modules, into: &buf)
     }
 }
 
@@ -1830,6 +2048,114 @@ public func FfiConverterTypeScannedCode_lift(_ buf: RustBuffer) throws -> Scanne
 #endif
 @Sendable public func FfiConverterTypeScannedCode_lower(_ value: ScannedCode) -> RustBuffer {
     return FfiConverterTypeScannedCode.lower(value)
+}
+
+
+/**
+ * One stretch of a scanned code's data bit stream, from its mode indicator
+ * to its last bit. The headers that carry no text (ECI, FNC1 and Structured
+ * Append) are segments too, so together the segments cover every bit up to
+ * the terminator.
+ */
+public struct ScannedSegment: Equatable, Hashable {
+    public var mode: SegmentMode
+    /**
+     * The text of a data segment or the charset name of an ECI. Empty for
+     * FNC1 and Structured Append, whose values are on the code.
+     */
+    public var text: String
+    /**
+     * The first bit of the segment, which starts its mode indicator.
+     */
+    public var startBit: UInt32
+    /**
+     * The bit after the last one of the segment.
+     */
+    public var endBit: UInt32
+    /**
+     * The assignment number of an ECI segment.
+     */
+    public var eci: UInt32?
+    /**
+     * The application indicator of an FNC1 in second position.
+     */
+    public var applicationIndicator: UInt8?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mode: SegmentMode, 
+        /**
+         * The text of a data segment or the charset name of an ECI. Empty for
+         * FNC1 and Structured Append, whose values are on the code.
+         */text: String, 
+        /**
+         * The first bit of the segment, which starts its mode indicator.
+         */startBit: UInt32, 
+        /**
+         * The bit after the last one of the segment.
+         */endBit: UInt32, 
+        /**
+         * The assignment number of an ECI segment.
+         */eci: UInt32?, 
+        /**
+         * The application indicator of an FNC1 in second position.
+         */applicationIndicator: UInt8?) {
+        self.mode = mode
+        self.text = text
+        self.startBit = startBit
+        self.endBit = endBit
+        self.eci = eci
+        self.applicationIndicator = applicationIndicator
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ScannedSegment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeScannedSegment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScannedSegment {
+        return
+            try ScannedSegment(
+                mode: FfiConverterTypeSegmentMode.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                startBit: FfiConverterUInt32.read(from: &buf), 
+                endBit: FfiConverterUInt32.read(from: &buf), 
+                eci: FfiConverterOptionUInt32.read(from: &buf), 
+                applicationIndicator: FfiConverterOptionUInt8.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ScannedSegment, into buf: inout [UInt8]) {
+        FfiConverterTypeSegmentMode.write(value.mode, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterUInt32.write(value.startBit, into: &buf)
+        FfiConverterUInt32.write(value.endBit, into: &buf)
+        FfiConverterOptionUInt32.write(value.eci, into: &buf)
+        FfiConverterOptionUInt8.write(value.applicationIndicator, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeScannedSegment_lift(_ buf: RustBuffer) throws -> ScannedSegment {
+    return try FfiConverterTypeScannedSegment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeScannedSegment_lower(_ value: ScannedSegment) -> RustBuffer {
+    return FfiConverterTypeScannedSegment.lower(value)
 }
 
 
@@ -2095,6 +2421,240 @@ public func FfiConverterTypeErrorCorrectionLevel_lift(_ buf: RustBuffer) throws 
 
 
 
+/**
+ * The FNC1 marker of a code whose message follows an industry data format.
+ */
+
+public enum Fnc1: Equatable, Hashable {
+    
+    /**
+     * FNC1 in first position: GS1 data.
+     */
+    case gs1
+    /**
+     * FNC1 in second position: data in a format of an AIM member. The
+     * application indicator names the format: 0 to 99 for a two digit
+     * number, or 100 plus the ASCII code of a letter.
+     */
+    case aim(applicationIndicator: UInt8
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Fnc1: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFnc1: FfiConverterRustBuffer {
+    typealias SwiftType = Fnc1
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Fnc1 {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .gs1
+        
+        case 2: return .aim(applicationIndicator: try FfiConverterUInt8.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Fnc1, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .gs1:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .aim(applicationIndicator):
+            writeInt(&buf, Int32(2))
+            FfiConverterUInt8.write(applicationIndicator, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFnc1_lift(_ buf: RustBuffer) throws -> Fnc1 {
+    return try FfiConverterTypeFnc1.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeFnc1_lower(_ value: Fnc1) -> RustBuffer {
+    return FfiConverterTypeFnc1.lower(value)
+}
+
+
+
+/**
+ * What a module of a code is for.
+ */
+
+public enum ModuleRole: Equatable, Hashable {
+    
+    case unset
+    case finder
+    case timing
+    case alignment
+    case format
+    case version
+    case darkModule
+    /**
+     * The zero bits that end the data.
+     */
+    case terminator
+    /**
+     * Filler after the data, up to the code's capacity.
+     */
+    case padding
+    case errorCorrection
+    /**
+     * Bits left over once every codeword is placed.
+     */
+    case remainder
+    /**
+     * Data of the segment at `index` of the code's `segments`.
+     */
+    case segment(index: UInt16
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ModuleRole: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeModuleRole: FfiConverterRustBuffer {
+    typealias SwiftType = ModuleRole
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ModuleRole {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .unset
+        
+        case 2: return .finder
+        
+        case 3: return .timing
+        
+        case 4: return .alignment
+        
+        case 5: return .format
+        
+        case 6: return .version
+        
+        case 7: return .darkModule
+        
+        case 8: return .terminator
+        
+        case 9: return .padding
+        
+        case 10: return .errorCorrection
+        
+        case 11: return .remainder
+        
+        case 12: return .segment(index: try FfiConverterUInt16.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ModuleRole, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .unset:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .finder:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .timing:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .alignment:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .format:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .version:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .darkModule:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .terminator:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .padding:
+            writeInt(&buf, Int32(9))
+        
+        
+        case .errorCorrection:
+            writeInt(&buf, Int32(10))
+        
+        
+        case .remainder:
+            writeInt(&buf, Int32(11))
+        
+        
+        case let .segment(index):
+            writeInt(&buf, Int32(12))
+            FfiConverterUInt16.write(index, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeModuleRole_lift(_ buf: RustBuffer) throws -> ModuleRole {
+    return try FfiConverterTypeModuleRole.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeModuleRole_lower(_ value: ModuleRole) -> RustBuffer {
+    return FfiConverterTypeModuleRole.lower(value)
+}
+
+
+
 public 
 enum OqrError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
@@ -2210,6 +2770,124 @@ public func FfiConverterTypeOqrError_lift(_ buf: RustBuffer) throws -> OqrError 
 
 
 /**
+ * What a stretch of a code's data bit stream holds.
+ */
+
+public enum SegmentMode: Equatable, Hashable {
+    
+    case numeric
+    case alphanumeric
+    case byte
+    case kanji
+    case hanzi
+    case eci
+    case fnc1FirstPosition
+    case fnc1SecondPosition
+    case structuredAppend
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension SegmentMode: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSegmentMode: FfiConverterRustBuffer {
+    typealias SwiftType = SegmentMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SegmentMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .numeric
+        
+        case 2: return .alphanumeric
+        
+        case 3: return .byte
+        
+        case 4: return .kanji
+        
+        case 5: return .hanzi
+        
+        case 6: return .eci
+        
+        case 7: return .fnc1FirstPosition
+        
+        case 8: return .fnc1SecondPosition
+        
+        case 9: return .structuredAppend
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: SegmentMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .numeric:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .alphanumeric:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .byte:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .kanji:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .hanzi:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .eci:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .fnc1FirstPosition:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .fnc1SecondPosition:
+            writeInt(&buf, Int32(8))
+        
+        
+        case .structuredAppend:
+            writeInt(&buf, Int32(9))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSegmentMode_lift(_ buf: RustBuffer) throws -> SegmentMode {
+    return try FfiConverterTypeSegmentMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeSegmentMode_lower(_ value: SegmentMode) -> RustBuffer {
+    return FfiConverterTypeSegmentMode.lower(value)
+}
+
+
+
+/**
  * A ready-made way to draw the code. `QrCode.from_json` takes the full
  * style, part by part.
  */
@@ -2305,6 +2983,30 @@ fileprivate struct FfiConverterOptionUInt8: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterUInt8.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = UInt32?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt32.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt32.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -2457,6 +3159,30 @@ fileprivate struct FfiConverterOptionTypeErrorCorrectionLevel: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeFnc1: FfiConverterRustBuffer {
+    typealias SwiftType = Fnc1?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeFnc1.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeFnc1.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
     typealias SwiftType = Style?
 
@@ -2552,6 +3278,31 @@ fileprivate struct FfiConverterSequenceTypeScannedCode: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer {
+    typealias SwiftType = [ScannedSegment]
+
+    public static func write(_ value: [ScannedSegment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeScannedSegment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [ScannedSegment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [ScannedSegment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeScannedSegment.read(from: &buf))
+        }
+        return seq
+    }
+}
 /**
  * The largest fraction of the code's width, without its padding, that
  * `image` can take at exactly `version` (1 to 40) with the code still
@@ -2585,6 +3336,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_oqr_ffi_checksum_func_probe_image_size() != 21980) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_modulegrid_dimension() != 38866) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_modulegrid_is_dark() != 43332) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_modulegrid_packed_bits() != 14661) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_modulegrid_role() != 43485) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level() != 60139) {

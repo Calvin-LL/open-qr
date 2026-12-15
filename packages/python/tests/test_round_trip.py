@@ -156,6 +156,32 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
         oqr.QrCodeSequence("hello", 6)
 
 
+def test_scan_metadata(scanner: oqr.Scanner) -> None:
+    qr_code = oqr.QrCode.from_json(
+        '{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}'
+    )
+    pixels, width, height = decode_rgba_png(qr_code.png(400))
+    code = scanner.scan_rgba(pixels, width, height)[0]
+    assert code.fnc1 == oqr.Fnc1.GS1()
+    assert [segment.mode for segment in code.segments] == [
+        oqr.SegmentMode.FNC1_FIRST_POSITION,
+        oqr.SegmentMode.NUMERIC,
+        oqr.SegmentMode.BYTE,
+    ]
+    assert code.segments[1].text == "0109506000134352"
+    assert code.segments[1].start_bit == code.segments[0].end_bit
+
+    modules = code.modules
+    last = modules.dimension() - 1
+    assert modules.dimension() == qr_code.module_count()
+    assert modules.is_dark(0, 0) and not modules.is_dark(1, 1)
+    assert modules.role(0, 0) == oqr.ModuleRole.FINDER()
+    assert modules.role(last, last) == oqr.ModuleRole.SEGMENT(index=0)
+    assert len(modules.packed_bits()) == (modules.dimension() ** 2 + 7) // 8
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        modules.is_dark(last + 1, 0)
+
+
 LOGO_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
     '<rect width="40" height="40" fill="#1d4ed8"/></svg>'
