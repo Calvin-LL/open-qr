@@ -160,8 +160,8 @@ impl ImageData {
 
     /// Returns the dimensions and opaque pixel runs of the image capped to at
     /// most 100 px wide (matching `resized(100)`), caching the downscaled alpha
-    /// data and first threshold's runs on `self` so repeated QR generations and
-    /// version probes reuse them without rescanning.
+    /// data and first threshold's runs on `self` so repeated QR generations
+    /// reuse them without rescanning.
     pub(crate) fn search_dims_and_opaque_runs(
         &self,
         alpha_threshold: u8,
@@ -507,7 +507,7 @@ impl ImageData {
 }
 
 /// Reusable scratch buffers for `PixelCanvas::get_pixels_blocked_by_image_into`
-/// across the binary-search probes in `search_max_image_width`.
+/// across the binary-search steps in `search_max_image_width`.
 pub(crate) struct BlockedPixelsScratch {
     module_centers_x: Vec<i64>,
     module_centers_y: Vec<i64>,

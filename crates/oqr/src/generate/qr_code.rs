@@ -170,7 +170,13 @@ pub struct ResultFillet {
     color: Color,
 }
 impl ResultFillet {
-    pub(crate) fn new(x: f32, y: f32, corner: ResultFilletCorner, radius: f32, color: Color) -> Self {
+    pub(crate) fn new(
+        x: f32,
+        y: f32,
+        corner: ResultFilletCorner,
+        radius: f32,
+        color: Color,
+    ) -> Self {
         Self {
             x,
             y,
@@ -366,12 +372,6 @@ pub struct ImageConfig {
     /// the percentage of the qr code size (without background) to add as margin to the image
     /// e.g. 0.1 means 10% of the qr code size
     image_margin: f32,
-    /// when set, try exactly this width (as a fraction of the qr code size)
-    /// before searching; a probe already found it scannable, so this usually
-    /// skips the whole width search
-    #[serde(default)]
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    fixed_image_width: Option<f32>,
 }
 
 impl ImageConfig {
@@ -382,7 +382,6 @@ impl ImageConfig {
         Self {
             max_image_size,
             image_margin,
-            fixed_image_width: None,
         }
     }
 }
@@ -471,8 +470,6 @@ impl QrCode {
                 &mask_patterns,
                 image_config,
                 image_data,
-                0.0002,
-                true,
             );
             image_width = search_result.image_width;
             image_margin_pixels = search_result.image_margin_pixels;
@@ -1139,13 +1136,10 @@ impl QrCode {
         mask_patterns: &[MaskPattern],
         image_config: &ImageConfig,
         image_data: &ImageData,
-        // the width precision as a fraction of the qr code size
-        precision: f32,
-        // whether the returned mask has to be the best (penalty sorted) valid
-        // one; probes only care about the width and pass false
-        refine_mask_pattern: bool,
     ) -> ImageSearchResult {
         // the largest image width that can be scanned with the current mask and image margin
+        // how close the search gets, as a fraction of the qr code size
+        const WIDTH_PRECISION: f32 = 0.0002;
         let mut max_image_width = 0.0f32;
         let mut max_image_mask_pattern = None;
         let mut image_search_cache = Vec::<(Vec<XY<u8>>, Option<MaskPattern>)>::new();
@@ -1176,7 +1170,7 @@ impl QrCode {
         let image_width_hi = ((version.pixel_size() - 7 * 2) as f32 - image_margin_pixels * 2.0)
             .min(max_search_image_width);
         // cap the image width to 100 px (cached on ImageData so repeated
-        // generations and probes reuse the resized alpha data)
+        // generations reuse the resized alpha data)
         // shared by every width check below, but only computed when one runs:
         // a degenerate search range can reject probing entirely
         let search_runs =
@@ -1210,25 +1204,10 @@ impl QrCode {
                 })
         };
 
-        // a width a probe already confirmed is checked first and usually
-        // settles the search in a single scannability check
-        let fixed_image_width = image_config
-            .fixed_image_width
-            .map(|fixed_image_width| {
-                (fixed_image_width * version.pixel_size() as f32).min(image_width_hi)
-            })
-            .filter(|fixed_image_width| *fixed_image_width >= image_width_lo);
-        if let Some(fixed_image_width) = fixed_image_width
-            && let Some(valid_mask_pattern) = check_width(fixed_image_width, None)
-        {
-            max_image_width = fixed_image_width;
-            max_image_mask_pattern = Some(valid_mask_pattern);
-        }
-        // try the whole range next: when the top of the range is scannable
+        // try the whole range first: when the top of the range is scannable
         // this finds it exactly instead of creeping toward it, and skips the
-        // binary search entirely, which is the common case when the requested
-        // size was capped to something a probe confirmed fits
-        else if image_width_hi >= image_width_lo
+        // binary search entirely
+        if image_width_hi >= image_width_lo
             && let Some(valid_mask_pattern) = check_width(image_width_hi, None)
         {
             max_image_width = image_width_hi;
@@ -1236,7 +1215,7 @@ impl QrCode {
         } else {
             let mut image_width_lo = image_width_lo;
             let mut image_width_hi = image_width_hi;
-            let unit_size = precision * version.pixel_size() as f32;
+            let unit_size = WIDTH_PRECISION * version.pixel_size() as f32;
             while image_width_hi - image_width_lo > unit_size {
                 let image_width_mid = (image_width_lo + image_width_hi) / 2.0;
                 let best_valid_mask_pattern = check_width(image_width_mid, max_image_mask_pattern);
@@ -1254,10 +1233,7 @@ impl QrCode {
             // a worse penalty than necessary, so re-pick the mask at the final
             // width in the penalty sorted order; when the found mask already
             // is the first in that order no other mask can win
-            if refine_mask_pattern
-                && max_image_width > 0.0
-                && max_image_mask_pattern != mask_patterns.first().copied()
-            {
+            if max_image_width > 0.0 && max_image_mask_pattern != mask_patterns.first().copied() {
                 let (search_width, search_height, opaque_runs) = &*search_runs;
                 pixels_canvas.get_pixels_blocked_by_image_into(
                     *search_width,
@@ -1280,64 +1256,6 @@ impl QrCode {
             image_alpha_threshold,
             mask_pattern: max_image_mask_pattern,
         }
-    }
-
-    /// The largest image width achievable at exactly the given version, as a
-    /// fraction of the version's pixel size, without building any shapes.
-    ///
-    /// Used by the client to probe many versions (in parallel workers) when
-    /// searching for the version that allows the largest logo. Errors when the
-    /// data does not fit in the given version at the given error correction
-    /// level.
-    #[doc(hidden)]
-    pub fn probe_max_image_fraction(
-        input: &GenerateQrCodeInput,
-        version: Version,
-        image_data: Option<&ImageData>,
-    ) -> Result<f32, String> {
-        let (Some(image_config), Some(image_data)) = (&input.image, image_data) else {
-            return Ok(0.0);
-        };
-
-        let encoding = QrEncoding::new(
-            &input.data,
-            input.fnc1,
-            input.structured_append,
-            &EncodingOptions {
-                min_version: version,
-                ..input.encoding.clone()
-            },
-        )?;
-        if encoding.version != version {
-            return Err("Data does not fit in the requested version".to_string());
-        }
-        let error_correction_level = encoding.error_correction_level;
-        let pixels_canvas = encoding.unmasked_modules();
-
-        // width feasibility only needs some valid mask per width, so the
-        // penalty sort new() does to pick the nicest looking mask is skipped
-        let mask_patterns = if let Some(mask_pattern) = input.encoding.mask_pattern {
-            vec![mask_pattern]
-        } else {
-            MaskPattern::VARIANTS.to_vec()
-        };
-
-        // probes only feed the version picker and the slider cap, which work
-        // in 0.1% steps, so a coarser width precision saves a few search steps
-        let search_result = Self::search_max_image_width(
-            &input.style.finder_outer,
-            input.style.round_bottom_right,
-            error_correction_level,
-            &version,
-            &pixels_canvas,
-            &mask_patterns,
-            image_config,
-            image_data,
-            0.001,
-            false,
-        );
-
-        Ok(search_result.image_width / version.pixel_size() as f32)
     }
 
     /// Number of modules along one side of the code, without any padding
@@ -2721,142 +2639,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn probe_matches_generate_at_pinned_version() {
-        let styling_with_rotation =
-            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, true);
-        let styling = ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
-        let white_styling = ShapeStylingInput::new(Color::WHITE, 0.0, 0.0, 0.0, 0.0);
-
-        let image_data = Some(ImageData::new_svg(
-            include_str!("./fixtures/wifi-svg-url.svg"),
-            &include_bytes!("./fixtures/wifi-svg-alpha.bin")[..],
-            193,
-            150,
-        ));
-
-        for version_number in [3u8, 6] {
-            let version = Version::try_from(version_number).unwrap();
-            let fraction = QrCode::probe_max_image_fraction(
-                &GenerateQrCodeInput {
-                    encoding: EncodingOptions {
-                        error_correction_level: ErrorCorrectionLevel::Q,
-                        auto_upgrade_error_correction_level: true,
-                        mask_pattern: None,
-                        segmentation: Segmentation::Optimal,
-                        auto_capitalize_domain: false,
-                        ..EncodingOptions::default()
-                    },
-                    style: Style {
-                        finder_outer: styling_with_rotation.clone(),
-                        round_bottom_right: false,
-                        ..Style::default()
-                    },
-                    image: Some(ImageConfig {
-                        max_image_size: 1.0,
-                        image_margin: 0.05,
-                        fixed_image_width: None,
-                    }),
-                    ..GenerateQrCodeInput::new(InputData::Text(
-                        "https://calvin.sh/tools/qr".to_string(),
-                    ))
-                },
-                version,
-                image_data.as_ref(),
-            )
-            .unwrap();
-
-            let generated = QrCode::new(
-                &GenerateQrCodeInput {
-                    data: InputData::Text("https://calvin.sh/tools/qr".to_string()),
-                    fnc1: None,
-                    structured_append: None,
-                    encoding: EncodingOptions {
-                        min_version: version,
-                        error_correction_level: ErrorCorrectionLevel::Q,
-                        auto_upgrade_error_correction_level: true,
-                        mask_pattern: None,
-                        segmentation: Segmentation::Optimal,
-                        auto_capitalize_domain: false,
-                        auto_eci: false,
-                        kanji_mode: crate::generate::input::KanjiMode::Auto,
-                    },
-                    style: Style {
-                        finder_outer: styling_with_rotation.clone(),
-                        finder_inner: styling_with_rotation.clone(),
-                        alignment_outer: styling_with_rotation.clone(),
-                        alignment_inner: styling_with_rotation.clone(),
-                        alignment_center_outer: styling.clone(),
-                        alignment_center_inner: styling.clone(),
-                        modules: styling.clone(),
-                        modules_neighbor_style: ModuleRectNeighborStyle::Individual,
-                        background: white_styling.clone(),
-                        background_padding: 1.0,
-                        round_bottom_right: false,
-                    },
-                    svg: SvgOptions {
-                        with_overlay: false,
-                        minify: false,
-                        assume_default_colors: false,
-                    },
-                    image: Some(ImageConfig {
-                        max_image_size: 1.0,
-                        image_margin: 0.05,
-                        fixed_image_width: None,
-                    }),
-                },
-                image_data.as_ref(),
-            )
-            .unwrap();
-
-            assert_eq!(generated.version, version);
-            let generated_image = generated.rects.image.as_ref().unwrap();
-            let probed_width = fraction * version.pixel_size() as f32;
-            // the probe searches at a coarser precision (0.001 of the qr code
-            // size) so it may stop up to one probe unit below the generate
-            let difference = generated_image.width - probed_width;
-            assert!(
-                difference >= -1e-3 && difference <= 0.001 * version.pixel_size() as f32 + 1e-3,
-                "version {version_number}: probe found width {probed_width} but generate \
-                 found {}",
-                generated_image.width,
-            );
-            assert!(fraction > 0.0);
-        }
-
-        // when the data cannot fit in the pinned version the probe must error
-        assert!(
-            QrCode::probe_max_image_fraction(
-                &GenerateQrCodeInput {
-                    encoding: EncodingOptions {
-                        error_correction_level: ErrorCorrectionLevel::Q,
-                        auto_upgrade_error_correction_level: true,
-                        mask_pattern: None,
-                        segmentation: Segmentation::Optimal,
-                        auto_capitalize_domain: false,
-                        ..EncodingOptions::default()
-                    },
-                    style: Style {
-                        finder_outer: styling_with_rotation.clone(),
-                        round_bottom_right: false,
-                        ..Style::default()
-                    },
-                    image: Some(ImageConfig {
-                        max_image_size: 1.0,
-                        image_margin: 0.05,
-                        fixed_image_width: None,
-                    }),
-                    ..GenerateQrCodeInput::new(InputData::Text(
-                        "https://calvin.sh/tools/qr".to_string()
-                    ))
-                },
-                Version::V1,
-                image_data.as_ref()
-            )
-            .is_err()
-        );
-    }
-
     /// The same logo drawing must scale into the logo box identically whether
     /// the root svg declares its size as width and height, as a viewBox, or
     /// as both. Roots without a viewBox rely on the embedder deriving one:
@@ -2920,7 +2702,6 @@ mod tests {
                         image: Some(ImageConfig {
                             max_image_size: 0.6,
                             image_margin: 0.05,
-                            fixed_image_width: None,
                         }),
                     },
                     image_data.as_ref(),
@@ -3008,7 +2789,6 @@ mod tests {
                 image: Some(ImageConfig {
                     max_image_size: 1.0,
                     image_margin: 0.0,
-                    fixed_image_width: None,
                 }),
             },
             Some(&ImageData::new_svg(
@@ -3085,7 +2865,6 @@ mod tests {
                 image: Some(ImageConfig {
                     max_image_size: 1.0,
                     image_margin: 0.0,
-                    fixed_image_width: None,
                 }),
             },
             Some(&ImageData::new_svg(
@@ -3256,7 +3035,6 @@ mod tests {
         image: Some(ImageConfig {
                     max_image_size: image_size,
                     image_margin: image_margin,
-                    fixed_image_width: None,
                 }),
     }, Some(&ImageData::new_svg(
                     include_str!("./fixtures/wifi-svg-url.svg"),
