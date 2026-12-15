@@ -149,6 +149,42 @@ class RoundTripTest {
     }
 
     @Test
+    fun centerImage() {
+        val logoSvg =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"""
+        val logo = CenterImage.fromSvg(logoSvg, ByteArray(1600) { 255.toByte() }, 40u, 40u)
+        val text = "https://example.com/a-menu-with-a-logo-in-the-middle"
+        val qrCode =
+            QrCode(
+                text,
+                QrOptions(
+                    errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
+                    autoCapitalizeDomain = false,
+                    image = logo,
+                ),
+            )
+        assertTrue(qrCode.svg().contains("1d4ed8"))
+        val image = rgba(qrCode.png(600u))
+        val codes = Scanner().scanRgba(image.pixels, image.width.toUInt(), image.height.toUInt())
+        assertEquals(text, codes[0].text)
+
+        val inputJson =
+            """{"data": {"text": "$text"}, "encoding": {"errorCorrectionLevel": "high"}}"""
+        val fromJson = QrCode.fromJson(inputJson, logo)
+        assertTrue(fromJson.svg().contains("1d4ed8"))
+        val fraction = probeImageSize(inputJson, fromJson.version(), logo)
+        assertTrue(fraction > 0f && fraction <= 1f)
+
+        val linked = CenterImage.fromUrl("https://example.com/logo.png", 40u, 40u)
+        val withLink =
+            QrCode(text, QrOptions(errorCorrectionLevel = ErrorCorrectionLevel.HIGH, image = linked))
+        assertTrue(withLink.svg().contains("https://example.com/logo.png"))
+        assertThrows(OqrException.InvalidArgument::class.java) {
+            CenterImage.fromSvg(logoSvg, ByteArray(10), 40u, 40u)
+        }
+    }
+
+    @Test
     fun errors() {
         assertThrows(OqrException.InvalidArgument::class.java) {
             QrCode("hi", QrOptions(minVersion = 41u))

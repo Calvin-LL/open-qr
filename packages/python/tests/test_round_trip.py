@@ -156,6 +156,40 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
         oqr.QrCodeSequence("hello", 6)
 
 
+LOGO_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
+    '<rect width="40" height="40" fill="#1d4ed8"/></svg>'
+)
+
+
+def test_center_image(scanner: oqr.Scanner) -> None:
+    logo = oqr.CenterImage.from_svg(LOGO_SVG, bytes([255]) * 1600, 40, 40)
+    text = "https://example.com/a-menu-with-a-logo-in-the-middle"
+    qr_code = oqr.QrCode(
+        text,
+        oqr.QrOptions(
+            error_correction_level=oqr.ErrorCorrectionLevel.HIGH,
+            auto_capitalize_domain=False,
+            image=logo,
+        ),
+    )
+    assert "1d4ed8" in qr_code.svg()
+    pixels, width, height = decode_rgba_png(qr_code.png(600))
+    assert scanner.scan_rgba(pixels, width, height)[0].text == text
+
+    input_json = '{"data": {"text": "%s"}, "encoding": {"errorCorrectionLevel": "high"}}' % text
+    from_json = oqr.QrCode.from_json(input_json, logo)
+    assert "1d4ed8" in from_json.svg()
+    assert 0 < oqr.probe_image_size(input_json, from_json.version(), logo) <= 1
+
+    linked = oqr.CenterImage.from_url("https://example.com/logo.png", 40, 40)
+    high = oqr.ErrorCorrectionLevel.HIGH
+    with_link = oqr.QrCode(text, oqr.QrOptions(error_correction_level=high, image=linked))
+    assert "https://example.com/logo.png" in with_link.svg()
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        oqr.CenterImage.from_svg(LOGO_SVG, bytes(10), 40, 40)
+
+
 def test_errors(scanner: oqr.Scanner) -> None:
     with pytest.raises(oqr.OqrError.InvalidArgument):
         oqr.QrCode("hi", oqr.QrOptions(min_version=41))

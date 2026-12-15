@@ -375,6 +375,19 @@ pub struct ImageConfig {
     fixed_image_width: Option<f32>,
 }
 
+impl ImageConfig {
+    /// Room for an image at most `max_image_size` wide with `image_margin`
+    /// of clear space around it, both as fractions of the code's width
+    /// without its background padding.
+    pub fn new(max_image_size: f32, image_margin: f32) -> Self {
+        Self {
+            max_image_size,
+            image_margin,
+            fixed_image_width: None,
+        }
+    }
+}
+
 struct ImageSearchResult {
     image_width: f32,
     image_margin_pixels: f32,

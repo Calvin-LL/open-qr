@@ -3,8 +3,8 @@
 
 use oqr::{
     generate::{
-        self, GenerateQrCodeInput, InputData, MaskPattern, StructuredAppend as SequenceHeader,
-        Version,
+        self, GenerateQrCodeInput, ImageConfig, ImageData, InputData, MaskPattern,
+        StructuredAppend as SequenceHeader, Version,
     },
     scan,
 };
@@ -14,6 +14,11 @@ uniffi::setup_scaffolding!();
 
 /// Largest PNG side `QrCode::png` renders, in pixels.
 const MAX_PNG_SIZE: u32 = 16_384;
+
+/// The room a center image gets unless told otherwise: as wide as the code
+/// can take, with a twentieth of the code's width clear around it.
+const DEFAULT_MAX_IMAGE_SIZE: f32 = 1.0;
+const DEFAULT_IMAGE_MARGIN: f32 = 0.05;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -91,6 +96,82 @@ impl From<Style> for generate::Style {
     }
 }
 
+/// An image for the middle of a code, such as a logo. The modules it covers
+/// are left out, and it is drawn only as large as the code can take and
+/// still scan.
+#[derive(Debug, uniffi::Object)]
+pub struct CenterImage {
+    inner: ImageData,
+}
+
+impl CenterImage {
+    fn check_size(width: u16, height: u16, alpha: Option<&[u8]>) -> Result<(), OqrError> {
+        let pixels = usize::from(width) * usize::from(height);
+        if pixels == 0 {
+            return Err(OqrError::InvalidArgument(format!(
+                "The image is {width} by {height} pixels"
+            )));
+        }
+        match alpha {
+            Some(alpha) if alpha.len() != pixels => Err(OqrError::InvalidArgument(format!(
+                "The alpha channel of a {width} by {height} image is {pixels} bytes, not {}",
+                alpha.len()
+            ))),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[uniffi::export]
+impl CenterImage {
+    /// An image given as SVG markup, which is copied into the code's SVG, so
+    /// `QrCode.png` draws it too. `alpha` is the image's alpha channel at
+    /// `width` by `height` pixels, one byte a pixel, rows packed one after
+    /// another. It decides which modules the image hides: those under its
+    /// opaque pixels.
+    #[uniffi::constructor]
+    pub fn from_svg(
+        svg: String,
+        alpha: Vec<u8>,
+        width: u16,
+        height: u16,
+    ) -> Result<Arc<Self>, OqrError> {
+        Self::check_size(width, height, Some(&alpha))?;
+        let inner = ImageData::new_svg(&svg, &alpha, width, height);
+        Ok(Arc::new(Self { inner }))
+    }
+
+    /// An image the code's SVG links to by URL, `width` by `height` pixels.
+    /// Without `alpha` the whole rectangle hides the modules under it.
+    #[uniffi::constructor(default(alpha = None))]
+    pub fn from_url(
+        url: String,
+        width: u16,
+        height: u16,
+        alpha: Option<Vec<u8>>,
+    ) -> Result<Arc<Self>, OqrError> {
+        Self::check_size(width, height, alpha.as_deref())?;
+        let inner = ImageData::new(&url, alpha.as_deref(), width, height);
+        Ok(Arc::new(Self { inner }))
+    }
+}
+
+/// The largest fraction of the code's width, without its padding, that
+/// `image` can take at exactly `version` (1 to 40) with the code still
+/// scanning. `input_json` is the input `QrCode.from_json` takes. Its styling
+/// that only changes the look is ignored.
+#[uniffi::export]
+pub fn probe_image_size(
+    input_json: String,
+    version: u8,
+    image: Arc<CenterImage>,
+) -> Result<f32, OqrError> {
+    let version = Version::try_from(version).map_err(OqrError::InvalidArgument)?;
+    let request = Request::from_json(&input_json, Some(image))?;
+    generate::QrCode::probe_max_image_fraction(&request.input, version, request.image_data())
+        .map_err(OqrError::Generate)
+}
+
 /// How to encode and draw a code. Every field has a default, so only the
 /// ones that differ need to be given.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -122,6 +203,18 @@ pub struct QrOptions {
     /// padding is kept.
     #[uniffi(default = None)]
     pub background_padding: Option<f32>,
+    /// An image for the middle of the code.
+    #[uniffi(default = None)]
+    pub image: Option<Arc<CenterImage>>,
+    /// The widest the image may be, as a fraction of the code's width
+    /// without its padding, 0 to 1. It is drawn smaller when the code would
+    /// not scan otherwise.
+    #[uniffi(default = 1.0)]
+    pub max_image_size: f32,
+    /// Clear space on every side of the image, as a fraction of the code's
+    /// width without its padding, 0 to 0.5.
+    #[uniffi(default = 0.05)]
+    pub image_margin: f32,
 }
 
 impl Default for QrOptions {
@@ -134,12 +227,41 @@ impl Default for QrOptions {
             auto_capitalize_domain: true,
             style: None,
             background_padding: None,
+            image: None,
+            max_image_size: DEFAULT_MAX_IMAGE_SIZE,
+            image_margin: DEFAULT_IMAGE_MARGIN,
         }
     }
 }
 
+/// Everything one code is generated from.
+struct Request {
+    input: GenerateQrCodeInput,
+    image: Option<Arc<CenterImage>>,
+}
+
+impl Request {
+    /// `input_json` is the complete input. An image given without an `image`
+    /// entry in it gets the same room `QrOptions` gives by default.
+    fn from_json(input_json: &str, image: Option<Arc<CenterImage>>) -> Result<Self, OqrError> {
+        let mut input: GenerateQrCodeInput = serde_json::from_str(input_json)
+            .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))?;
+        if image.is_some() && input.image.is_none() {
+            input.image = Some(ImageConfig::new(
+                DEFAULT_MAX_IMAGE_SIZE,
+                DEFAULT_IMAGE_MARGIN,
+            ));
+        }
+        Ok(Self { input, image })
+    }
+
+    fn image_data(&self) -> Option<&ImageData> {
+        self.image.as_deref().map(|image| &image.inner)
+    }
+}
+
 impl QrOptions {
-    fn into_input(self, data: InputData) -> Result<GenerateQrCodeInput, OqrError> {
+    fn into_request(self, data: InputData) -> Result<Request, OqrError> {
         let mut input = GenerateQrCodeInput::new(data);
 
         input.encoding.min_version =
@@ -166,13 +288,27 @@ impl QrOptions {
             }
             input.style.background_padding = background_padding;
         }
-        Ok(input)
-    }
-}
 
-fn parse_input(input_json: &str) -> Result<GenerateQrCodeInput, OqrError> {
-    serde_json::from_str(input_json)
-        .map_err(|error| OqrError::InvalidArgument(format!("Invalid input JSON: {error}")))
+        if self.image.is_some() {
+            let fraction = |name: &str, value: f32, max: f32| {
+                if value.is_finite() && (0.0..=max).contains(&value) {
+                    Ok(value)
+                } else {
+                    Err(OqrError::InvalidArgument(format!(
+                        "The {name} must be 0 to {max} of the code's width, not {value}"
+                    )))
+                }
+            };
+            input.image = Some(ImageConfig::new(
+                fraction("largest image size", self.max_image_size, 1.0)?,
+                fraction("image margin", self.image_margin, 0.5)?,
+            ));
+        }
+        Ok(Request {
+            input,
+            image: self.image,
+        })
+    }
 }
 
 /// One generated QR code.
@@ -182,8 +318,9 @@ pub struct QrCode {
 }
 
 impl QrCode {
-    fn generate(input: &GenerateQrCodeInput) -> Result<Arc<Self>, OqrError> {
-        let inner = generate::QrCode::new(input, None).map_err(OqrError::Generate)?;
+    fn generate(request: &Request) -> Result<Arc<Self>, OqrError> {
+        let inner = generate::QrCode::new(&request.input, request.image_data())
+            .map_err(OqrError::Generate)?;
         Ok(Arc::new(Self { inner }))
     }
 }
@@ -193,13 +330,13 @@ impl QrCode {
     /// Encodes `text` in the smallest code that holds it.
     #[uniffi::constructor(default(options))]
     pub fn new(text: String, options: QrOptions) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&options.into_input(InputData::Text(text))?)
+        Self::generate(&options.into_request(InputData::Text(text))?)
     }
 
     /// Encodes arbitrary bytes.
     #[uniffi::constructor(default(options))]
     pub fn from_bytes(bytes: Vec<u8>, options: QrOptions) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&options.into_input(InputData::Bytes(bytes))?)
+        Self::generate(&options.into_request(InputData::Bytes(bytes))?)
     }
 
     /// Generates from the complete input as JSON, which reaches every
@@ -209,9 +346,16 @@ impl QrCode {
     /// ```json
     /// {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
     /// ```
-    #[uniffi::constructor]
-    pub fn from_json(input_json: String) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&parse_input(&input_json)?)
+    ///
+    /// `image` goes in the middle of the code, in the room the input's
+    /// `image` entry gives it: `{"maxImageSize": 1, "imageMargin": 0.05}`
+    /// when left out.
+    #[uniffi::constructor(default(image = None))]
+    pub fn from_json(
+        input_json: String,
+        image: Option<Arc<CenterImage>>,
+    ) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&Request::from_json(&input_json, image)?)
     }
 
     /// The code as an SVG document in which one module is one unit.
@@ -261,7 +405,7 @@ pub struct QrCodeSequence {
 }
 
 impl QrCodeSequence {
-    fn generate(input: &GenerateQrCodeInput, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
+    fn generate(request: &Request, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
         if symbol_count == 0 || symbol_count > SequenceHeader::MAX_SYMBOLS {
             return Err(OqrError::InvalidArgument(format!(
                 "A sequence has 1 to {} QR codes, not {symbol_count}",
@@ -269,7 +413,8 @@ impl QrCodeSequence {
             )));
         }
         let sequence =
-            generate::QrCodeSequence::new(input, symbol_count, None).map_err(OqrError::Generate)?;
+            generate::QrCodeSequence::new(&request.input, symbol_count, request.image_data())
+                .map_err(OqrError::Generate)?;
         let parity = sequence.parity();
         let symbols = sequence
             .into_symbols()
@@ -286,7 +431,7 @@ impl QrCodeSequence {
     /// each code by itself, so the text is only cut between characters.
     #[uniffi::constructor(default(options))]
     pub fn new(text: String, symbol_count: u8, options: QrOptions) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&options.into_input(InputData::Text(text))?, symbol_count)
+        Self::generate(&options.into_request(InputData::Text(text))?, symbol_count)
     }
 
     /// Splits arbitrary bytes over `symbol_count` codes, 1 to 16.
@@ -296,15 +441,23 @@ impl QrCodeSequence {
         symbol_count: u8,
         options: QrOptions,
     ) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&options.into_input(InputData::Bytes(bytes))?, symbol_count)
+        Self::generate(
+            &options.into_request(InputData::Bytes(bytes))?,
+            symbol_count,
+        )
     }
 
     /// Splits the message of the complete input as JSON, the one
     /// `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
-    /// `structuredAppend` is ignored: every code gets its own.
-    #[uniffi::constructor]
-    pub fn from_json(input_json: String, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
-        Self::generate(&parse_input(&input_json)?, symbol_count)
+    /// `structuredAppend` is ignored: every code gets its own. `image` goes
+    /// in the middle of every code.
+    #[uniffi::constructor(default(image = None))]
+    pub fn from_json(
+        input_json: String,
+        symbol_count: u8,
+        image: Option<Arc<CenterImage>>,
+    ) -> Result<Arc<Self>, OqrError> {
+        Self::generate(&Request::from_json(&input_json, image)?, symbol_count)
     }
 
     /// The codes in the order scanners put them back together.
@@ -568,6 +721,7 @@ mod tests {
                 auto_capitalize_domain: false,
                 style: Some(Style::Rounded),
                 background_padding: Some(4.0),
+                ..QrOptions::default()
             },
         )
         .unwrap();
@@ -643,6 +797,7 @@ mod tests {
                 "style": {"base": "square", "backgroundPadding": 2, "modules": {"color": "#1d4ed8"}}
             }"##
             .into(),
+            None,
         )
         .unwrap();
         assert_eq!(
@@ -688,7 +843,8 @@ mod tests {
 
         let from_bytes = QrCodeSequence::from_bytes(vec![7; 40], 2, QrOptions::default()).unwrap();
         assert_eq!(from_bytes.symbols().len(), 2);
-        let from_json = QrCodeSequence::from_json(r#"{"data": {"text": "hello there"}}"#.into(), 2);
+        let from_json =
+            QrCodeSequence::from_json(r#"{"data": {"text": "hello there"}}"#.into(), 2, None);
         assert_eq!(from_json.unwrap().symbols().len(), 2);
 
         let count =
@@ -696,6 +852,114 @@ mod tests {
         assert!(matches!(count(0), Err(OqrError::InvalidArgument(_))));
         assert!(matches!(count(17), Err(OqrError::InvalidArgument(_))));
         assert!(matches!(count(6), Err(OqrError::Generate(_))));
+    }
+
+    const LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#1d4ed8"/></svg>"##;
+
+    /// The alpha channel of `LOGO_SVG` at 40 by 40 pixels.
+    fn logo_alpha() -> Vec<u8> {
+        (0..40 * 40)
+            .map(|pixel| {
+                let (x, y) = ((pixel % 40) as f32 - 19.5, (pixel / 40) as f32 - 19.5);
+                if x * x + y * y <= 400.0 { 255 } else { 0 }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn center_image_is_drawn_and_the_code_still_scans() {
+        let logo = CenterImage::from_svg(LOGO_SVG.into(), logo_alpha(), 40, 40).unwrap();
+        let text = "https://example.com/a-menu-with-a-logo-in-the-middle";
+        let options = || QrOptions {
+            error_correction_level: Some(ErrorCorrectionLevel::High),
+            auto_capitalize_domain: false,
+            ..QrOptions::default()
+        };
+        let plain = QrCode::new(text.into(), options()).unwrap();
+        let qr_code = QrCode::new(
+            text.into(),
+            QrOptions {
+                image: Some(logo.clone()),
+                ..options()
+            },
+        )
+        .unwrap();
+        assert!(qr_code.svg().contains("1d4ed8"));
+        assert!(!plain.svg().contains("1d4ed8"));
+
+        let scanner = Scanner::new().unwrap();
+        let codes = scanner
+            .scan_rgba(rgba(&qr_code, 600), 600, 600, ScanOptions::default())
+            .unwrap();
+        assert_eq!(codes[0].text, text);
+
+        let input_json = format!(
+            r#"{{"data": {{"text": "{text}"}}, "encoding": {{"errorCorrectionLevel": "high"}}}}"#
+        );
+        let from_json = QrCode::from_json(input_json.clone(), Some(logo.clone())).unwrap();
+        assert!(from_json.svg().contains("1d4ed8"));
+        let fraction = probe_image_size(input_json.clone(), from_json.version(), logo.clone());
+        let fraction = fraction.unwrap();
+        assert!(fraction > 0.0 && fraction <= 1.0, "{fraction}");
+        assert!(matches!(
+            probe_image_size(input_json, 41, logo.clone()),
+            Err(OqrError::InvalidArgument(_))
+        ));
+
+        let sequence = QrCodeSequence::new(
+            text.repeat(3),
+            2,
+            QrOptions {
+                image: Some(logo.clone()),
+                ..options()
+            },
+        )
+        .unwrap();
+        assert!(
+            sequence
+                .symbols()
+                .iter()
+                .all(|symbol| symbol.svg().contains("1d4ed8"))
+        );
+
+        let by_url = CenterImage::from_url("https://example.com/logo.png".into(), 40, 40, None);
+        let linked = QrCode::new(
+            text.into(),
+            QrOptions {
+                image: Some(by_url.unwrap()),
+                max_image_size: 0.2,
+                ..options()
+            },
+        )
+        .unwrap();
+        assert!(linked.svg().contains("https://example.com/logo.png"));
+
+        let invalid = |result: Result<Arc<CenterImage>, OqrError>| {
+            matches!(result, Err(OqrError::InvalidArgument(_)))
+        };
+        assert!(invalid(CenterImage::from_svg(
+            LOGO_SVG.into(),
+            vec![255; 10],
+            40,
+            40
+        )));
+        assert!(invalid(CenterImage::from_url(
+            "logo.png".into(),
+            0,
+            40,
+            None
+        )));
+        assert!(matches!(
+            QrCode::new(
+                text.into(),
+                QrOptions {
+                    image: Some(logo),
+                    image_margin: 0.8,
+                    ..options()
+                },
+            ),
+            Err(OqrError::InvalidArgument(_))
+        ));
     }
 
     #[test]
@@ -716,7 +980,7 @@ mod tests {
             background_padding: Some(f32::NAN),
             ..QrOptions::default()
         })));
-        assert!(invalid(QrCode::from_json("{}".into())));
+        assert!(invalid(QrCode::from_json("{}".into(), None)));
         assert!(matches!(
             QrCode::from_bytes(vec![0; 3000], QrOptions::default()),
             Err(OqrError::Generate(_))

@@ -503,6 +503,22 @@ fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt16: FfiConverterPrimitive {
+    typealias FfiType = UInt16
+    typealias SwiftType = UInt16
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt16 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     typealias FfiType = UInt32
     typealias SwiftType = UInt32
@@ -619,6 +635,157 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
         writeBytes(&buf, value)
     }
 }
+
+
+
+
+/**
+ * An image for the middle of a code, such as a logo. The modules it covers
+ * are left out, and it is drawn only as large as the code can take and
+ * still scan.
+ */
+public protocol CenterImageProtocol: AnyObject, Sendable {
+    
+}
+/**
+ * An image for the middle of a code, such as a logo. The modules it covers
+ * are left out, and it is drawn only as large as the code can take and
+ * still scan.
+ */
+open class CenterImage: CenterImageProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_oqr_ffi_fn_clone_centerimage(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_oqr_ffi_fn_free_centerimage(handle, $0) }
+    }
+
+    
+    /**
+     * An image given as SVG markup, which is copied into the code's SVG, so
+     * `QrCode.png` draws it too. `alpha` is the image's alpha channel at
+     * `width` by `height` pixels, one byte a pixel, rows packed one after
+     * another. It decides which modules the image hides: those under its
+     * opaque pixels.
+     */
+public static func fromSvg(svg: String, alpha: Data, width: UInt16, height: UInt16)throws  -> CenterImage  {
+    return try  FfiConverterTypeCenterImage_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_constructor_centerimage_from_svg(
+        FfiConverterString.lower(svg),
+        FfiConverterData.lower(alpha),
+        FfiConverterUInt16.lower(width),
+        FfiConverterUInt16.lower(height),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * An image the code's SVG links to by URL, `width` by `height` pixels.
+     * Without `alpha` the whole rectangle hides the modules under it.
+     */
+public static func fromUrl(url: String, width: UInt16, height: UInt16, alpha: Data? = nil)throws  -> CenterImage  {
+    return try  FfiConverterTypeCenterImage_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_constructor_centerimage_from_url(
+        FfiConverterString.lower(url),
+        FfiConverterUInt16.lower(width),
+        FfiConverterUInt16.lower(height),
+        FfiConverterOptionData.lower(alpha),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCenterImage: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = CenterImage
+
+    public static func lift(_ handle: UInt64) throws -> CenterImage {
+        return CenterImage(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: CenterImage) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CenterImage {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: CenterImage, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCenterImage_lift(_ handle: UInt64) throws -> CenterImage {
+    return try FfiConverterTypeCenterImage.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCenterImage_lower(_ value: CenterImage) -> UInt64 {
+    return FfiConverterTypeCenterImage.lower(value)
+}
+
+
 
 
 
@@ -748,12 +915,17 @@ public static func fromBytes(bytes: Data, options: QrOptions = QrOptions())throw
      * ```json
      * {"data": {"text": "hello"}, "encoding": {"errorCorrectionLevel": "high"}}
      * ```
+     *
+     * `image` goes in the middle of the code, in the room the input's
+     * `image` entry gives it: `{"maxImageSize": 1, "imageMargin": 0.05}`
+     * when left out.
      */
-public static func fromJson(inputJson: String)throws  -> QrCode  {
+public static func fromJson(inputJson: String, image: CenterImage? = nil)throws  -> QrCode  {
     return try  FfiConverterTypeQrCode_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
     uniffi_oqr_ffi_fn_constructor_qrcode_from_json(
-        FfiConverterString.lower(inputJson),uniffiCallStatus
+        FfiConverterString.lower(inputJson),
+        FfiConverterOptionTypeCenterImage.lower(image),uniffiCallStatus
     )
 })
 }
@@ -991,14 +1163,16 @@ public static func fromBytes(bytes: Data, symbolCount: UInt8, options: QrOptions
     /**
      * Splits the message of the complete input as JSON, the one
      * `QrCode.from_json` takes, over `symbol_count` codes, 1 to 16. Its
-     * `structuredAppend` is ignored: every code gets its own.
+     * `structuredAppend` is ignored: every code gets its own. `image` goes
+     * in the middle of every code.
      */
-public static func fromJson(inputJson: String, symbolCount: UInt8)throws  -> QrCodeSequence  {
+public static func fromJson(inputJson: String, symbolCount: UInt8, image: CenterImage? = nil)throws  -> QrCodeSequence  {
     return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
         uniffiCallStatus in
     uniffi_oqr_ffi_fn_constructor_qrcodesequence_from_json(
         FfiConverterString.lower(inputJson),
-        FfiConverterUInt8.lower(symbolCount),uniffiCallStatus
+        FfiConverterUInt8.lower(symbolCount),
+        FfiConverterOptionTypeCenterImage.lower(image),uniffiCallStatus
     )
 })
 }
@@ -1314,7 +1488,7 @@ public func FfiConverterTypePoint_lift(_ buf: RustBuffer) throws -> Point {
  * How to encode and draw a code. Every field has a default, so only the
  * ones that differ need to be given.
  */
-public struct QrOptions: Equatable, Hashable {
+public struct QrOptions {
     /**
      * The lowest level the code may have. Left out, it is `Low`.
      */
@@ -1349,6 +1523,21 @@ public struct QrOptions: Equatable, Hashable {
      * padding is kept.
      */
     public var backgroundPadding: Float?
+    /**
+     * An image for the middle of the code.
+     */
+    public var image: CenterImage?
+    /**
+     * The widest the image may be, as a fraction of the code's width
+     * without its padding, 0 to 1. It is drawn smaller when the code would
+     * not scan otherwise.
+     */
+    public var maxImageSize: Float
+    /**
+     * Clear space on every side of the image, as a fraction of the code's
+     * width without its padding, 0 to 0.5.
+     */
+    public var imageMargin: Float
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -1379,7 +1568,19 @@ public struct QrOptions: Equatable, Hashable {
         /**
          * Modules of background around the code. Left out, the style's own
          * padding is kept.
-         */backgroundPadding: Float? = nil) {
+         */backgroundPadding: Float? = nil, 
+        /**
+         * An image for the middle of the code.
+         */image: CenterImage? = nil, 
+        /**
+         * The widest the image may be, as a fraction of the code's width
+         * without its padding, 0 to 1. It is drawn smaller when the code would
+         * not scan otherwise.
+         */maxImageSize: Float = Float(1.0), 
+        /**
+         * Clear space on every side of the image, as a fraction of the code's
+         * width without its padding, 0 to 0.5.
+         */imageMargin: Float = Float(0.05)) {
         self.errorCorrectionLevel = errorCorrectionLevel
         self.autoUpgradeErrorCorrectionLevel = autoUpgradeErrorCorrectionLevel
         self.minVersion = minVersion
@@ -1387,6 +1588,9 @@ public struct QrOptions: Equatable, Hashable {
         self.autoCapitalizeDomain = autoCapitalizeDomain
         self.style = style
         self.backgroundPadding = backgroundPadding
+        self.image = image
+        self.maxImageSize = maxImageSize
+        self.imageMargin = imageMargin
     }
 
     
@@ -1411,7 +1615,10 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
                 maskPattern: FfiConverterOptionUInt8.read(from: &buf), 
                 autoCapitalizeDomain: FfiConverterBool.read(from: &buf), 
                 style: FfiConverterOptionTypeStyle.read(from: &buf), 
-                backgroundPadding: FfiConverterOptionFloat.read(from: &buf)
+                backgroundPadding: FfiConverterOptionFloat.read(from: &buf), 
+                image: FfiConverterOptionTypeCenterImage.read(from: &buf), 
+                maxImageSize: FfiConverterFloat.read(from: &buf), 
+                imageMargin: FfiConverterFloat.read(from: &buf)
         )
     }
 
@@ -1423,6 +1630,9 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
         FfiConverterBool.write(value.autoCapitalizeDomain, into: &buf)
         FfiConverterOptionTypeStyle.write(value.style, into: &buf)
         FfiConverterOptionFloat.write(value.backgroundPadding, into: &buf)
+        FfiConverterOptionTypeCenterImage.write(value.image, into: &buf)
+        FfiConverterFloat.write(value.maxImageSize, into: &buf)
+        FfiConverterFloat.write(value.imageMargin, into: &buf)
     }
 }
 
@@ -2127,6 +2337,54 @@ fileprivate struct FfiConverterOptionFloat: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
+    typealias SwiftType = Data?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterData.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterData.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeCenterImage: FfiConverterRustBuffer {
+    typealias SwiftType = CenterImage?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeCenterImage.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeCenterImage.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffer {
     typealias SwiftType = StructuredAppend?
 
@@ -2294,6 +2552,22 @@ fileprivate struct FfiConverterSequenceTypeScannedCode: FfiConverterRustBuffer {
         return seq
     }
 }
+/**
+ * The largest fraction of the code's width, without its padding, that
+ * `image` can take at exactly `version` (1 to 40) with the code still
+ * scanning. `input_json` is the input `QrCode.from_json` takes. Its styling
+ * that only changes the look is ignored.
+ */
+public func probeImageSize(inputJson: String, version: UInt8, image: CenterImage)throws  -> Float  {
+    return try  FfiConverterFloat.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_func_probe_image_size(
+        FfiConverterString.lower(inputJson),
+        FfiConverterUInt8.lower(version),
+        FfiConverterTypeCenterImage_lower(image),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -2309,6 +2583,9 @@ private let initializationResult: InitializationResult = {
     let scaffolding_contract_version = ffi_oqr_ffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_func_probe_image_size() != 21980) {
+        return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_error_correction_level() != 60139) {
         return InitializationResult.apiChecksumMismatch
@@ -2340,10 +2617,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_method_scanner_scan_rgba() != 52630) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_oqr_ffi_checksum_constructor_centerimage_from_svg() != 57463) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_constructor_centerimage_from_url() != 54422) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_bytes() != 9042) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_json() != 48651) {
+    if (uniffi_oqr_ffi_checksum_constructor_qrcode_from_json() != 30235) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcode_new() != 9581) {
@@ -2352,7 +2635,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_bytes() != 26001) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json() != 39861) {
+    if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_from_json() != 17893) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_constructor_qrcodesequence_new() != 48662) {

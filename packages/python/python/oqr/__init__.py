@@ -1,6 +1,7 @@
 """QR code generator and scanner."""
 
 from ._native import (
+    CenterImage,
     Effort,
     ErrorCorrectionLevel,
     OqrError,
@@ -13,9 +14,11 @@ from ._native import (
     Scanner,
     StructuredAppend,
     Style,
+    probe_image_size,
 )
 
 __all__ = [
+    "CenterImage",
     "Effort",
     "ErrorCorrectionLevel",
     "OqrError",
@@ -28,4 +31,5 @@ __all__ = [
     "Scanner",
     "StructuredAppend",
     "Style",
+    "probe_image_size",
 ]

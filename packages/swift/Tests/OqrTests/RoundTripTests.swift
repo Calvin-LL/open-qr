@@ -143,6 +143,39 @@ final class RoundTripTests: XCTestCase {
         }
     }
 
+    func testCenterImage() throws {
+        let logoSvg =
+            ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"##
+        let logo = try CenterImage.fromSvg(
+            svg: logoSvg, alpha: Data(repeating: 255, count: 1600), width: 40, height: 40)
+        let text = "https://example.com/a-menu-with-a-logo-in-the-middle"
+        let qrCode = try QrCode(
+            text: text,
+            options: QrOptions(
+                errorCorrectionLevel: .high, autoCapitalizeDomain: false, image: logo))
+        XCTAssertTrue(qrCode.svg().contains("1d4ed8"))
+        let image = try rgba(png: qrCode.png(size: 600))
+        let codes = try QrScanner().scanRgba(
+            pixels: image.pixels, width: UInt32(image.width), height: UInt32(image.height))
+        XCTAssertEqual(codes.first?.text, text)
+
+        let inputJson =
+            #"{"data": {"text": "\#(text)"}, "encoding": {"errorCorrectionLevel": "high"}}"#
+        let fromJson = try QrCode.fromJson(inputJson: inputJson, image: logo)
+        XCTAssertTrue(fromJson.svg().contains("1d4ed8"))
+        let fraction = try probeImageSize(
+            inputJson: inputJson, version: fromJson.version(), image: logo)
+        XCTAssertTrue(fraction > 0 && fraction <= 1)
+
+        let linked = try CenterImage.fromUrl(
+            url: "https://example.com/logo.png", width: 40, height: 40)
+        XCTAssertTrue(
+            try QrCode(text: text, options: QrOptions(errorCorrectionLevel: .high, image: linked))
+                .svg().contains("https://example.com/logo.png"))
+        XCTAssertThrowsError(
+            try CenterImage.fromSvg(svg: logoSvg, alpha: Data(count: 10), width: 40, height: 40))
+    }
+
     func testErrors() throws {
         XCTAssertThrowsError(try QrCode(text: "hi", options: QrOptions(minVersion: 41))) { error in
             guard case OqrError.InvalidArgument = error else {
