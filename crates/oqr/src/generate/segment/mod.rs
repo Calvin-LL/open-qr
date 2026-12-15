@@ -82,6 +82,12 @@ impl HumanReadableSegment {
     pub fn mode(&self) -> SegmentKind {
         self.mode
     }
+
+    /// The number of bits the segment takes in the symbol, with its mode
+    /// indicator and character count.
+    pub fn bit_size(&self) -> u16 {
+        self.bit_size
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -3,6 +3,8 @@
 from ._native import (
     CenterImage,
     Effort,
+    EncodedSegment,
+    EncodedSegmentMode,
     ErrorCorrectionLevel,
     Fnc1,
     ModuleGrid,
@@ -20,11 +22,14 @@ from ._native import (
     StructuredAppend,
     Style,
     probe_image_size,
+    square_png,
 )
 
 __all__ = [
     "CenterImage",
     "Effort",
+    "EncodedSegment",
+    "EncodedSegmentMode",
     "ErrorCorrectionLevel",
     "Fnc1",
     "ModuleGrid",
@@ -42,4 +47,5 @@ __all__ = [
     "StructuredAppend",
     "Style",
     "probe_image_size",
+    "square_png",
 ]

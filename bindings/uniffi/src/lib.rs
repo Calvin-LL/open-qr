@@ -315,6 +315,67 @@ impl QrOptions {
     }
 }
 
+/// What a segment of a generated code holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum EncodedSegmentMode {
+    Numeric,
+    Alphanumeric,
+    Byte,
+    Kanji,
+    Hanzi,
+    Eci,
+    Fnc1,
+    StructuredAppend,
+}
+
+/// One segment a message was encoded as.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct EncodedSegment {
+    pub mode: EncodedSegmentMode,
+    /// The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
+    /// the assignment number of an ECI, the application indicator of an AIM
+    /// FNC1, or the position of a structured append code, such as `1/3`.
+    pub text: String,
+    /// The bits the segment takes in the code, with its mode indicator and
+    /// character count.
+    pub bit_count: u16,
+}
+
+impl From<&generate::HumanReadableSegment> for EncodedSegment {
+    fn from(segment: &generate::HumanReadableSegment) -> Self {
+        use generate::SegmentKind;
+        Self {
+            mode: match segment.mode() {
+                SegmentKind::Numeric => EncodedSegmentMode::Numeric,
+                SegmentKind::Alphanumeric => EncodedSegmentMode::Alphanumeric,
+                SegmentKind::Byte => EncodedSegmentMode::Byte,
+                SegmentKind::Kanji => EncodedSegmentMode::Kanji,
+                SegmentKind::Hanzi => EncodedSegmentMode::Hanzi,
+                SegmentKind::Eci => EncodedSegmentMode::Eci,
+                SegmentKind::Fnc1 => EncodedSegmentMode::Fnc1,
+                SegmentKind::StructuredAppend => EncodedSegmentMode::StructuredAppend,
+            },
+            text: segment.data().to_owned(),
+            bit_count: segment.bit_size(),
+        }
+    }
+}
+
+/// Renders `text` as a plain PNG for low resolution printers, such as
+/// thermal label printers: black square modules, a 4 module quiet zone, and
+/// every module exactly `module_pixels` by `module_pixels` pixels, so no
+/// module edge falls between two printer dots. The image is as wide as the
+/// code needs.
+#[uniffi::export]
+pub fn square_png(text: String, module_pixels: u32) -> Result<Vec<u8>, OqrError> {
+    if module_pixels == 0 {
+        return Err(OqrError::InvalidArgument(
+            "A module must be at least 1 pixel wide".into(),
+        ));
+    }
+    generate::presets::square_png(&text, module_pixels).map_err(OqrError::Generate)
+}
+
 /// One generated QR code.
 #[derive(uniffi::Object)]
 pub struct QrCode {
@@ -365,6 +426,17 @@ impl QrCode {
     /// The code as an SVG document in which one module is one unit.
     pub fn svg(&self) -> String {
         self.inner.svg().to_owned()
+    }
+
+    /// Width and height of the SVG in its own units, where a module is 1:
+    /// the modules plus the padding on both sides.
+    pub fn svg_size(&self) -> f32 {
+        self.inner.svg_size()
+    }
+
+    /// The segments the message was encoded as, in order.
+    pub fn segments(&self) -> Vec<EncodedSegment> {
+        self.inner.segments().iter().map(Into::into).collect()
     }
 
     /// The code as a PNG of `size` by `size` pixels, 1 to 16384.
@@ -976,6 +1048,32 @@ mod tests {
             })
         );
         assert_eq!(codes[0].segments[0].application_indicator, Some(37));
+    }
+
+    #[test]
+    fn generated_codes_describe_themselves() {
+        let qr_code = QrCode::new("0123456789012345 hello".into(), QrOptions::default()).unwrap();
+        let segments = qr_code.segments();
+        let modes: Vec<_> = segments.iter().map(|segment| segment.mode).collect();
+        assert_eq!(
+            modes,
+            [EncodedSegmentMode::Numeric, EncodedSegmentMode::Byte]
+        );
+        assert_eq!(segments[0].text, "0123456789012345");
+        assert_eq!(segments[1].text, " hello");
+        // 4 bits of mode, 10 of count, then 5 groups of 3 digits and 1 digit
+        assert_eq!(segments[0].bit_count, 4 + 10 + 5 * 10 + 4);
+        // The rounded style has 1.5 modules of padding on every side
+        assert_eq!(qr_code.svg_size(), f32::from(qr_code.module_count()) + 3.0);
+
+        let png = square_png("hello".into(), 3).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        let side = u32::from_be_bytes(png[16..20].try_into().unwrap());
+        assert_eq!(side, (21 + 2 * 4) * 3);
+        assert!(matches!(
+            square_png("hello".into(), 0),
+            Err(OqrError::InvalidArgument(_))
+        ));
     }
 
     #[test]

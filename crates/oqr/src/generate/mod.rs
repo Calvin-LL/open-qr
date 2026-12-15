@@ -33,5 +33,6 @@ pub use qr_code::{
     ImageConfig, ModuleRectNeighborStyle, QrCode, ShapeStylingInput, ShapeStylingInputWithRotation,
     ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
 };
+pub use segment::{HumanReadableSegment, SegmentKind};
 pub use sequence::{QrCodeSequence, structured_append_inputs};
 pub use version::Version;

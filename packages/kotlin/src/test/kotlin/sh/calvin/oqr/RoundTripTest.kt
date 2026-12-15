@@ -149,6 +149,23 @@ class RoundTripTest {
     }
 
     @Test
+    fun generatedMetadata() {
+        val qrCode = QrCode("0123456789012345 hello")
+        val segments = qrCode.segments()
+        assertEquals(
+            listOf(EncodedSegmentMode.NUMERIC, EncodedSegmentMode.BYTE),
+            segments.map { it.mode },
+        )
+        assertEquals("0123456789012345", segments[0].text)
+        assertEquals(68.toUShort(), segments[0].bitCount)
+        assertEquals(qrCode.moduleCount().toFloat() + 3f, qrCode.svgSize())
+
+        val png = rgba(squarePng("hello", 3u))
+        assertEquals((21 + 8) * 3, png.width)
+        assertThrows(OqrException.InvalidArgument::class.java) { squarePng("hello", 0u) }
+    }
+
+    @Test
     fun scanMetadata() {
         val qrCode =
             QrCode.fromJson(

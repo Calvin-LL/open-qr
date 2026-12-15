@@ -735,6 +735,8 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_oqr_ffi_checksum_func_probe_image_size(
     ): Int
+    external fun uniffi_oqr_ffi_checksum_func_square_png(
+    ): Int
     external fun uniffi_oqr_ffi_checksum_method_modulegrid_dimension(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_modulegrid_is_dark(
@@ -751,7 +753,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_png(
     ): Int
+    external fun uniffi_oqr_ffi_checksum_method_qrcode_segments(
+    ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_svg(
+    ): Int
+    external fun uniffi_oqr_ffi_checksum_method_qrcode_svg_size(
     ): Int
     external fun uniffi_oqr_ffi_checksum_method_qrcode_version(
     ): Int
@@ -840,8 +846,12 @@ internal object UniffiLib {
     ): Int
     external fun uniffi_oqr_ffi_fn_method_qrcode_png(`ptr`: Long,`size`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_oqr_ffi_fn_method_qrcode_segments(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_oqr_ffi_fn_method_qrcode_svg(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_oqr_ffi_fn_method_qrcode_svg_size(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Float
     external fun uniffi_oqr_ffi_fn_method_qrcode_version(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_oqr_ffi_fn_clone_qrcodesequence(`handle`: Long,uniffi_out_err: Pointer, 
@@ -870,6 +880,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_oqr_ffi_fn_func_probe_image_size(`inputJson`: RustBuffer.ByValue,`version`: Byte,`image`: Long,uniffi_out_err: Pointer, 
     ): Float
+    external fun uniffi_oqr_ffi_fn_func_square_png(`text`: RustBuffer.ByValue,`modulePixels`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_oqr_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -992,6 +1004,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_func_probe_image_size() and 0xFFFF) != 21980) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_oqr_ffi_checksum_func_square_png() and 0xFFFF) != 3397) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_oqr_ffi_checksum_method_modulegrid_dimension() and 0xFFFF) != 38866) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1016,7 +1031,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_png() and 0xFFFF) != 63004) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_segments() and 0xFFFF) != 24632) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_svg() and 0xFFFF) != 8161) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_svg_size() and 0xFFFF) != 52450) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_oqr_ffi_checksum_method_qrcode_version() and 0xFFFF) != 61382) {
@@ -2181,9 +2202,20 @@ public interface QrCodeInterface {
     fun `png`(`size`: kotlin.UInt): kotlin.ByteArray
     
     /**
+     * The segments the message was encoded as, in order.
+     */
+    fun `segments`(): List<EncodedSegment>
+    
+    /**
      * The code as an SVG document in which one module is one unit.
      */
     fun `svg`(): kotlin.String
+    
+    /**
+     * Width and height of the SVG in its own units, where a module is 1:
+     * the modules plus the padding on both sides.
+     */
+    fun `svgSize`(): kotlin.Float
     
     /**
      * The symbol version, 1 to 40.
@@ -2384,12 +2416,45 @@ open class QrCode: Disposable, AutoCloseable, QrCodeInterface
 
     
     /**
+     * The segments the message was encoded as, in order.
+     */override fun `segments`(): List<EncodedSegment> {
+            return FfiConverterSequenceTypeEncodedSegment.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_segments(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * The code as an SVG document in which one module is one unit.
      */override fun `svg`(): kotlin.String {
             return FfiConverterString.lift(
     callWithHandle {
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_svg(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Width and height of the SVG in its own units, where a module is 1:
+     * the modules plus the padding on both sides.
+     */override fun `svgSize`(): kotlin.Float {
+            return FfiConverterFloat.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_method_qrcode_svg_size(
         it,
         _status)
 }
@@ -3172,6 +3237,61 @@ public object FfiConverterTypeScanner: FfiConverter<Scanner, Long> {
 
 
 /**
+ * One segment a message was encoded as.
+ */
+data class EncodedSegment (
+    var `mode`: EncodedSegmentMode
+    , 
+    /**
+     * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
+     * the assignment number of an ECI, the application indicator of an AIM
+     * FNC1, or the position of a structured append code, such as `1/3`.
+     */
+    var `text`: kotlin.String
+    , 
+    /**
+     * The bits the segment takes in the code, with its mode indicator and
+     * character count.
+     */
+    var `bitCount`: kotlin.UShort
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEncodedSegment: FfiConverterRustBuffer<EncodedSegment> {
+    override fun read(buf: ByteBuffer): EncodedSegment {
+        return EncodedSegment(
+            FfiConverterTypeEncodedSegmentMode.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUShort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EncodedSegment) = (
+            FfiConverterTypeEncodedSegmentMode.allocationSize(value.`mode`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterUShort.allocationSize(value.`bitCount`)
+    )
+
+    override fun write(value: EncodedSegment, buf: ByteBuffer) {
+            FfiConverterTypeEncodedSegmentMode.write(value.`mode`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterUShort.write(value.`bitCount`, buf)
+    }
+}
+
+
+
+/**
  * A position in the scanned image, in pixels from its top left corner.
  */
 data class Point (
@@ -3695,6 +3815,49 @@ public object FfiConverterTypeEffort: FfiConverterRustBuffer<Effort> {
     override fun allocationSize(value: Effort) = 4UL
 
     override fun write(value: Effort, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * What a segment of a generated code holds.
+ */
+
+enum class EncodedSegmentMode {
+    
+    NUMERIC,
+    ALPHANUMERIC,
+    BYTE,
+    KANJI,
+    HANZI,
+    ECI,
+    FNC1,
+    STRUCTURED_APPEND;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEncodedSegmentMode: FfiConverterRustBuffer<EncodedSegmentMode> {
+    override fun read(buf: ByteBuffer) = try {
+        EncodedSegmentMode.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: EncodedSegmentMode) = 4UL
+
+    override fun write(value: EncodedSegmentMode, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -4586,6 +4749,34 @@ public object FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer<List<QrCode
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeEncodedSegment: FfiConverterRustBuffer<List<EncodedSegment>> {
+    override fun read(buf: ByteBuffer): List<EncodedSegment> {
+        val len = buf.getInt()
+        return List<EncodedSegment>(len) {
+            FfiConverterTypeEncodedSegment.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<EncodedSegment>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEncodedSegment.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<EncodedSegment>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEncodedSegment.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePoint: FfiConverterRustBuffer<List<Point>> {
     override fun read(buf: ByteBuffer): List<Point> {
         val len = buf.getInt()
@@ -4678,6 +4869,26 @@ public object FfiConverterSequenceTypeScannedSegment: FfiConverterRustBuffer<Lis
         FfiConverterString.lower(`inputJson`),
         FfiConverterUByte.lower(`version`),
         FfiConverterTypeCenterImage.lower(`image`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Renders `text` as a plain PNG for low resolution printers, such as
+         * thermal label printers: black square modules, a 4 module quiet zone, and
+         * every module exactly `module_pixels` by `module_pixels` pixels, so no
+         * module edge falls between two printer dots. The image is as wide as the
+         * code needs.
+         */
+    @Throws(OqrException::class) fun `squarePng`(`text`: kotlin.String, `modulePixels`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(OqrException) { _status ->
+    UniffiLib.uniffi_oqr_ffi_fn_func_square_png(
+    
+        
+        FfiConverterString.lower(`text`),
+        FfiConverterUInt.lower(`modulePixels`),_status)
 }
     )
     }

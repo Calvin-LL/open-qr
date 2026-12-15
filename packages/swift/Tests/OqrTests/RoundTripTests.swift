@@ -143,6 +143,19 @@ final class RoundTripTests: XCTestCase {
         }
     }
 
+    func testGeneratedMetadata() throws {
+        let qrCode = try QrCode(text: "0123456789012345 hello")
+        let segments = qrCode.segments()
+        XCTAssertEqual(segments.map(\.mode), [.numeric, .byte])
+        XCTAssertEqual(segments[0].text, "0123456789012345")
+        XCTAssertEqual(segments[0].bitCount, 68)
+        XCTAssertEqual(qrCode.svgSize(), Float(qrCode.moduleCount()) + 3)
+
+        let png = try rgba(png: squarePng(text: "hello", modulePixels: 3))
+        XCTAssertEqual(png.width, (21 + 8) * 3)
+        XCTAssertThrowsError(try squarePng(text: "hello", modulePixels: 0))
+    }
+
     func testScanMetadata() throws {
         let qrCode = try QrCode.fromJson(
             inputJson:

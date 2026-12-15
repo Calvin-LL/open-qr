@@ -1005,9 +1005,20 @@ public protocol QrCodeProtocol: AnyObject, Sendable {
     func png(size: UInt32) throws  -> Data
     
     /**
+     * The segments the message was encoded as, in order.
+     */
+    func segments()  -> [EncodedSegment]
+    
+    /**
      * The code as an SVG document in which one module is one unit.
      */
     func svg()  -> String
+    
+    /**
+     * Width and height of the SVG in its own units, where a module is 1:
+     * the modules plus the padding on both sides.
+     */
+    func svgSize()  -> Float
     
     /**
      * The symbol version, 1 to 40.
@@ -1171,12 +1182,37 @@ open func png(size: UInt32)throws  -> Data  {
 }
     
     /**
+     * The segments the message was encoded as, in order.
+     */
+open func segments() -> [EncodedSegment]  {
+    return try!  FfiConverterSequenceTypeEncodedSegment.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_qrcode_segments(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * The code as an SVG document in which one module is one unit.
      */
 open func svg() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_oqr_ffi_fn_method_qrcode_svg(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Width and height of the SVG in its own units, where a module is 1:
+     * the modules plus the padding on both sides.
+     */
+open func svgSize() -> Float  {
+    return try!  FfiConverterFloat.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_method_qrcode_svg_size(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -1613,6 +1649,85 @@ public func FfiConverterTypeQrScanner_lift(_ handle: UInt64) throws -> QrScanner
 }
 
 
+
+
+/**
+ * One segment a message was encoded as.
+ */
+public struct EncodedSegment: Equatable, Hashable {
+    public var mode: EncodedSegmentMode
+    /**
+     * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
+     * the assignment number of an ECI, the application indicator of an AIM
+     * FNC1, or the position of a structured append code, such as `1/3`.
+     */
+    public var text: String
+    /**
+     * The bits the segment takes in the code, with its mode indicator and
+     * character count.
+     */
+    public var bitCount: UInt16
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(mode: EncodedSegmentMode, 
+        /**
+         * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
+         * the assignment number of an ECI, the application indicator of an AIM
+         * FNC1, or the position of a structured append code, such as `1/3`.
+         */text: String, 
+        /**
+         * The bits the segment takes in the code, with its mode indicator and
+         * character count.
+         */bitCount: UInt16) {
+        self.mode = mode
+        self.text = text
+        self.bitCount = bitCount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension EncodedSegment: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEncodedSegment: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EncodedSegment {
+        return
+            try EncodedSegment(
+                mode: FfiConverterTypeEncodedSegmentMode.read(from: &buf), 
+                text: FfiConverterString.read(from: &buf), 
+                bitCount: FfiConverterUInt16.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EncodedSegment, into buf: inout [UInt8]) {
+        FfiConverterTypeEncodedSegmentMode.write(value.mode, into: &buf)
+        FfiConverterString.write(value.text, into: &buf)
+        FfiConverterUInt16.write(value.bitCount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEncodedSegment_lift(_ buf: RustBuffer) throws -> EncodedSegment {
+    return try FfiConverterTypeEncodedSegment.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeEncodedSegment_lower(_ value: EncodedSegment) -> RustBuffer {
+    return FfiConverterTypeEncodedSegment.lower(value)
+}
 
 
 /**
@@ -2322,6 +2437,117 @@ public func FfiConverterTypeEffort_lift(_ buf: RustBuffer) throws -> Effort {
 #endif
 @Sendable public func FfiConverterTypeEffort_lower(_ value: Effort) -> RustBuffer {
     return FfiConverterTypeEffort.lower(value)
+}
+
+
+
+/**
+ * What a segment of a generated code holds.
+ */
+
+public enum EncodedSegmentMode: Equatable, Hashable {
+    
+    case numeric
+    case alphanumeric
+    case byte
+    case kanji
+    case hanzi
+    case eci
+    case fnc1
+    case structuredAppend
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension EncodedSegmentMode: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEncodedSegmentMode: FfiConverterRustBuffer {
+    typealias SwiftType = EncodedSegmentMode
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EncodedSegmentMode {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .numeric
+        
+        case 2: return .alphanumeric
+        
+        case 3: return .byte
+        
+        case 4: return .kanji
+        
+        case 5: return .hanzi
+        
+        case 6: return .eci
+        
+        case 7: return .fnc1
+        
+        case 8: return .structuredAppend
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: EncodedSegmentMode, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .numeric:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .alphanumeric:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .byte:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .kanji:
+            writeInt(&buf, Int32(4))
+        
+        
+        case .hanzi:
+            writeInt(&buf, Int32(5))
+        
+        
+        case .eci:
+            writeInt(&buf, Int32(6))
+        
+        
+        case .fnc1:
+            writeInt(&buf, Int32(7))
+        
+        
+        case .structuredAppend:
+            writeInt(&buf, Int32(8))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEncodedSegmentMode_lift(_ buf: RustBuffer) throws -> EncodedSegmentMode {
+    return try FfiConverterTypeEncodedSegmentMode.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeEncodedSegmentMode_lower(_ value: EncodedSegmentMode) -> RustBuffer {
+    return FfiConverterTypeEncodedSegmentMode.lower(value)
 }
 
 
@@ -3232,6 +3458,31 @@ fileprivate struct FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeEncodedSegment: FfiConverterRustBuffer {
+    typealias SwiftType = [EncodedSegment]
+
+    public static func write(_ value: [EncodedSegment], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeEncodedSegment.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [EncodedSegment] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [EncodedSegment]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeEncodedSegment.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePoint: FfiConverterRustBuffer {
     typealias SwiftType = [Point]
 
@@ -3319,6 +3570,22 @@ public func probeImageSize(inputJson: String, version: UInt8, image: CenterImage
     )
 })
 }
+/**
+ * Renders `text` as a plain PNG for low resolution printers, such as
+ * thermal label printers: black square modules, a 4 module quiet zone, and
+ * every module exactly `module_pixels` by `module_pixels` pixels, so no
+ * module edge falls between two printer dots. The image is as wide as the
+ * code needs.
+ */
+public func squarePng(text: String, modulePixels: UInt32)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeOqrError_lift) {
+        uniffiCallStatus in
+    uniffi_oqr_ffi_fn_func_square_png(
+        FfiConverterString.lower(text),
+        FfiConverterUInt32.lower(modulePixels),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -3336,6 +3603,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_oqr_ffi_checksum_func_probe_image_size() != 21980) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_func_square_png() != 3397) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_modulegrid_dimension() != 38866) {
@@ -3362,7 +3632,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_oqr_ffi_checksum_method_qrcode_png() != 63004) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_oqr_ffi_checksum_method_qrcode_segments() != 24632) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_oqr_ffi_checksum_method_qrcode_svg() != 8161) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_oqr_ffi_checksum_method_qrcode_svg_size() != 52450) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_oqr_ffi_checksum_method_qrcode_version() != 61382) {

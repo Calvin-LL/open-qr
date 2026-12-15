@@ -156,6 +156,23 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
         oqr.QrCodeSequence("hello", 6)
 
 
+def test_generated_metadata() -> None:
+    qr_code = oqr.QrCode("0123456789012345 hello")
+    segments = qr_code.segments()
+    assert [segment.mode for segment in segments] == [
+        oqr.EncodedSegmentMode.NUMERIC,
+        oqr.EncodedSegmentMode.BYTE,
+    ]
+    assert segments[0].text == "0123456789012345"
+    assert segments[0].bit_count == 68
+    assert qr_code.svg_size() == qr_code.module_count() + 3
+
+    png = oqr.square_png("hello", 3)
+    assert struct.unpack(">I", png[16:20])[0] == (21 + 8) * 3
+    with pytest.raises(oqr.OqrError.InvalidArgument):
+        oqr.square_png("hello", 0)
+
+
 def test_scan_metadata(scanner: oqr.Scanner) -> None:
     qr_code = oqr.QrCode.from_json(
         '{"data": {"segments": [{"numeric": "0109506000134352"}, {"text": "hello"}]}, "fnc1": "gs1", "style": {"base": "square"}}'
