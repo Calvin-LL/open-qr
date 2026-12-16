@@ -594,9 +594,33 @@ impl Scanner {
             let mut downscaled_crops: Vec<(f32, Arc<Vec<u8>>, usize, usize, Vec<GridCandidate>)> =
                 Vec::new();
             let mut crop_finders: Vec<(FinderPattern, bool)> = Vec::new();
+            let mut ran_nonplanar_1x = false;
             for &scale in scale_list(cw, ch) {
-                if effort == Effort::Low && scale == 2.0 {
+                if scale == 2.0 && (effort == Effort::Low || cw * ch >= 320 * 320) {
                     continue;
+                }
+                // Before paying for 2.0x upscaling + 4 binarizers, try cheap
+                // soft-decision and non-planar recovery on any 1.0x homography
+                // we already locked onto (fast and rescues curved/rippled codes
+                // without upscaling).
+                if scale == 2.0 && allow_heavy && heavy_fallbacks < MAX_HEAVY_FALLBACKS {
+                    if let Some((_, pixels, w, h, grid_cands)) =
+                        scaled_crops.iter().find(|c| c.0 == 1.0 && !c.4.is_empty())
+                    {
+                        if let Some(results) =
+                            decode.decode_grayscale_soft(pixels, *w, *h, grid_cands)
+                        {
+                            push_results(codes, results, 1.0, crop_x as f32, crop_y as f32);
+                            decoded_candidate = true;
+                            break;
+                        }
+                        ran_nonplanar_1x = true;
+                        if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, grid_cands) {
+                            push_results(codes, results, 1.0, crop_x as f32, crop_y as f32);
+                            decoded_candidate = true;
+                            break;
+                        }
+                    }
                 }
                 let (pixels, w, h) = if scale == 1.0 {
                     (Arc::clone(&crop_pixels), cw, ch)
@@ -656,11 +680,64 @@ impl Scanner {
                 for (scale, pixels, w, h, grid_cands) in
                     scaled_crops.iter().chain(downscaled_crops.iter())
                 {
+                    if *scale == 1.0 && ran_nonplanar_1x {
+                        continue;
+                    }
                     if let Some(results) = decode.decode_grayscale_soft(pixels, *w, *h, grid_cands)
                     {
                         push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
                         decoded_candidate = true;
                         break;
+                    }
+                }
+                // Try fast non-planar spline warp on 1.0x homographies before
+                // running expensive projective or coarse-downscale sweeps.
+                if !decoded_candidate && !ran_nonplanar_1x {
+                    if let Some((_, pixels, w, h, grid_cands)) =
+                        scaled_crops.iter().find(|c| c.0 == 1.0 && !c.4.is_empty())
+                    {
+                        ran_nonplanar_1x = true;
+                        if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, grid_cands) {
+                            push_results(codes, results, 1.0, crop_x as f32, crop_y as f32);
+                            decoded_candidate = true;
+                        }
+                    }
+                }
+                if !decoded_candidate {
+                    for (scale, pixels, w, h, grid_cands) in &scaled_crops {
+                        let (results, proj_cands) =
+                            decode.decode_image_projective(Arc::clone(pixels), *w, *h);
+                        if let Some(results) = results {
+                            push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
+                            decoded_candidate = true;
+                            break;
+                        }
+                        if let Some(results) = decode.decode_grayscale(pixels, *w, *h, &proj_cands)
+                        {
+                            push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
+                            decoded_candidate = true;
+                            break;
+                        }
+                        // Non-planar spline warp on projective candidates from 1.0x
+                        // (handles combined tilt + curve where standard finder pass missed).
+                        if *scale == 1.0 && !proj_cands.is_empty() {
+                            let mut merged: Vec<GridCandidate> = if ran_nonplanar_1x {
+                                proj_cands
+                            } else {
+                                let mut m =
+                                    Vec::with_capacity(grid_cands.len() + proj_cands.len());
+                                m.extend_from_slice(grid_cands);
+                                m.extend_from_slice(&proj_cands);
+                                m
+                            };
+                            merged.sort_by(|a, b| b.score.total_cmp(&a.score));
+                            if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, &merged)
+                            {
+                                push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
+                                decoded_candidate = true;
+                                break;
+                            }
+                        }
                     }
                 }
                 if !decoded_candidate {
@@ -733,67 +810,42 @@ impl Scanner {
                     }
                 }
                 if !decoded_candidate {
-                    for (scale, pixels, w, h, grid_cands) in &scaled_crops {
-                        let (results, proj_cands) =
-                            decode.decode_image_projective(Arc::clone(pixels), *w, *h);
-                        if let Some(results) = results {
-                            push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
-                            decoded_candidate = true;
-                            break;
-                        }
-                        if let Some(results) = decode.decode_grayscale(pixels, *w, *h, &proj_cands)
-                        {
-                            push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
-                            decoded_candidate = true;
-                            break;
-                        }
-                        // Non-planar spline warp on best candidates from this scale (1.0x only
-                        // to keep miss latency low; continuous bilinear sampling handles scale).
-                        if *scale == 1.0 {
-                            let mut merged: Vec<GridCandidate> =
-                                Vec::with_capacity(grid_cands.len() + proj_cands.len());
-                            merged.extend_from_slice(grid_cands);
-                            merged.extend_from_slice(&proj_cands);
-                            merged.sort_by(|a, b| b.score.total_cmp(&a.score));
-                            if let Some(results) = decode.decode_nonplanar(pixels, *w, *h, &merged)
-                            {
-                                push_results(codes, results, *scale, crop_x as f32, crop_y as f32);
-                                decoded_candidate = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if !decoded_candidate {
-                    // If the detector box clipped a finder pattern (common on very
-                    // low-contrast or rotated symbols), retry once with a wider,
+                    let has_strong_grid = scaled_crops
+                        .iter()
+                        .chain(downscaled_crops.iter())
+                        .any(|(_, _, _, _, gc)| gc.first().is_some_and(|c| c.score >= 0.70));
+                    // If the detector box clipped a finder pattern (so no strong
+                    // 3-finder homography was found), retry once with a wider,
                     // squared-off crop.
-                    if let Some((exp_data, ew, eh, ex, ey)) =
-                        crop_candidate_expanded(gray, width, height, candidate, cw, ch)
-                    {
-                        let exp_pixels = Arc::new(exp_data);
-                        let (results, exp_cands) =
-                            decode.decode_image(Arc::clone(&exp_pixels), ew, eh, effort);
-                        if let Some(results) = results {
-                            push_results(codes, results, 1.0, ex as f32, ey as f32);
-                            decoded_candidate = true;
-                        } else if let Some(results) =
-                            decode.decode_grayscale(&exp_pixels, ew, eh, &exp_cands)
+                    if !has_strong_grid && cw.max(ch) <= 480 {
+                        if let Some((exp_data, ew, eh, ex, ey)) =
+                            crop_candidate_expanded(gray, width, height, candidate, cw, ch)
                         {
-                            push_results(codes, results, 1.0, ex as f32, ey as f32);
-                            decoded_candidate = true;
+                            let exp_pixels = Arc::new(exp_data);
+                            let (results, exp_cands) =
+                                decode.decode_image(Arc::clone(&exp_pixels), ew, eh, effort);
+                            if let Some(results) = results {
+                                push_results(codes, results, 1.0, ex as f32, ey as f32);
+                                decoded_candidate = true;
+                            } else if let Some(results) =
+                                decode.decode_grayscale(&exp_pixels, ew, eh, &exp_cands)
+                            {
+                                push_results(codes, results, 1.0, ex as f32, ey as f32);
+                                decoded_candidate = true;
+                            }
                         }
                     }
                 }
                 if !decoded_candidate {
                     // If the crop was clamped against the image border (zero quiet
                     // zone around outer finder patterns), retry with a quiet-zone
-                    // margin padded around the crop.
+                    // margin padded around the crop. Skip huge crops already
+                    // tested with border padding in the coarse downscale pass.
                     let touches_border = crop_x == 0
                         || crop_y == 0
                         || crop_x as usize + cw >= width
                         || crop_y as usize + ch >= height;
-                    if touches_border {
+                    if touches_border && cw.max(ch) <= 480 {
                         let pad = (cw.min(ch) / 12).clamp(16, 48);
                         let (pad_data, pw, ph) = pad_quiet_zone(&crop_pixels, cw, ch, pad);
                         let pad_pixels = Arc::new(pad_data);
@@ -1278,7 +1330,7 @@ fn push_results(
 
 fn scale_list(width: usize, height: usize) -> &'static [f32] {
     if width < 320 || height < 320 {
-        &[1.0, 2.0, 0.5]
+        &[1.0, 0.5, 2.0]
     } else if width < 640 && height < 640 {
         &[1.0, 0.5]
     } else {
