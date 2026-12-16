@@ -263,13 +263,14 @@ impl BitMatrix {
         Ok(())
     }
 
-    /// Inverts all bits in place and invalidates cached row run-length records.
+    /// Inverts all bits in place while preserving cached row run-length records.
+    ///
+    /// Flipping every bit between 0 and 1 keeps all alternating run boundaries,
+    /// run lengths, and pixel-to-run indices identical; only `row_first_is_white`
+    /// changes, and it reads `bits[y * width]` directly.
     pub fn invert_in_place(&mut self) {
         for b in &mut self.bits {
             *b = u8::from(*b == 0);
-        }
-        if self.is_init_row_counters {
-            self.row_counters_recorded[..self.height].fill(false);
         }
     }
 

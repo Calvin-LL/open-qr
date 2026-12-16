@@ -212,14 +212,41 @@ impl FinderPatternFinder {
             let mut rj: usize = usize::from(image.row_first_is_white(iu));
 
             while rj + 4 < row_counter_width {
+                // Cheap 1D prefilter: a row slice through a finder center
+                // crosses white : dark-center : white near 1:3:1. Rejecting
+                // 1-pixel noise specks and wildly asymmetric runs avoids
+                // flood-filling noise and background textures.
+                let w1 = irow_states[rj + 1] as i32;
+                let b2 = irow_states[rj + 2] as i32;
+                let w3 = irow_states[rj + 3] as i32;
+                let w_min = w1.min(w3);
+                let w_max = w1.max(w3);
+                if b2 < 2
+                    || b2 * 2 < w_min
+                    || b2 > 8 * w_min + 4
+                    || w_max > 4 * w_min + 2
+                {
+                    rj += 2;
+                    continue;
+                }
                 let off = |k: usize| irow_offsets[rj + k] as usize;
-                let idx0 = block.get_unicom_block_index(image, iu, off(0));
+                // Check the enclosed white ring first so non-concentric runs
+                // never flood-fill the outer dark background component.
                 let idx1 = block.get_unicom_block_index(image, iu, off(1));
-                let idx2 = block.get_unicom_block_index(image, iu, off(2));
                 let idx3 = block.get_unicom_block_index(image, iu, off(3));
+                if idx1 != idx3 {
+                    rj += 2;
+                    continue;
+                }
+                let idx2 = block.get_unicom_block_index(image, iu, off(2));
+                let idx0 = block.get_unicom_block_index(image, iu, off(0));
+                if idx0 == idx2 {
+                    rj += 2;
+                    continue;
+                }
                 let idx4 = block.get_unicom_block_index(image, iu, off(4));
 
-                if idx0 == idx4 && idx1 == idx3 && idx0 != idx2 {
+                if idx0 == idx4 {
                     let i_black_cir = block.get_unicom_block_size(image, iu, off(0));
                     let i_white_cir = block.get_unicom_block_size(image, iu, off(1));
                     let i_black_pnt = block.get_unicom_block_size(image, iu, off(2));
@@ -1340,45 +1367,59 @@ pub fn find_concentric_rings(image: &mut BitMatrix, block: &mut UnicomBlock) -> 
                 continue;
             }
             let off = |k: usize| irow_offsets[rj + k] as usize;
-            let idx0 = block.get_unicom_block_index(image, iu, off(0));
             let idx1 = block.get_unicom_block_index(image, iu, off(1));
-            let idx2 = block.get_unicom_block_index(image, iu, off(2));
             let idx3 = block.get_unicom_block_index(image, iu, off(3));
+            if idx1 != idx3 {
+                rj += 2;
+                continue;
+            }
+            let s1 = block.get_unicom_block_size(image, iu, off(1));
+            if s1 < 12 {
+                rj += 2;
+                continue;
+            }
+            let idx2 = block.get_unicom_block_index(image, iu, off(2));
+            let s2 = block.get_unicom_block_size(image, iu, off(2));
+            if s2 < 8 {
+                rj += 2;
+                continue;
+            }
+            let idx0 = block.get_unicom_block_index(image, iu, off(0));
+            if idx0 == idx2 {
+                rj += 2;
+                continue;
+            }
             let idx4 = block.get_unicom_block_index(image, iu, off(4));
 
-            if idx0 == idx4 && idx1 == idx3 && idx0 != idx2 {
-                let s2 = block.get_unicom_block_size(image, iu, off(2));
-                if s2 >= 8 {
-                    let s1 = block.get_unicom_block_size(image, iu, off(1));
-                    let s0 = block.get_unicom_block_size(image, iu, off(0));
-                    if s0 >= 16 && s1 >= 12 && seen.insert((idx0, idx1, idx2)) {
-                        let f0 = (s0 as f32 / 24.0).sqrt();
-                        let f1 = (s1 as f32 / 16.0).sqrt();
-                        let f2 = (s2 as f32 / 9.0).sqrt();
-                        let avg = (f0 + f1 + f2) / 3.0;
-                        let tol = 0.35 * avg + 0.5;
-                        let err = (f0 - avg).abs().max((f1 - avg).abs()).max((f2 - avg).abs());
-                        if avg >= 1.2 && err <= tol {
-                            let (w_min_y, w_min_x) =
-                                block.get_min_point(image, iu, off(1)).unwrap_or((0, 0));
-                            let (w_max_y, w_max_x) =
-                                block.get_max_point(image, iu, off(1)).unwrap_or((0, 0));
-                            let (c_min_y, c_min_x) =
-                                block.get_min_point(image, iu, off(2)).unwrap_or((0, 0));
-                            let (c_max_y, c_max_x) =
-                                block.get_max_point(image, iu, off(2)).unwrap_or((0, 0));
-                            // Inner dot must sit inside the white ring's bounding box.
-                            if c_min_x >= w_min_x
-                                && c_max_x <= w_max_x
-                                && c_min_y >= w_min_y
-                                && c_max_y <= w_max_y
-                            {
-                                let cx = (w_min_x + w_max_x) as f32 * 0.5;
-                                let cy = (w_min_y + w_max_y) as f32 * 0.5;
-                                let ms = ((s1 + s2) as f32 / 25.0).sqrt();
-                                let rel_err = err / avg;
-                                rings.push((rel_err, FinderPattern::new(cx, cy, ms)));
-                            }
+            if idx0 == idx4 {
+                let s0 = block.get_unicom_block_size(image, iu, off(0));
+                if s0 >= 16 && seen.insert((idx0, idx1, idx2)) {
+                    let f0 = (s0 as f32 / 24.0).sqrt();
+                    let f1 = (s1 as f32 / 16.0).sqrt();
+                    let f2 = (s2 as f32 / 9.0).sqrt();
+                    let avg = (f0 + f1 + f2) / 3.0;
+                    let tol = 0.35 * avg + 0.5;
+                    let err = (f0 - avg).abs().max((f1 - avg).abs()).max((f2 - avg).abs());
+                    if avg >= 1.2 && err <= tol {
+                        let (w_min_y, w_min_x) =
+                            block.get_min_point(image, iu, off(1)).unwrap_or((0, 0));
+                        let (w_max_y, w_max_x) =
+                            block.get_max_point(image, iu, off(1)).unwrap_or((0, 0));
+                        let (c_min_y, c_min_x) =
+                            block.get_min_point(image, iu, off(2)).unwrap_or((0, 0));
+                        let (c_max_y, c_max_x) =
+                            block.get_max_point(image, iu, off(2)).unwrap_or((0, 0));
+                        // Inner dot must sit inside the white ring's bounding box.
+                        if c_min_x >= w_min_x
+                            && c_max_x <= w_max_x
+                            && c_min_y >= w_min_y
+                            && c_max_y <= w_max_y
+                        {
+                            let cx = (w_min_x + w_max_x) as f32 * 0.5;
+                            let cy = (w_min_y + w_max_y) as f32 * 0.5;
+                            let ms = ((s1 + s2) as f32 / 25.0).sqrt();
+                            let rel_err = err / avg;
+                            rings.push((rel_err, FinderPattern::new(cx, cy, ms)));
                         }
                     }
                 }
