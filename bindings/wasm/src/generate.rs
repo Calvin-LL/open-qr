@@ -1,4 +1,4 @@
-use oqr::generate::{
+use open_qr::generate::{
     self, ErrorCorrectionLevel, GenerateQrCodeInput, HumanReadableSegment, ImageData, MaskPattern,
     ResultRects, SegmentKind, StructuredAppend, Version,
 };

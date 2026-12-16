@@ -12,7 +12,7 @@ import initWasm, {
   type StyleInput,
   type SvgOptions,
   type QrCode as WasmQrCode,
-} from "./wasm/oqr_generate.js";
+} from "./wasm/open_qr_generate.js";
 
 export type {
   BitMatrix,
@@ -40,7 +40,7 @@ export type {
   StyleInput as Style,
   SvgOptions,
   Version,
-} from "./wasm/oqr_generate.js";
+} from "./wasm/open_qr_generate.js";
 
 /** Where the WebAssembly binary comes from: its URL, its bytes, or a compiled module. */
 export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
@@ -58,10 +58,10 @@ async function start(source: WasmSource | Promise<WasmSource>): Promise<void> {
  * Without an argument the binary is loaded from next to this file, which
  * works in Node and with bundlers that understand
  * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
- * exports it as `oqr/generate.wasm`), its bytes, or a compiled module.
+ * exports it as `open-qr/generate.wasm`), its bytes, or a compiled module.
  */
 export function init(source?: WasmSource | Promise<WasmSource>): Promise<void> {
-  ready ??= start(source ?? loadWasm(new URL("./wasm/oqr_generate_bg.wasm", import.meta.url)));
+  ready ??= start(source ?? loadWasm(new URL("./wasm/open_qr_generate_bg.wasm", import.meta.url)));
   return ready;
 }
 
@@ -243,7 +243,7 @@ export function generateQrCode(data: QrData, options: GenerateOptions = {}): QrC
 /**
  * Splits `data` over `count` QR codes (at most 16) of the same version.
  * Each code says where it sits in the message with `structuredAppend`, and
- * a `ScannedSequence` from `oqr/scan` puts the scanned codes back together.
+ * a `ScannedSequence` from `open-qr/scan` puts the scanned codes back together.
  */
 export function generateQrCodeSequence(
   data: QrData,

@@ -9,8 +9,8 @@ packages/js/LICENSE
 packages/js/NOTICE
 
 # Bindings: built native libraries and build output
-/packages/swift/OqrFFI.xcframework
-/packages/swift/OqrFFI.xcframework.zip
+/packages/swift/*.xcframework
+/packages/swift/*.xcframework.zip
 /.build/
 /.swiftpm/
 /packages/kotlin/src/main/jniLibs/

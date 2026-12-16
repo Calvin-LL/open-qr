@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/oqr", "bindings/wasm", "bindings/uniffi", "benchmarks/generator/rust", "benchmarks/scanner/native/rust"]
+members = ["crates/open-qr", "bindings/wasm", "bindings/uniffi", "benchmarks/generator/rust", "benchmarks/scanner/native/rust"]
 
 [workspace.package]
 version = "0.1.0"
@@ -8,11 +8,11 @@ authors = ["Calvin Liang <me@calvin.sh>"]
 edition = "2024"
 rust-version = "1.87"
 license = "Apache-2.0"
-repository = "https://github.com/Calvin-LL/oqr"
-homepage = "https://github.com/Calvin-LL/oqr"
+repository = "https://github.com/Calvin-LL/open-qr"
+homepage = "https://github.com/Calvin-LL/open-qr"
 
 [workspace.dependencies]
-oqr = { path = "crates/oqr", version = "0.1.0", default-features = false }
+open-qr = { path = "crates/open-qr", version = "0.1.0", default-features = false }
 
 [profile.release]
 lto = "fat"

@@ -1,7 +1,7 @@
-//! The `oqr` QR code generator and scanner behind one UniFFI facade, from
+//! The Open QR generator and scanner behind one UniFFI facade, from
 //! which the Kotlin, Swift and Python packages are generated.
 
-use oqr::{
+use open_qr::{
     generate::{
         self, Color, GenerateQrCodeInput, ImageConfig, ImageData, InputData, MaskPattern,
         StructuredAppend as SequenceHeader, Version,
@@ -22,7 +22,7 @@ const DEFAULT_IMAGE_MARGIN: f32 = 0.05;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 #[uniffi(flat_error)]
-pub enum OqrError {
+pub enum OpenQrError {
     /// An argument is out of range or malformed: a version outside 1 to 40,
     /// a pixel buffer shorter than its dimensions need, a color that is not
     /// hex.
@@ -187,7 +187,7 @@ pub struct Style {
     pub round_bottom_right: Option<bool>,
 }
 
-fn color(color: Option<String>) -> Result<Option<Color>, OqrError> {
+fn color(color: Option<String>) -> Result<Option<Color>, OpenQrError> {
     color
         .map(|hex| {
             if hex.is_ascii() && hex.starts_with('#') {
@@ -196,7 +196,7 @@ fn color(color: Option<String>) -> Result<Option<Color>, OqrError> {
                 None
             }
             .ok_or_else(|| {
-                OqrError::InvalidArgument(format!(
+                OpenQrError::InvalidArgument(format!(
                     "A color is #rgb, #rrggbb or #rrggbbaa, not {hex:?}"
                 ))
             })
@@ -204,9 +204,9 @@ fn color(color: Option<String>) -> Result<Option<Color>, OqrError> {
         .transpose()
 }
 
-fn radius(radius: Option<f32>) -> Result<Option<f32>, OqrError> {
+fn radius(radius: Option<f32>) -> Result<Option<f32>, OpenQrError> {
     match radius {
-        Some(radius) if !radius.is_finite() || radius < 0.0 => Err(OqrError::InvalidArgument(
+        Some(radius) if !radius.is_finite() || radius < 0.0 => Err(OpenQrError::InvalidArgument(
             format!("A corner radius must be zero or more modules, not {radius}"),
         )),
         radius => Ok(radius),
@@ -214,9 +214,9 @@ fn radius(radius: Option<f32>) -> Result<Option<f32>, OqrError> {
 }
 
 impl TryFrom<ShapeStyle> for generate::ShapeStylingOverrides {
-    type Error = OqrError;
+    type Error = OpenQrError;
 
-    fn try_from(style: ShapeStyle) -> Result<Self, OqrError> {
+    fn try_from(style: ShapeStyle) -> Result<Self, OpenQrError> {
         Ok(Self {
             color: color(style.color)?,
             top_left_radius: radius(style.top_left_radius)?,
@@ -228,9 +228,9 @@ impl TryFrom<ShapeStyle> for generate::ShapeStylingOverrides {
 }
 
 impl TryFrom<RotatingShapeStyle> for generate::ShapeStylingWithRotationOverrides {
-    type Error = OqrError;
+    type Error = OpenQrError;
 
-    fn try_from(style: RotatingShapeStyle) -> Result<Self, OqrError> {
+    fn try_from(style: RotatingShapeStyle) -> Result<Self, OpenQrError> {
         Ok(Self {
             color: color(style.color)?,
             top_left_radius: radius(style.top_left_radius)?,
@@ -243,13 +243,13 @@ impl TryFrom<RotatingShapeStyle> for generate::ShapeStylingWithRotationOverrides
 }
 
 impl TryFrom<Style> for generate::Style {
-    type Error = OqrError;
+    type Error = OpenQrError;
 
-    fn try_from(style: Style) -> Result<Self, OqrError> {
+    fn try_from(style: Style) -> Result<Self, OpenQrError> {
         if let Some(background_padding) = style.background_padding
             && (!background_padding.is_finite() || background_padding < 0.0)
         {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "The background padding must be zero or more modules, not {background_padding}"
             )));
         }
@@ -362,15 +362,15 @@ pub struct CenterImage {
 }
 
 impl CenterImage {
-    fn check_size(width: u16, height: u16, alpha: Option<&[u8]>) -> Result<(), OqrError> {
+    fn check_size(width: u16, height: u16, alpha: Option<&[u8]>) -> Result<(), OpenQrError> {
         let pixels = usize::from(width) * usize::from(height);
         if pixels == 0 {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "The image is {width} by {height} pixels"
             )));
         }
         match alpha {
-            Some(alpha) if alpha.len() != pixels => Err(OqrError::InvalidArgument(format!(
+            Some(alpha) if alpha.len() != pixels => Err(OpenQrError::InvalidArgument(format!(
                 "The alpha channel of a {width} by {height} image is {pixels} bytes, not {}",
                 alpha.len()
             ))),
@@ -392,7 +392,7 @@ impl CenterImage {
         alpha: Vec<u8>,
         width: u16,
         height: u16,
-    ) -> Result<Arc<Self>, OqrError> {
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::check_size(width, height, Some(&alpha))?;
         let inner = ImageData::new_svg(&svg, &alpha, width, height);
         Ok(Arc::new(Self { inner }))
@@ -406,7 +406,7 @@ impl CenterImage {
         width: u16,
         height: u16,
         alpha: Option<Vec<u8>>,
-    ) -> Result<Arc<Self>, OqrError> {
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::check_size(width, height, alpha.as_deref())?;
         let inner = ImageData::new(&url, alpha.as_deref(), width, height);
         Ok(Arc::new(Self { inner }))
@@ -515,11 +515,11 @@ impl Request {
 }
 
 impl QrOptions {
-    fn into_request(self, data: InputData) -> Result<Request, OqrError> {
+    fn into_request(self, data: InputData) -> Result<Request, OpenQrError> {
         let mut input = GenerateQrCodeInput::new(data);
 
         input.encoding.min_version =
-            Version::try_from(self.min_version).map_err(OqrError::InvalidArgument)?;
+            Version::try_from(self.min_version).map_err(OpenQrError::InvalidArgument)?;
         input.encoding.error_correction_level = self
             .error_correction_level
             .unwrap_or(ErrorCorrectionLevel::Low)
@@ -530,7 +530,7 @@ impl QrOptions {
             .mask_pattern
             .map(MaskPattern::try_from)
             .transpose()
-            .map_err(OqrError::InvalidArgument)?;
+            .map_err(OpenQrError::InvalidArgument)?;
         input.encoding.auto_capitalize_domain = self.auto_capitalize_domain;
         input.encoding.segmentation = match self.segmentation {
             Some(Segmentation::Uniform) => generate::Segmentation::Uniform,
@@ -568,7 +568,7 @@ impl QrOptions {
                 if value.is_finite() && (0.0..=max).contains(&value) {
                     Ok(value)
                 } else {
-                    Err(OqrError::InvalidArgument(format!(
+                    Err(OpenQrError::InvalidArgument(format!(
                         "The {name} must be 0 to {max} of the code's width, not {value}"
                     )))
                 }
@@ -648,9 +648,9 @@ pub struct QrCode {
 }
 
 impl QrCode {
-    fn generate(request: &Request) -> Result<Arc<Self>, OqrError> {
+    fn generate(request: &Request) -> Result<Arc<Self>, OpenQrError> {
         let inner = generate::QrCode::new(&request.input, request.image_data())
-            .map_err(OqrError::Generate)?;
+            .map_err(OpenQrError::Generate)?;
         Ok(Arc::new(Self { inner }))
     }
 }
@@ -659,13 +659,13 @@ impl QrCode {
 impl QrCode {
     /// Encodes `text` in the smallest code that holds it.
     #[uniffi::constructor(default(options))]
-    pub fn new(text: String, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+    pub fn new(text: String, options: QrOptions) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(&options.into_request(InputData::Text(text))?)
     }
 
     /// Encodes arbitrary bytes.
     #[uniffi::constructor(default(options))]
-    pub fn from_bytes(bytes: Vec<u8>, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+    pub fn from_bytes(bytes: Vec<u8>, options: QrOptions) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(&options.into_request(InputData::Bytes(bytes))?)
     }
 
@@ -674,7 +674,7 @@ impl QrCode {
     pub fn from_segments(
         segments: Vec<InputSegment>,
         options: QrOptions,
-    ) -> Result<Arc<Self>, OqrError> {
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(&options.into_request(self::segments(segments))?)
     }
 
@@ -704,9 +704,9 @@ impl QrCode {
     }
 
     /// The code as a PNG of `size` by `size` pixels, 1 to 16384.
-    pub fn png(&self, size: u32) -> Result<Vec<u8>, OqrError> {
+    pub fn png(&self, size: u32) -> Result<Vec<u8>, OpenQrError> {
         if size == 0 || size > MAX_PNG_SIZE {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "The PNG size must be 1 to {MAX_PNG_SIZE} pixels, not {size}"
             )));
         }
@@ -745,16 +745,16 @@ pub struct QrCodeSequence {
 }
 
 impl QrCodeSequence {
-    fn generate(request: &Request, symbol_count: u8) -> Result<Arc<Self>, OqrError> {
+    fn generate(request: &Request, symbol_count: u8) -> Result<Arc<Self>, OpenQrError> {
         if symbol_count == 0 || symbol_count > SequenceHeader::MAX_SYMBOLS {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "A sequence has 1 to {} QR codes, not {symbol_count}",
                 SequenceHeader::MAX_SYMBOLS
             )));
         }
         let sequence =
             generate::QrCodeSequence::new(&request.input, symbol_count, request.image_data())
-                .map_err(OqrError::Generate)?;
+                .map_err(OpenQrError::Generate)?;
         let parity = sequence.parity();
         let symbols = sequence
             .into_symbols()
@@ -770,7 +770,11 @@ impl QrCodeSequence {
     /// Splits `text` over `symbol_count` codes, 1 to 16. Scanners decode
     /// each code by itself, so the text is only cut between characters.
     #[uniffi::constructor(default(options))]
-    pub fn new(text: String, symbol_count: u8, options: QrOptions) -> Result<Arc<Self>, OqrError> {
+    pub fn new(
+        text: String,
+        symbol_count: u8,
+        options: QrOptions,
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(&options.into_request(InputData::Text(text))?, symbol_count)
     }
 
@@ -780,7 +784,7 @@ impl QrCodeSequence {
         bytes: Vec<u8>,
         symbol_count: u8,
         options: QrOptions,
-    ) -> Result<Arc<Self>, OqrError> {
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(
             &options.into_request(InputData::Bytes(bytes))?,
             symbol_count,
@@ -793,7 +797,7 @@ impl QrCodeSequence {
         segments: Vec<InputSegment>,
         symbol_count: u8,
         options: QrOptions,
-    ) -> Result<Arc<Self>, OqrError> {
+    ) -> Result<Arc<Self>, OpenQrError> {
         Self::generate(
             &options.into_request(self::segments(segments))?,
             symbol_count,
@@ -1010,9 +1014,9 @@ impl ScannedCode {
 fn scanned(
     codes: Result<Vec<scan::Code>, String>,
     details: bool,
-) -> Result<Vec<ScannedCode>, OqrError> {
+) -> Result<Vec<ScannedCode>, OpenQrError> {
     Ok(codes
-        .map_err(OqrError::Scan)?
+        .map_err(OpenQrError::Scan)?
         .into_iter()
         .map(|code| ScannedCode::new(code, details))
         .collect())
@@ -1074,8 +1078,8 @@ pub struct Scanner {
 #[uniffi::export]
 impl Scanner {
     #[uniffi::constructor]
-    pub fn new() -> Result<Arc<Self>, OqrError> {
-        let inner = scan::Scanner::load().map_err(OqrError::ModelLoad)?;
+    pub fn new() -> Result<Arc<Self>, OpenQrError> {
+        let inner = scan::Scanner::load().map_err(OpenQrError::ModelLoad)?;
         Ok(Arc::new(Self { inner }))
     }
 
@@ -1088,13 +1092,13 @@ impl Scanner {
         width: u32,
         height: u32,
         options: ScanOptions,
-    ) -> Result<Vec<ScannedCode>, OqrError> {
+    ) -> Result<Vec<ScannedCode>, OpenQrError> {
         let (width, height) = (width as usize, height as usize);
         let expected = width
             .checked_mul(height)
             .and_then(|pixels| pixels.checked_mul(4));
         if width == 0 || height == 0 || expected != Some(pixels.len()) {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "A {width} by {height} RGBA image is {} bytes, not {}",
                 expected.map_or("too many".to_owned(), |bytes| bytes.to_string()),
                 pixels.len()
@@ -1117,15 +1121,15 @@ impl Scanner {
         height: u32,
         row_stride: u32,
         options: ScanOptions,
-    ) -> Result<Vec<ScannedCode>, OqrError> {
+    ) -> Result<Vec<ScannedCode>, OpenQrError> {
         let (width, height, row_stride) = (width as usize, height as usize, row_stride as usize);
         if width == 0 || height == 0 {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "The image is {width} by {height} pixels"
             )));
         }
         if row_stride < width {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "The row stride {row_stride} is shorter than the width {width}"
             )));
         }
@@ -1133,7 +1137,7 @@ impl Scanner {
             .checked_mul(height - 1)
             .and_then(|bytes| bytes.checked_add(width));
         if needed.is_none_or(|needed| pixels.len() < needed) {
-            return Err(OqrError::InvalidArgument(format!(
+            return Err(OpenQrError::InvalidArgument(format!(
                 "A {width} by {height} grayscale image with row stride {row_stride} needs {} bytes, not {}",
                 needed.map_or("too many".to_owned(), |bytes| bytes.to_string()),
                 pixels.len()
@@ -1163,7 +1167,7 @@ mod tests {
 
     #[test]
     fn text_round_trips_through_rgba() {
-        let qr_code = QrCode::new("hello from oqr".into(), QrOptions::default()).unwrap();
+        let qr_code = QrCode::new("Hello, Open QR".into(), QrOptions::default()).unwrap();
         assert_eq!(qr_code.version(), 1);
         assert_eq!(qr_code.module_count(), 21);
         assert!(qr_code.mask_pattern() < 8);
@@ -1175,8 +1179,8 @@ mod tests {
             .unwrap();
         assert_eq!(codes.len(), 1);
         let code = &codes[0];
-        assert_eq!(code.text, "hello from oqr");
-        assert_eq!(code.bytes, b"hello from oqr");
+        assert_eq!(code.text, "Hello, Open QR");
+        assert_eq!(code.bytes, b"Hello, Open QR");
         assert_eq!(code.corners.len(), 4);
         assert_eq!(code.version, qr_code.version());
         assert_eq!(code.mask, qr_code.mask_pattern());
@@ -1457,12 +1461,12 @@ mod tests {
             }),
             ..Style::default()
         });
-        assert!(matches!(bad_color, Err(OqrError::InvalidArgument(_))));
+        assert!(matches!(bad_color, Err(OpenQrError::InvalidArgument(_))));
         let bad_padding = style(Style {
             background_padding: Some(-1.0),
             ..Style::default()
         });
-        assert!(matches!(bad_padding, Err(OqrError::InvalidArgument(_))));
+        assert!(matches!(bad_padding, Err(OpenQrError::InvalidArgument(_))));
 
         let png = qr_code.png(256).unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
@@ -1512,9 +1516,9 @@ mod tests {
 
         let count =
             |symbol_count| QrCodeSequence::new("hello".into(), symbol_count, QrOptions::default());
-        assert!(matches!(count(0), Err(OqrError::InvalidArgument(_))));
-        assert!(matches!(count(17), Err(OqrError::InvalidArgument(_))));
-        assert!(matches!(count(6), Err(OqrError::Generate(_))));
+        assert!(matches!(count(0), Err(OpenQrError::InvalidArgument(_))));
+        assert!(matches!(count(17), Err(OpenQrError::InvalidArgument(_))));
+        assert!(matches!(count(6), Err(OpenQrError::Generate(_))));
     }
 
     const LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#1d4ed8"/></svg>"##;
@@ -1584,8 +1588,8 @@ mod tests {
         .unwrap();
         assert!(linked.svg().contains("https://example.com/logo.png"));
 
-        let invalid = |result: Result<Arc<CenterImage>, OqrError>| {
-            matches!(result, Err(OqrError::InvalidArgument(_)))
+        let invalid = |result: Result<Arc<CenterImage>, OpenQrError>| {
+            matches!(result, Err(OpenQrError::InvalidArgument(_)))
         };
         assert!(invalid(CenterImage::from_svg(
             LOGO_SVG.into(),
@@ -1608,14 +1612,14 @@ mod tests {
                     ..options()
                 },
             ),
-            Err(OqrError::InvalidArgument(_))
+            Err(OpenQrError::InvalidArgument(_))
         ));
     }
 
     #[test]
     fn bad_arguments_are_errors() {
-        let invalid = |result: Result<Arc<QrCode>, OqrError>| {
-            matches!(result, Err(OqrError::InvalidArgument(_)))
+        let invalid = |result: Result<Arc<QrCode>, OpenQrError>| {
+            matches!(result, Err(OpenQrError::InvalidArgument(_)))
         };
         let with = |options: QrOptions| QrCode::new("hi".into(), options);
         assert!(invalid(with(QrOptions {
@@ -1635,7 +1639,7 @@ mod tests {
         })));
         assert!(matches!(
             QrCode::from_bytes(vec![0; 3000], QrOptions::default()),
-            Err(OqrError::Generate(_))
+            Err(OpenQrError::Generate(_))
         ));
 
         let qr_code = with(QrOptions::default()).unwrap();
@@ -1646,8 +1650,8 @@ mod tests {
     #[test]
     fn short_buffers_are_errors() {
         let scanner = Scanner::new().unwrap();
-        let invalid = |result: Result<Vec<ScannedCode>, OqrError>| {
-            matches!(result, Err(OqrError::InvalidArgument(_)))
+        let invalid = |result: Result<Vec<ScannedCode>, OpenQrError>| {
+            matches!(result, Err(OpenQrError::InvalidArgument(_)))
         };
         let opts = ScanOptions::default();
         assert!(invalid(scanner.scan_rgba(

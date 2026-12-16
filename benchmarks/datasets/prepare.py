@@ -140,7 +140,7 @@ def web_qr(source, temporary):
         if source is None:
             asset = temporary / name
             request = urllib.request.Request(case["source"], headers={
-                "User-Agent": "oqr-benchmark/1.0 (+https://github.com/Calvin-LL/oqr)",
+                "User-Agent": "open-qr-benchmark/1.0 (+https://github.com/Calvin-LL/open-qr)",
             })
             download(request, asset)
         else:

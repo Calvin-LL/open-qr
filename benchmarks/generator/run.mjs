@@ -244,7 +244,7 @@ const LIBRARIES = [
     id: "js-qr-image-url",
     name: "qr-image, parse_url",
     package: "qr-image",
-    mode: "matrix(text, level, true): its parse_url option writes a URL in upper case up to the first slash after the scheme, much like oqr does",
+    mode: "matrix(text, level, true): its parse_url option writes a URL in upper case up to the first slash after the scheme, much like Open QR does",
     timed: "text to module matrix",
     encode: qrImageUrlEncode,
   },

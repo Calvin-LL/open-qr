@@ -84,7 +84,7 @@ export async function createDecoders() {
 
   return {
     readers: {
-      "oqr": async frame => (scanner.scan(frame)).map(code => code.text),
+      "open-qr": async frame => (scanner.scan(frame)).map(code => code.text),
       "qr-scanner-wechat": async frame => one((await scanOpenCV(frame)).text),
       "zxing-wasm": async frame => (await readBarcodes(frame, { formats: ["QRCode"], textMode: "Plain" })).map(code => code.text),
       "@undecaf/zbar-wasm": async frame => (await scanImageData(frame, zbar)).map(code => code.decode()),

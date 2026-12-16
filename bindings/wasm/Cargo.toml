@@ -1,6 +1,6 @@
 [package]
-name = "oqr-wasm"
-description = "WebAssembly bindings of oqr, built once per feature into the npm package"
+name = "open-qr-wasm"
+description = "WebAssembly bindings of Open QR, built once per feature into the npm package"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,11 +12,11 @@ crate-type = ["cdylib"]
 [features]
 # The npm package ships one binary per feature so that an app which only
 # generates codes does not download the scanner's networks.
-generate = ["oqr/wasm", "dep:serde", "dep:tsify"]
-scan = ["oqr/scan", "oqr/metadata", "dep:js-sys"]
+generate = ["open-qr/wasm", "dep:serde", "dep:tsify"]
+scan = ["open-qr/scan", "open-qr/metadata", "dep:js-sys"]
 
 [dependencies]
-oqr = { workspace = true }
+open-qr = { workspace = true }
 wasm-bindgen = "0.2.130"
 js-sys = { version = "0.3", optional = true }
 serde = { version = "1.0.228", features = ["derive"], optional = true }

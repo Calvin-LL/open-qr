@@ -1,5 +1,5 @@
 use js_sys::{Array, Object, Reflect, Uint8Array, Uint16Array};
-use oqr::scan::{
+use open_qr::scan::{
     Code, Effort, ScanOptions, Scanner,
     decoder::{DecodeResult, Fnc1, TextChunk},
     module_roles,
@@ -18,7 +18,7 @@ extern "C" {
 }
 
 fn decode_bytes(bytes: &[u8], charset: &str) -> String {
-    if let Some(text) = oqr::scan::decode_beyond_whatwg(bytes, charset) {
+    if let Some(text) = open_qr::scan::decode_beyond_whatwg(bytes, charset) {
         return text;
     }
     if charset == "utf-8" {

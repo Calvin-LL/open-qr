@@ -90,10 +90,10 @@ class ScanError(OqrError):
 
 
 _ERRORS: tuple[tuple[type, type[OqrError]], ...] = (
-    (_native.OqrError.InvalidArgument, InvalidArgumentError),
-    (_native.OqrError.Generate, GenerateError),
-    (_native.OqrError.ModelLoad, ModelLoadError),
-    (_native.OqrError.Scan, ScanError),
+    (_native.OpenQrError.InvalidArgument, InvalidArgumentError),
+    (_native.OpenQrError.Generate, GenerateError),
+    (_native.OpenQrError.ModelLoad, ModelLoadError),
+    (_native.OpenQrError.Scan, ScanError),
 )
 
 

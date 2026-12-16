@@ -1,0 +1,78 @@
+[package]
+name = "open-qr"
+description = "QR code generator and scanner: the smallest code for your data, styled SVG and PNG output, and a camera-grade reader"
+keywords = ["qrcode", "qr", "barcode", "scanner", "generator"]
+categories = ["encoding", "multimedia::images", "computer-vision", "wasm"]
+readme = "../../README.md"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+include = ["/Cargo.toml", "/src/**/*.rs", "/src/generate/fixtures/*", "/src/scan/wxing/NOTICE", "/models/*", "/NOTICE"]
+
+[features]
+default = ["generate", "scan", "metadata", "charsets"]
+# QR code generation: encoding, styling, SVG and PNG output.
+generate = [
+    "dep:bitmask-enum",
+    "dep:fast_image_resize",
+    "dep:i_overlay",
+    "dep:itertools",
+    "dep:pathfinding",
+    "dep:png",
+    "dep:quick-xml",
+    "dep:resvg",
+    "dep:serde",
+    "dep:serde_repr",
+    "dep:strum",
+    "dep:strum_macros",
+    "dep:tiny-skia",
+    "dep:usvg",
+]
+# QR code scanning: the detector and super-resolution networks and the decoder.
+scan = ["dep:cvlite"]
+# Scan results carry segments, raw bytes and the sampled module grid.
+metadata = []
+# Timing and counter instrumentation on the decoder's hot paths.
+profiling = []
+# Scanned text in Shift JIS, GB18030 and other non UTF-8 charsets is decoded
+# in Rust. Without it those bytes are read as lossy UTF-8.
+charsets = ["dep:encoding_rs"]
+# TypeScript types and wasm-bindgen conversions for the generator's types.
+wasm = ["generate", "dep:tsify", "dep:wasm-bindgen"]
+
+[dependencies]
+bitmask-enum = { version = "2.2.5", optional = true }
+fast_image_resize = { version = "5.4.0", optional = true }
+i_overlay = { version = "4.1.1", optional = true }
+itertools = { version = "0.14.0", optional = true }
+pathfinding = { version = "4.14.0", optional = true }
+png = { version = "0.17.16", optional = true }
+quick-xml = { version = "0.38.4", optional = true }
+resvg = { version = "0.45.1", optional = true }
+serde = { version = "1.0.228", features = ["derive"], optional = true }
+serde_repr = { version = "0.1.20", optional = true }
+strum = { version = "0.27.2", optional = true }
+strum_macros = { version = "0.27.2", optional = true }
+tiny-skia = { version = "0.11.4", optional = true }
+usvg = { version = "0.45.1", optional = true }
+tsify = { version = "0.5.6", default-features = false, features = ["js"], optional = true }
+wasm-bindgen = { version = "0.2.105", optional = true }
+cvlite = { version = "0.1", optional = true }
+encoding_rs = { version = "0.8", optional = true }
+
+[dev-dependencies]
+criterion = "0.8.2"
+insta = "1.43.2"
+proptest = "1.9.0"
+rqrr = "0.10.0"
+rxing = "0.8.2"
+serde_json = "1.0.150"
+
+[[bench]]
+name = "generation"
+harness = false
+required-features = ["generate"]

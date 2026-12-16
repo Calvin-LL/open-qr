@@ -1546,7 +1546,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
-name = "oqr"
+name = "open-qr"
 version = "0.1.0"
 dependencies = [
  "bitmask-enum",
@@ -1576,11 +1576,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "oqr-generator-bench"
+name = "open-qr-generator-bench"
 version = "0.0.0"
 dependencies = [
  "fast_qr",
- "oqr",
+ "open-qr",
  "qr_code",
  "qrcode",
  "qrcodegen",
@@ -1591,10 +1591,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "oqr-scanner-bench"
+name = "open-qr-scanner-bench"
 version = "0.0.0"
 dependencies = [
- "oqr",
+ "open-qr",
  "png 0.17.16",
  "rqrr 0.11.0",
  "rxing 0.9.4",
@@ -1602,20 +1602,20 @@ dependencies = [
 ]
 
 [[package]]
-name = "oqr-uniffi"
+name = "open-qr-uniffi"
 version = "0.1.0"
 dependencies = [
- "oqr",
+ "open-qr",
  "thiserror 2.0.21",
  "uniffi",
 ]
 
 [[package]]
-name = "oqr-wasm"
+name = "open-qr-wasm"
 version = "0.1.0"
 dependencies = [
  "js-sys",
- "oqr",
+ "open-qr",
  "serde",
  "tsify",
  "wasm-bindgen",

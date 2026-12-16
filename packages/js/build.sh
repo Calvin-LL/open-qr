@@ -22,8 +22,8 @@ mkdir -p dist/wasm
 
 build() {
   RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+simd128" cargo build --locked --release \
-    --target wasm32-unknown-unknown -p oqr-wasm --features "$1"
-  cp "$target_dir/wasm32-unknown-unknown/release/oqr_wasm.wasm" "$target_dir/oqr_$1.wasm"
+    --target wasm32-unknown-unknown -p open-qr-wasm --features "$1"
+  cp "$target_dir/wasm32-unknown-unknown/release/open_qr_wasm.wasm" "$target_dir/open_qr_$1.wasm"
 }
 
 optimize() {
@@ -35,24 +35,24 @@ optimize() {
 }
 
 build generate
-"$cli" --target web --out-dir dist/wasm --out-name oqr_generate "$target_dir/oqr_generate.wasm"
-optimize dist/wasm/oqr_generate_bg.wasm
+"$cli" --target web --out-dir dist/wasm --out-name open_qr_generate "$target_dir/open_qr_generate.wasm"
+optimize dist/wasm/open_qr_generate_bg.wasm
 
 build scan
-bindings="$target_dir/oqr-scan-bindings"
-"$cli" --target no-modules --no-typescript --out-dir "$bindings" --out-name oqr_scan "$target_dir/oqr_scan.wasm"
+bindings="$target_dir/open-qr-scan-bindings"
+"$cli" --target no-modules --no-typescript --out-dir "$bindings" --out-name open_qr_scan "$target_dir/open_qr_scan.wasm"
 # Each call owns its module, memory and models, so several scanners can run
 # side by side, for example one per worker.
 {
   echo 'export async function createScanner(source) {'
-  cat "$bindings/oqr_scan.js"
+  cat "$bindings/open_qr_scan.js"
   echo 'await wasm_bindgen({ module_or_path: source });'
   echo 'return new wasm_bindgen.BrowserScanner();'
   echo '}'
-} > dist/wasm/oqr_scan.js
-cp "$bindings/oqr_scan_bg.wasm" dist/wasm/oqr_scan_bg.wasm
-optimize dist/wasm/oqr_scan_bg.wasm
-cp src/wasm/oqr_scan.d.ts dist/wasm/oqr_scan.d.ts
+} > dist/wasm/open_qr_scan.js
+cp "$bindings/open_qr_scan_bg.wasm" dist/wasm/open_qr_scan_bg.wasm
+optimize dist/wasm/open_qr_scan_bg.wasm
+cp src/wasm/open_qr_scan.d.ts dist/wasm/open_qr_scan.d.ts
 
 npx tsc
 cp ../../LICENSE ../../NOTICE .

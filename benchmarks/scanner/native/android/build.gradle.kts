@@ -6,11 +6,11 @@ plugins {
 val frames = providers.gradleProperty("frames")
 
 android {
-    namespace = "sh.calvin.oqr.benchmark"
+    namespace = "sh.calvin.openqr.benchmark"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "sh.calvin.oqr.benchmark"
+        applicationId = "sh.calvin.openqr.benchmark"
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

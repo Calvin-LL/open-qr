@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
-import { generateQrCode, generateQrCodeSequence, init } from "oqr/generate";
-import { ScannedSequence, Scanner } from "oqr/scan";
+import { generateQrCode, generateQrCodeSequence, init } from "open-qr/generate";
+import { ScannedSequence, Scanner } from "open-qr/scan";
 
 await init();
 const scanner = await Scanner.load();
@@ -224,14 +224,14 @@ test("an image goes in the middle of the code", () => {
 });
 
 test("both halves are also on the package root", async () => {
-  const { generate, scan } = await import("oqr");
+  const { generate, scan } = await import("open-qr");
   assert.equal(generate.generateQrCode, generateQrCode);
   assert.equal(scan.Scanner, Scanner);
 });
 
 test("a style names a base and only what it changes", () => {
   function svg(style) {
-    return generateQrCode("oqr", { style }).svg;
+    return generateQrCode("Open QR", { style }).svg;
   }
   assert.equal(svg(undefined), svg({}));
   assert.equal(svg({ base: "rounded" }), svg({}));

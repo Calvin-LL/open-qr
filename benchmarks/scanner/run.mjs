@@ -170,9 +170,9 @@ async function finishPart() {
 
 async function runMetadata(names) {
   const lock = JSON.parse(await readFile(new URL("package-lock.json", import.meta.url), "utf8"));
-  const versions = Object.fromEntries(names.filter(name => name !== "oqr")
+  const versions = Object.fromEntries(names.filter(name => name !== "open-qr")
     .map(name => [name, lock.packages["node_modules/" + name].version]));
-  const wasm = await readFile(new URL("../../packages/js/dist/wasm/oqr_scan_bg.wasm", import.meta.url));
+  const wasm = await readFile(new URL("../../packages/js/dist/wasm/open_qr_scan_bg.wasm", import.meta.url));
   return {
     node: process.version, platform: process.platform, arch: process.arch, cpu: cpus()[0].model,
     revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: new URL("../", import.meta.url), encoding: "utf8" }).trim(),

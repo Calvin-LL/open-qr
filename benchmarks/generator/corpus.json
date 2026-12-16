@@ -1,5 +1,5 @@
 {
-  "description": "Payloads for the oqr generator benchmark. Includes hand-written examples and distinct payloads from the public benchmark datasets.",
+  "description": "Payloads for the Open QR generator benchmark. Includes hand-written examples and distinct payloads from the public benchmark datasets.",
   "payloads": [
     {
       "id": "url-bare",

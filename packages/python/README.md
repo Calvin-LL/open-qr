@@ -1,6 +1,6 @@
-# oqr
+# Open QR for Python
 
-The Python 3.9+ bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG, PNG or a bit matrix and scan raw RGBA or grayscale pixels.
+The Python 3.9+ bindings for [Open QR](https://github.com/Calvin-LL/open-qr) generate QR codes as SVG, PNG or a bit matrix and scan raw RGBA or grayscale pixels.
 
 Before the first release, [build from source](#development). For released versions, install the package from PyPI with pip.
 
@@ -56,7 +56,7 @@ qr = oqr.QrCode(
 | `max_image_size` | `1.0` | The widest the image may be, as a fraction of the code's width |
 | `image_margin` | `0.05` | Clear space around the image, as a fraction of the code's width |
 
-oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, pass `auto_capitalize_domain=False`.
+Open QR may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, pass `auto_capitalize_domain=False`.
 
 ### Styles
 

@@ -1,6 +1,6 @@
 [package]
-name = "oqr-uniffi"
-description = "Kotlin, Swift and Python bindings for the oqr QR code library"
+name = "open-qr-uniffi"
+description = "Kotlin, Swift and Python bindings for Open QR"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
@@ -11,7 +11,7 @@ homepage.workspace = true
 publish = false
 
 [lib]
-name = "oqr_ffi"
+name = "open_qr_ffi"
 crate-type = ["cdylib", "staticlib", "lib"]
 
 [[bin]]
@@ -25,6 +25,6 @@ required-features = ["cli"]
 cli = ["uniffi/cli"]
 
 [dependencies]
-oqr = { workspace = true, features = ["generate", "scan", "metadata", "charsets"] }
+open-qr = { workspace = true, features = ["generate", "scan", "metadata", "charsets"] }
 thiserror = "2.0.21"
 uniffi = "0.33.0"

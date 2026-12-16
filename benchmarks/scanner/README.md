@@ -31,13 +31,13 @@ node run.mjs "$@" --repeats 1 --output /tmp/qr-results.json
 node report.mjs /tmp/qr-results.json
 ```
 
-The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. The first report covers Node only. Once native oqr results are available, the comparison table and chart show only the Rust build of oqr. The raw Node results stay in the JSON for reference.
+The runner writes results even when a decoder throws and the command exits with status 1. Check the reported errors before publishing. The first report covers Node only. Once native Open QR results are available, the comparison table and chart show only the Rust build of Open QR. The raw Node results stay in the JSON for reference.
 
 ## Rust, Java and Python readers
 
 Continue in `benchmarks/scanner` after the one-call run above. Use a fresh export directory. All nine configurations start from decoded color pixels, warm up three times on the first frame, then time one call per image including any luminance conversion and text extraction. Run them sequentially on the same machine as Node.
 
-- [Rust](native/rust/src/main.rs) uses the workspace toolchain and locked crates. Native oqr enables the default scanner features, including `charsets` for text conversion. The WebAssembly binding uses the JavaScript `TextDecoder` API for those character sets.
+- [Rust](native/rust/src/main.rs) uses the workspace toolchain and locked crates. Native Open QR enables the default scanner features, including `charsets` for text conversion. The WebAssembly binding uses the JavaScript `TextDecoder` API for those character sets.
 - [Java](native/java/Scan.java) needs JDK 17 or newer. Set `ZXING_CP` to the classpath containing [ZXing core 3.5.4](https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.4/) and [Gson 2.13.2](https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.13.2/). The published run used Temurin 27.0.1.1.
 - [Python](native/python/scan.py) needs OpenCV (`cv2`), `zxing-cpp`, `pyzbar` and the ZBar shared library. The published run used Python 3.15.2 with Homebrew OpenCV 5.1.0 and ZBar 0.23.95, `zxing-cpp==3.2.2` and `pyzbar==0.1.9`.
 
@@ -45,18 +45,18 @@ Continue in `benchmarks/scanner` after the one-call run above. Use a fresh expor
 frames=/tmp/qr-frames
 results=/tmp/qr-results.json
 node export-frames.mjs "$frames" "$@"
-cargo build --locked --release -p oqr-scanner-bench
-for reader in oqr-low oqr-medium oqr rxing rqrr; do
-  ../../target/release/oqr-scanner-bench "$reader" "$frames" > "/tmp/$reader.json"
+cargo build --locked --release -p open-qr-scanner-bench
+for reader in open-qr-low open-qr-medium open-qr rxing rqrr; do
+  ../../target/release/open-qr-scanner-bench "$reader" "$frames" > "/tmp/$reader.json"
 done
 java -Djava.awt.headless=true -cp "$ZXING_CP" native/java/Scan.java "$frames" > /tmp/java.json
 for reader in zxing-cpp zbar opencv; do
   python3 native/python/scan.py "$reader" "$frames" "/tmp/$reader.json"
 done
 
-node add-native.mjs "$results" "$frames" oqr-rust /tmp/oqr.json 'oqr (High)' 'Scanner::scan_rgba_with at High effort in a release build.' 'oqr (High)'
-node add-native.mjs "$results" "$frames" oqr-rust-medium /tmp/oqr-medium.json 'oqr (Medium)' 'Scanner::scan_rgba_with at Medium effort in a release build.' 'oqr (Medium)'
-node add-native.mjs "$results" "$frames" oqr-rust-low /tmp/oqr-low.json 'oqr (Low)' 'Scanner::scan_rgba_with at Low effort in a release build.' 'oqr (Low)'
+node add-native.mjs "$results" "$frames" open-qr-rust /tmp/open-qr.json 'Open QR (High)' 'Scanner::scan_rgba_with at High effort in a release build.' 'Open QR (High)'
+node add-native.mjs "$results" "$frames" open-qr-rust-medium /tmp/open-qr-medium.json 'Open QR (Medium)' 'Scanner::scan_rgba_with at Medium effort in a release build.' 'Open QR (Medium)'
+node add-native.mjs "$results" "$frames" open-qr-rust-low /tmp/open-qr-low.json 'Open QR (Low)' 'Scanner::scan_rgba_with at Low effort in a release build.' 'Open QR (Low)'
 node add-native.mjs "$results" "$frames" rxing /tmp/rxing.json 'rxing 0.9.4' 'QRCodeMultiReader with hybrid binarization and TryHarder.' rxing
 node add-native.mjs "$results" "$frames" rqrr /tmp/rqrr.json 'rqrr 0.11.0' 'PreparedImage::detect_grids followed by Grid::decode for each grid.' rqrr
 node add-native.mjs "$results" "$frames" java /tmp/java.json 'ZXing 3.5.4' 'QRCodeMultiReader with hybrid binarization and TRY_HARDER.' 'ZXing'
@@ -161,21 +161,21 @@ Blur and sensor noise operate on linear light. The renderer converts to sRGB bef
 
 ## Styled codes, logos and quiet zones
 
-Run `npm run benchmark --prefix benchmarks/scanner -- --suite styled` for 144 paired frames. Four styles of the oqr generator (square, dots, joined curves and asymmetric leaf corners) use version 5, error correction H and five pixels per module. Each of three seeded designs has a distinct payload, a fixed mask and a central logo spanning 18%, 24% or 30% of symbol width. Each logo has a two-color and a black-and-white rendering of the same shape. Each design also has a logo-free control.
+Run `npm run benchmark --prefix benchmarks/scanner -- --suite styled` for 144 paired frames. Four styles of the Open QR generator (square, dots, joined curves and asymmetric leaf corners) use version 5, error correction H and five pixels per module. Each of three seeded designs has a distinct payload, a fixed mask and a central logo spanning 18%, 24% or 30% of symbol width. Each logo has a two-color and a black-and-white rendering of the same shape. Each design also has a logo-free control.
 
 Every symbol appears on the same seeded printed pattern with either a white four-module quiet zone or clutter touching the symbol on all four sides. The inner QR pixels and position are identical within each sharp pair. Both variants are tested sharp and with a 3-pixel defocus radius applied separately to each linear RGB channel. The frame includes the colored logo and the surrounding pattern throughout the blur.
 
-The [source atlas](fixtures/qr-rs-1.0.67.png) contains 36 source symbols rendered by qr.rs 1.0.67, the generator that became `oqr::generate`. During fixture generation, each tile is placed onto the printed pattern with both quiet-zone settings and both focus settings. The benchmark reads the [144 finished images](fixtures/styled/). To replace the source atlas, run `node benchmarks/scanner/generate-styled.mjs /path/to/package` with an extracted qr.rs 1.0.67 package, then rebuild the fixtures. The atlas generator checks the package version, QR version, mask, logo bounds and centering.
+The [source atlas](fixtures/qr-rs-1.0.67.png) contains 36 source symbols rendered by qr.rs 1.0.67, the generator that became `open_qr::generate`. During fixture generation, each tile is placed onto the printed pattern with both quiet-zone settings and both focus settings. The benchmark reads the [144 finished images](fixtures/styled/). To replace the source atlas, run `node benchmarks/scanner/generate-styled.mjs /path/to/package` with an extracted qr.rs 1.0.67 package, then rebuild the fixtures. The atlas generator checks the package version, QR version, mask, logo bounds and centering.
 
 ## Scoring and timing
 
-A hit on a rendered fixture requires exactly one result matching the labeled string, including whitespace. Some upstream images contain additional codes, so the label may appear anywhere in the returned list. A different text, an empty result and a thrown adapter error have separate statuses. An unexpected exception produces a nonzero exit code after reporting. Negative controls count any returned text as a false positive. Accuracy counts each distinct image once. All repetitions must agree on status and returned texts (in any order). A differing repetition is recorded with its pass number and outcome, and the image is scored as inconsistent. The regression test preserves seven known recoveries and all four negative controls on oqr.
+A hit on a rendered fixture requires exactly one result matching the labeled string, including whitespace. Some upstream images contain additional codes, so the label may appear anywhere in the returned list. A different text, an empty result and a thrown adapter error have separate statuses. An unexpected exception produces a nonzero exit code after reporting. Negative controls count any returned text as a false positive. Accuracy counts each distinct image once. All repetitions must agree on status and returned texts (in any order). A differing repetition is recorded with its pass number and outcome, and the image is scored as inconsistent. The regression test preserves seven known recoveries and all four negative controls on Open QR.
 
-Each Node decoder gets three unmeasured warmup calls. The runner then rotates decoder order and measures three calls per image by default (`--repeats N`). Every call receives a fresh copy of the same full-frame RGBA pixels. Each suite reports its own median and p95 over all calls, including misses. The original synthetic results remain comparable across runs. The timer covers input conversion in each adapter, decoding and result extraction. It excludes fixture loading, the harness input copy and initialization. These are Node timings on already captured images. oqr also produces corners and module metadata in its timed call.
+Each Node decoder gets three unmeasured warmup calls. The runner then rotates decoder order and measures three calls per image by default (`--repeats N`). Every call receives a fresh copy of the same full-frame RGBA pixels. Each suite reports its own median and p95 over all calls, including misses. The original synthetic results remain comparable across runs. The timer covers input conversion in each adapter, decoding and result extraction. It excludes fixture loading, the harness input copy and initialization. These are Node timings on already captured images. Open QR also produces corners and module metadata in its timed call.
 
 | Decoder | Entry point and settings |
 | --- | --- |
-| oqr | The npm package built from this repository, public `Scanner.scan` |
+| Open QR | The npm package built from this repository, public `Scanner.scan` |
 | qr-scanner-wechat | OpenCV WeChat Wasm, public single-result `scan` |
 | zxing-wasm | ZXing-C++ reader, QR format, plain text, default search settings |
 | @undecaf/zbar-wasm | Reused ZBar scanner, QR only, consecutive-frame cache disabled |

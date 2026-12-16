@@ -1,10 +1,10 @@
 {
-  "name": "oqr-generator-bench",
+  "name": "open-qr-generator-bench",
   "private": true,
   "type": "module",
-  "description": "Compares the symbol size and speed of oqr with other QR code generators",
+  "description": "Compares the symbol size and speed of Open QR with other QR code generators",
   "scripts": {
-    "bench:rust": "mkdir -p out && cargo run --release -p oqr-generator-bench -- corpus.json > out/rust.json",
+    "bench:rust": "mkdir -p out && cargo run --release -p open-qr-generator-bench -- corpus.json > out/rust.json",
     "bench:js": "mkdir -p out && node run.mjs > out/js.json",
     "bench:python": "mkdir -p out && python run.py > out/python.json",
     "report": "node report.mjs",

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds liboqr_ffi.so for Android into src/main/jniLibs and writes the
-# generated Kotlin bindings to src/main/kotlin/sh/calvin/oqr/ffi. Needs
+# Builds libopen_qr_ffi.so for Android into src/main/jniLibs and writes the
+# generated Kotlin bindings to src/main/kotlin/sh/calvin/openqr/ffi. Needs
 # cargo-ndk and the Android NDK, found through ANDROID_NDK_HOME or the SDK's
 # ndk folder.
 #
@@ -44,18 +44,18 @@ done
 rm -rf "$here/src/main/jniLibs"
 RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384" \
     cargo ndk "${ndk_targets[@]}" --platform "$platform" --output-dir "$here/src/main/jniLibs" \
-    build -p oqr-uniffi --lib --release
+    build -p open-qr-uniffi --lib --release
 
 # The bindings are the same for every ABI, so any one library will do.
 generated="$(mktemp -d)"
 trap 'rm -rf "$generated"' EXIT
-cargo run -p oqr-uniffi --features cli --bin uniffi-bindgen -- \
-    generate "$here/src/main/jniLibs/${abis[0]}/liboqr_ffi.so" \
+cargo run -p open-qr-uniffi --features cli --bin uniffi-bindgen -- \
+    generate "$here/src/main/jniLibs/${abis[0]}/libopen_qr_ffi.so" \
     --language kotlin --no-format --out-dir "$generated"
 
-# UniFFI's templates use dashes this repository keeps out of its sources.
-perl -CSD -pi -e 's/ \x{2014} /, /g; s/[\x{2013}\x{2014}]/-/g' \
-    "$generated/sh/calvin/oqr/ffi/oqr_ffi.kt"
+# Normalize punctuation and trim the spaces UniFFI leaves on native declarations.
+perl -CSD -pi -e 's/ \x{2014} /, /g; s/[\x{2013}\x{2014}]/-/g; s/\h+$// if /^\h*external fun /' \
+    "$generated/sh/calvin/openqr/ffi/open_qr_ffi.kt"
 
-mkdir -p "$here/src/main/kotlin/sh/calvin/oqr/ffi"
-cp "$generated/sh/calvin/oqr/ffi/oqr_ffi.kt" "$here/src/main/kotlin/sh/calvin/oqr/ffi/OqrFfi.kt"
+mkdir -p "$here/src/main/kotlin/sh/calvin/openqr/ffi"
+cp "$generated/sh/calvin/openqr/ffi/open_qr_ffi.kt" "$here/src/main/kotlin/sh/calvin/openqr/ffi/OpenQrFfi.kt"

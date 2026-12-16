@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="694" viewBox="0 0 1100 694" role="img" aria-labelledby="title description">
   <title id="title">QR scanner accuracy vs. mean scan time</title>
-  <desc id="description">Higher and farther left is better. The Pareto frontier connects rxing, ZXing-C++, qr, oqr (Low), oqr (Medium), oqr (High), from fastest to most accurate.</desc>
+  <desc id="description">Higher and farther left is better. The Pareto frontier connects rxing, ZXing-C++, qr, Open QR (Low), Open QR (Medium), Open QR (High), from fastest to most accurate.</desc>
   <defs>
-<symbol id="logo-oqr" viewBox="0 0 255 255" fill="none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="logo-open-qr" viewBox="0 0 255 255" fill="none" xmlns="http://www.w3.org/2000/svg">
   <g filter="url(#filter0_i_66_41)">
     <rect width="255" height="255" rx="54" fill="url(#paint0_linear_66_41)" />
   </g>
@@ -53,13 +53,13 @@
     .axis { font-weight: bold; fill: #1c3345 }
     .label, .best, .value { paint-order: stroke; stroke: white; stroke-width: 5px; stroke-linejoin: round }
     .value { font-size: 14px; fill: #506678 }
-    .oqr .best { font-weight: bold; font-size: 18px; fill: #00685b }
-    .oqr .value { font-size: 16px; fill: #00685b }
+    .open-qr .best { font-weight: bold; font-size: 18px; fill: #00685b }
+    .open-qr .value { font-size: 16px; fill: #00685b }
     .axes { fill: none; stroke: #8799aa; stroke-width: 1.5 }
     .line { stroke: #008674; fill: none; stroke-width: 3 }
     .dot { stroke: white; stroke-width: 2; fill: #607589 }
     .frontier { fill: white; stroke: #008674; stroke-width: 2.5 }
-    .oqr .dot { fill: #008674; stroke: white; stroke-width: 2.5 }
+    .open-qr .dot { fill: #008674; stroke: white; stroke-width: 2.5 }
     .leader { stroke: #99aaba; fill: none; stroke-width: 1.5 }
   </style>
   <rect width="100%" height="100%" fill="white"/>
@@ -192,12 +192,12 @@
     <use href="#logo-JavaScript" x="782" y="419" width="18" height="18"/>
     <text class="label" style="text-anchor:end" x="776" y="434">quircs-wasm</text>
   </g>
-  <g class="oqr">
-    <title>oqr (Low) · 77.0% · 6.18 ms</title>
+  <g class="open-qr">
+    <title>Open QR (Low) · 77.0% · 6.18 ms</title>
     <circle class="dot frontier" cx="664" cy="216" r="9"/>
-    <use href="#logo-oqr" x="608" y="115" width="24" height="24"/>
-    <text class="best" style="text-anchor:start" x="638" y="134">oqr (Low)</text>
-    <text class="value" x="664" y="157">77.0% · 6.18 ms</text>
+    <use href="#logo-open-qr" x="516" y="115" width="24" height="24"/>
+    <text class="best" style="text-anchor:start" x="546" y="134">Open QR (Low)</text>
+    <text class="value" x="597" y="157">77.0% · 6.18 ms</text>
   </g>
   <g>
     <title>OpenCV (Python) · 15.8% · 7.19 ms</title>
@@ -217,19 +217,19 @@
     <use href="#logo-JavaScript" x="840" y="346" width="18" height="18"/>
     <text class="label" style="text-anchor:end" x="834" y="361">jsqr</text>
   </g>
-  <g class="oqr">
-    <title>oqr (Medium) · 80.7% · 18.32 ms</title>
+  <g class="open-qr">
+    <title>Open QR (Medium) · 80.7% · 18.32 ms</title>
     <circle class="dot frontier" cx="847" cy="197" r="9"/>
-    <use href="#logo-oqr" x="767" y="115" width="24" height="24"/>
-    <text class="best" style="text-anchor:start" x="797" y="134">oqr (Medium)</text>
-    <text class="value" x="838" y="157">80.7% · 18.32 ms</text>
+    <use href="#logo-open-qr" x="696" y="115" width="24" height="24"/>
+    <text class="best" style="text-anchor:start" x="726" y="134">Open QR (Medium)</text>
+    <text class="value" x="792" y="157">80.7% · 18.32 ms</text>
   </g>
-  <g class="oqr">
-    <title>oqr (High) · 81.2% · 41.12 ms</title>
+  <g class="open-qr">
+    <title>Open QR (High) · 81.2% · 41.12 ms</title>
     <circle class="dot frontier" cx="984" cy="195" r="9"/>
-    <use href="#logo-oqr" x="937" y="115" width="24" height="24"/>
-    <text class="best" style="text-anchor:start" x="967" y="134">oqr (High)</text>
-    <text class="value" x="993" y="157">81.2% · 41.12 ms</text>
+    <use href="#logo-open-qr" x="906" y="115" width="24" height="24"/>
+    <text class="best" style="text-anchor:start" x="936" y="134">Open QR (High)</text>
+    <text class="value" x="987" y="157">81.2% · 41.12 ms</text>
   </g>
   <g>
     <title>qr-scanner-wechat (JavaScript) · 59.8% · 49.17 ms</title>

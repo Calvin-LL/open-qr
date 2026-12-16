@@ -1,0 +1,10 @@
+Open QR
+Copyright 2026 Calvin Liang
+
+This product includes:
+
+- The WeChat QR code detector and super-resolution models, copyright WeChatCV,
+  Apache License 2.0. See models/NOTICE.
+- A modified copy of wxing 0.1.0 (https://github.com/wilinz/wxing), a Rust
+  port of the WeChat QR decoder, itself derived from ZXing. Apache License
+  2.0. See src/scan/wxing/NOTICE.

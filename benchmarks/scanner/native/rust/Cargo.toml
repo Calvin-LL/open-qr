@@ -1,11 +1,11 @@
 [package]
-name = "oqr-scanner-bench"
+name = "open-qr-scanner-bench"
 version = "0.0.0"
 edition.workspace = true
 publish = false
 
 [dependencies]
-oqr = { workspace = true, features = ["scan", "metadata", "charsets"] }
+open-qr = { workspace = true, features = ["scan", "metadata", "charsets"] }
 png = "0.17.16"
 rqrr = { version = "=0.11.0", default-features = false }
 rxing = { version = "=0.9.4", default-features = false, features = ["qrcode", "decoders", "multi_barcode_readers", "encoding_rs"] }

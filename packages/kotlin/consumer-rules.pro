@@ -4,4 +4,4 @@
 -keep class com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.** { public *; }
 -keep class * implements com.sun.jna.** { *; }
--keep class sh.calvin.oqr.** { *; }
+-keep class sh.calvin.openqr.** { *; }

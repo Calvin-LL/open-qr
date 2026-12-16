@@ -6,8 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 
 const LEVELS = ["L", "M", "Q", "H"];
-const OQR = "oqr";
-const OQR_PRESERVE = "oqr-preserve";
+const OPEN_QR = "open-qr";
+const OPEN_QR_PRESERVE = "open-qr-preserve";
 const TABLE_LEVEL = "M";
 const SPEED_PAYLOADS = ["url-path", "vcard", "text-long-1kb"];
 
@@ -32,7 +32,7 @@ function commandOutput(command, args) {
   }
 }
 
-function oqrCommit() {
+function openQrCommit() {
   const commit = commandOutput("git", ["rev-parse", "--short", "HEAD"]);
   if (commit === undefined) {
     return undefined;
@@ -202,11 +202,11 @@ function sizeTable(index, payloads, columns, allLibraries, level) {
 }
 
 function finalLevelTable(index, payloads) {
-  const header = ["Payload", ...LEVELS.flatMap((level) => [`oqr at ${level}`, `as given at ${level}`])];
+  const header = ["Payload", ...LEVELS.flatMap((level) => [`Open QR at ${level}`, `as given at ${level}`])];
   const rows = payloads.map((payload) => [
     `\`${payload.id}\``,
     ...LEVELS.flatMap((level) =>
-      [OQR, OQR_PRESERVE].map((library) => {
+      [OPEN_QR, OPEN_QR_PRESERVE].map((library) => {
         const row = index.get(library).get(caseKey(payload.id, level));
         return row?.version === undefined ? "does not fit" : `v${row.version} ${row.ecLevel}`;
       }),
@@ -249,7 +249,7 @@ function speedTable(rows) {
 
 function verificationSection(verification) {
   const decoders = [
-    ["oqrScanner", "oqr::scan::Scanner"],
+    ["openQrScanner", "open_qr::scan::Scanner"],
     ["rxing", "rxing"],
     ["rqrr", "rqrr"],
   ];
@@ -288,19 +288,19 @@ function uppercaseSection(verification, payloads) {
   const rows = [];
   for (const payload of payloads) {
     const levels = verification
-      .filter((row) => row.library === OQR && row.payload === payload.id && row.urlUppercased)
+      .filter((row) => row.library === OPEN_QR && row.payload === payload.id && row.urlUppercased)
       .map((row) => row.level);
     if (levels.length > 0) {
       const sample = verification.find(
-        (row) => row.library === OQR && row.payload === payload.id && row.urlUppercased,
+        (row) => row.library === OPEN_QR && row.payload === payload.id && row.urlUppercased,
       );
       rows.push([`\`${payload.id}\``, levels.join(", "), `\`${sample.expected}\``]);
     }
   }
   if (rows.length === 0) {
-    return "oqr did not change the case of any payload.";
+    return "Open QR did not change the case of any payload.";
   }
-  return table(["Payload", "Levels where oqr used upper case", "Text in the symbol"], rows);
+  return table(["Payload", "Levels where Open QR used upper case", "Text in the symbol"], rows);
 }
 
 // One line per library that beat the baseline, with every case it won.
@@ -348,20 +348,20 @@ function main() {
   const libraries = runs.flatMap((run) => run.libraries);
   const results = runs.flatMap((run) => run.results);
   const index = indexResults(results);
-  // oqr with options changed is not another generator: it gets rows in the
+  // Open QR with options changed is not another generator: it gets rows in the
   // summary and stays out of the headline counts
-  const others = libraries.filter((library) => !library.id.startsWith(OQR));
+  const others = libraries.filter((library) => !library.id.startsWith(OPEN_QR));
   const variants = libraries.filter(
-    (library) => library.id.startsWith(`${OQR}-`) && library.id !== OQR_PRESERVE,
+    (library) => library.id.startsWith(`${OPEN_QR}-`) && library.id !== OPEN_QR_PRESERVE,
   );
-  const variantsVersusOqr = variants.map((library) => compare(index, library, OQR, cases));
-  const oqrColumns = libraries.filter((library) => library.id === OQR || library.id === OQR_PRESERVE);
+  const variantsVersusOpenQr = variants.map((library) => compare(index, library, OPEN_QR, cases));
+  const openQrColumns = libraries.filter((library) => library.id === OPEN_QR || library.id === OPEN_QR_PRESERVE);
 
-  const versusOqr = others.map((library) => compare(index, library, OQR, cases));
-  const versusPreserve = others.map((library) => compare(index, library, OQR_PRESERVE, cases));
-  const preserveVersusOqr = compare(index, oqrColumns[1], OQR, cases);
+  const versusOpenQr = others.map((library) => compare(index, library, OPEN_QR, cases));
+  const versusPreserve = others.map((library) => compare(index, library, OPEN_QR_PRESERVE, cases));
+  const preserveVersusOpenQr = compare(index, openQrColumns[1], OPEN_QR, cases);
 
-  // per case: is oqr the smallest, and is it strictly smaller than every other library
+  // per case: is Open QR the smallest, and is it strictly smaller than every other library
   let smallestOrTied = 0;
   let strictlySmallest = 0;
   let preserveSmallestOrTied = 0;
@@ -371,8 +371,8 @@ function main() {
       .map((library) => index.get(library.id).get(key)?.version)
       .filter((version) => version !== undefined);
     const best = Math.min(...otherVersions);
-    const ours = index.get(OQR).get(key)?.version;
-    const preserved = index.get(OQR_PRESERVE).get(key)?.version;
+    const ours = index.get(OPEN_QR).get(key)?.version;
+    const preserved = index.get(OPEN_QR_PRESERVE).get(key)?.version;
     if (ours !== undefined && ours <= best) {
       smallestOrTied += 1;
     }
@@ -393,17 +393,17 @@ function main() {
     runtimes: runs.map((run) => run.runtime).filter((runtime) => runtime !== undefined),
   };
   const generatedAt = new Date().toISOString();
-  const commit = oqrCommit();
+  const commit = openQrCommit();
   const summary = {
     payloads: payloads.length,
     levels: LEVELS,
     cases: cases.length,
-    oqrSmallestOrTied: smallestOrTied,
-    oqrStrictlySmallest: strictlySmallest,
-    oqrPreserveSmallestOrTied: preserveSmallestOrTied,
-    versusOqr,
-    versusOqrPreserve: versusPreserve,
-    oqrPreserveVersusOqr: preserveVersusOqr,
+    openQrSmallestOrTied: smallestOrTied,
+    openQrStrictlySmallest: strictlySmallest,
+    openQrPreserveSmallestOrTied: preserveSmallestOrTied,
+    versusOpenQr,
+    versusOpenQrPreserve: versusPreserve,
+    openQrPreserveVersusOpenQr: preserveVersusOpenQr,
   };
 
   writeFileSync(
@@ -412,7 +412,7 @@ function main() {
       {
         generatedAt,
         machine,
-        oqrCommit: commit,
+        openQrCommit: commit,
         timing: runs.map((run) => ({ runner: run.runner, note: run.timing })),
         libraries,
         decoders: rust.decoders,
@@ -425,9 +425,9 @@ function main() {
     )}\n`,
   );
 
-  const oqrLosses = lossesSection(versusOqr, libraries);
+  const openQrLosses = lossesSection(versusOpenQr, libraries);
   const preserveLosses = lossesSection(versusPreserve, libraries);
-  const areas = versusOqr.map((entry) => entry.relativeArea);
+  const areas = versusOpenQr.map((entry) => entry.relativeArea);
   const otherTimings = libraries.filter(
     (library) => library.timed !== undefined && library.timed !== "text to module matrix",
   );
@@ -437,7 +437,7 @@ function main() {
       columns: others.filter((library) => library.language === language),
     }))
     .filter((group) => group.columns.length > 0);
-  const largerSomewhere = versusOqr.filter((entry) => entry.larger > 0).length;
+  const largerSomewhere = versusOpenQr.filter((entry) => entry.larger > 0).length;
   const rustOnly = libraries.filter((library) => library.language === "Rust");
 
   const markdown = [
@@ -447,15 +447,15 @@ function main() {
     "",
     "## Headline",
     "",
-    `${payloads.length} payloads at ${LEVELS.length} error correction levels make ${cases.length} cases, each encoded by oqr and by ${others.length} configurations of other generators. A symbol is smaller when it has a lower version, which means fewer modules along each side.`,
+    `${payloads.length} payloads at ${LEVELS.length} error correction levels make ${cases.length} cases, each encoded by Open QR and by ${others.length} configurations of other generators. A symbol is smaller when it has a lower version, which means fewer modules along each side.`,
     "",
-    `- oqr with its defaults made the smallest symbol, alone or tied, in **${smallestOrTied} of ${cases.length}** cases, and was smaller than every other generator in ${strictlySmallest} of them.`,
-    `- oqr with the text encoded exactly as given (\`autoCapitalizeDomain\` off) was the smallest or tied in ${preserveSmallestOrTied} of ${cases.length} cases.`,
-    `- ${largerSomewhere} of the ${others.length} other configurations made a larger symbol than oqr in at least one case.`,
-    oqrLosses.length === 0
-      ? "- No other generator made a smaller symbol than oqr in any case."
-      : `- oqr was **not** the smallest everywhere: ${oqrLosses.length} other configurations made a smaller symbol than oqr, in ${countLosses(versusOqr)} library and case pairs. They are listed under [Where oqr is not the smallest](#where-oqr-is-not-the-smallest).`,
-    `- Summed over all cases, the other configurations' total module area is between ${percent(Math.min(...areas))} and ${percent(Math.max(...areas))} compared with oqr's.`,
+    `- Open QR with its defaults made the smallest symbol, alone or tied, in **${smallestOrTied} of ${cases.length}** cases, and was smaller than every other generator in ${strictlySmallest} of them.`,
+    `- Open QR with the text encoded exactly as given (\`autoCapitalizeDomain\` off) was the smallest or tied in ${preserveSmallestOrTied} of ${cases.length} cases.`,
+    `- ${largerSomewhere} of the ${others.length} other configurations made a larger symbol than Open QR in at least one case.`,
+    openQrLosses.length === 0
+      ? "- No other generator made a smaller symbol than Open QR in any case."
+      : `- Open QR was **not** the smallest everywhere: ${openQrLosses.length} other configurations made a smaller symbol than Open QR, in ${countLosses(versusOpenQr)} library and case pairs. They are listed under [Where Open QR is not the smallest](#where-open-qr-is-not-the-smallest).`,
+    `- Summed over all cases, the other configurations' total module area is between ${percent(Math.min(...areas))} and ${percent(Math.max(...areas))} compared with Open QR's.`,
     "",
     `## Symbol size at level ${TABLE_LEVEL}`,
     "",
@@ -464,48 +464,48 @@ function main() {
     ...byLanguage.flatMap((group) => [
       `### ${group.language} generators`,
       "",
-      sizeTable(index, payloads, [...oqrColumns, ...group.columns], libraries, TABLE_LEVEL),
+      sizeTable(index, payloads, [...openQrColumns, ...group.columns], libraries, TABLE_LEVEL),
       "",
     ]),
     "## Summary over all four levels",
     "",
-    `Each row compares one generator with oqr over the ${cases.length} cases. Total area is the sum of side length squared over the cases both encoded, so +10% means that generator's symbols cover 10% more modules than oqr's. "Same size, lower level" counts cases where the two symbols have the same version but oqr's has the higher error correction level.`,
+    `Each row compares one generator with Open QR over the ${cases.length} cases. Total area is the sum of side length squared over the cases both encoded, so +10% means that generator's symbols cover 10% more modules than Open QR's. "Same size, lower level" counts cases where the two symbols have the same version but Open QR's has the higher error correction level.`,
     "",
-    "### Against oqr (defaults)",
+    "### Against Open QR (defaults)",
     "",
-    summaryTable([preserveVersusOqr, ...variantsVersusOqr, ...versusOqr], libraries, "oqr"),
+    summaryTable([preserveVersusOpenQr, ...variantsVersusOpenQr, ...versusOpenQr], libraries, "Open QR"),
     "",
-    "### Against oqr, text as given",
+    "### Against Open QR, text as given",
     "",
-    "The same comparison with oqr's URL upper-casing turned off, so only the segmentation differs.",
+    "The same comparison with Open QR's URL upper-casing turned off, so only the segmentation differs.",
     "",
-    summaryTable(versusPreserve, libraries, "oqr as given"),
+    summaryTable(versusPreserve, libraries, "Open QR as given"),
     "",
-    "## Where oqr is not the smallest",
+    "## Where Open QR is not the smallest",
     "",
-    "Generators that made a smaller symbol than oqr with its defaults:",
+    "Generators that made a smaller symbol than Open QR with its defaults:",
     "",
-    ...(oqrLosses.length === 0 ? ["None, in any case."] : oqrLosses),
+    ...(openQrLosses.length === 0 ? ["None, in any case."] : openQrLosses),
     "",
-    "Generators that made a smaller symbol than oqr with the text as given. A generator that changes the case of a URL itself is expected here, because this column turns that off for oqr:",
+    "Generators that made a smaller symbol than Open QR with the text as given. A generator that changes the case of a URL itself is expected here, because this column turns that off for Open QR:",
     "",
     ...(preserveLosses.length === 0 ? ["None, in any case."] : preserveLosses),
     "",
-    "## Version and level oqr ended with",
+    "## Version and level Open QR ended with",
     "",
-    "oqr ran with `auto_upgrade_error_correction_level` on, so the level in a cell can be above the one asked for. The size comparison above is always at the same minimum level.",
+    "Open QR ran with `auto_upgrade_error_correction_level` on, so the level in a cell can be above the one asked for. The size comparison above is always at the same minimum level.",
     "",
     finalLevelTable(index, payloads),
     "",
-    "## Where oqr changed the case of a URL",
+    "## Where Open QR changed the case of a URL",
     "",
-    "With its defaults oqr writes the host of an http or https URL in upper case when that makes the symbol a version smaller or gains an error correction level at the same version. The path, query and fragment are never changed.",
+    "With its defaults Open QR writes the host of an http or https URL in upper case when that makes the symbol a version smaller or gains an error correction level at the same version. The path, query and fragment are never changed.",
     "",
     uppercaseSection(rust.verification, payloads),
     "",
     "## Verification",
     "",
-    `Every symbol oqr made in this benchmark (${rust.verification.length}: both columns, every payload and level) was drawn at ${rust.decodeScale} pixels a module and read back. The expected text is the payload, or the payload with the scheme and host in upper case for the rows in the table above.`,
+    `Every symbol Open QR made in this benchmark (${rust.verification.length}: both columns, every payload and level) was drawn at ${rust.decodeScale} pixels a module and read back. The expected text is the payload, or the payload with the scheme and host in upper case for the rows in the table above.`,
     "",
     verificationSection(rust.verification),
     "",
@@ -515,14 +515,14 @@ function main() {
     "",
     "### Text to module matrix",
     "",
-    "oqr is absent because it has no public call that stops at the module matrix.",
+    "Open QR is absent because it has no public call that stops at the module matrix.",
     "",
     speedTable(speedRows(index, libraries, "encodeNs")),
     ...otherTimings.flatMap((library) => ["", `${library.name} is timed differently: ${library.timed}.`]),
     "",
     "### Text to SVG string (Rust)",
     "",
-    "oqr's `QrCode::new` always draws the SVG, so this is the like for like comparison for it. It also runs the URL case search and the optimal segmentation search.",
+    "Open QR's `QrCode::new` always draws the SVG, so this is the like for like comparison for it. It also runs the URL case search and the optimal segmentation search.",
     "",
     speedTable(speedRows(index, rustOnly, "svgNs")),
     "",
@@ -531,7 +531,7 @@ function main() {
     `- Date: ${generatedAt}`,
     `- Machine: ${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.os}`,
     `- Toolchains: ${[machine.rustc, ...machine.runtimes].filter((entry) => entry !== undefined).join(", ")}`,
-    `- oqr: ${libraries.find((library) => library.id === OQR).version}${commit === undefined ? "" : `, commit ${commit}`}`,
+    `- Open QR: ${libraries.find((library) => library.id === OPEN_QR).version}${commit === undefined ? "" : `, commit ${commit}`}`,
     "",
     table(
       ["Configuration", "Language", "Version", "How it is called"],
@@ -546,7 +546,7 @@ function main() {
   ].join("\n");
   writeFileSync(here("./RESULTS.md"), markdown);
   console.log(
-    `${cases.length} cases: oqr smallest or tied in ${smallestOrTied}, strictly smallest in ${strictlySmallest}, beaten in ${countLosses(versusOqr)} library and case pairs`,
+    `${cases.length} cases: Open QR smallest or tied in ${smallestOrTied}, strictly smallest in ${strictlySmallest}, beaten in ${countLosses(versusOpenQr)} library and case pairs`,
   );
 }
 

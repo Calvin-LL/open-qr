@@ -15,9 +15,9 @@ jobs:
       - uses: actions/checkout@v6
       - name: Test every feature set
         run: |
-          cargo test --locked --release -p oqr -p oqr-uniffi
-          cargo check --locked -p oqr --no-default-features --features generate
-          cargo check --locked -p oqr --no-default-features --features scan
+          cargo test --locked --release -p open-qr -p open-qr-uniffi
+          cargo check --locked -p open-qr --no-default-features --features generate
+          cargo check --locked -p open-qr --no-default-features --features scan
 
   js:
     runs-on: ubuntu-24.04

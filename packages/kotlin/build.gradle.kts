@@ -9,11 +9,11 @@ val workspaceVersion =
         .find(file("../../Cargo.toml").readText())!!
         .groupValues[1]
 
-group = "sh.calvin.oqr"
+group = "sh.calvin.openqr"
 version = workspaceVersion
 
 android {
-    namespace = "sh.calvin.oqr"
+    namespace = "sh.calvin.openqr"
     compileSdk = 36
 
     defaultConfig {
@@ -29,10 +29,10 @@ android {
     testOptions {
         unitTests.all { test ->
             // Unit tests run on this machine's JVM against the library that
-            // `cargo build -p oqr-uniffi` leaves in the workspace target folder.
+            // `cargo build -p open-qr-uniffi` leaves in the workspace target folder.
             test.systemProperty(
                 "jna.library.path",
-                providers.gradleProperty("oqr.hostLibraryDir")
+                providers.gradleProperty("openqr.hostLibraryDir")
                     .getOrElse(file("../../target/debug").absolutePath),
             )
         }
@@ -58,14 +58,14 @@ mavenPublishing {
     publishToMavenCentral()
     signAllPublications()
 
-    coordinates("sh.calvin.oqr", "oqr", workspaceVersion)
+    coordinates("sh.calvin.openqr", "open-qr", workspaceVersion)
 
     pom {
-        name = "oqr"
+        name = "Open QR"
         description =
             "QR code generator and scanner: the smallest code for your data, styled SVG and PNG output, and a camera-grade reader"
         inceptionYear = "2026"
-        url = "https://github.com/Calvin-LL/oqr"
+        url = "https://github.com/Calvin-LL/open-qr"
         licenses {
             license {
                 name = "The Apache License, Version 2.0"
@@ -82,9 +82,9 @@ mavenPublishing {
             }
         }
         scm {
-            url = "https://github.com/Calvin-LL/oqr"
-            connection = "scm:git:git://github.com/Calvin-LL/oqr.git"
-            developerConnection = "scm:git:ssh://git@github.com/Calvin-LL/oqr.git"
+            url = "https://github.com/Calvin-LL/open-qr"
+            connection = "scm:git:git://github.com/Calvin-LL/open-qr.git"
+            developerConnection = "scm:git:ssh://git@github.com/Calvin-LL/open-qr.git"
         }
     }
 }

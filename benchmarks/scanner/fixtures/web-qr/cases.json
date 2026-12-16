@@ -682,7 +682,7 @@
       "b8986696ee3b1d6e98207931398942570b14f4f9167fcaf2dd4d66b0494f2d7c31b665ab3d8d772f7450d06de7299933"
     ],
     "verifiedBy": [
-      "oqr",
+      "open-qr",
       "module verification"
     ]
   },
@@ -696,7 +696,7 @@
     ],
     "verifiedBy": [
       "apple-vision",
-      "oqr",
+      "open-qr",
       "author repair screenshot"
     ]
   },

@@ -1,12 +1,12 @@
-# oqr for Android
+# Open QR for Android
 
-The Kotlin bindings for [`oqr`](https://github.com/Calvin-LL/oqr) generate QR codes as SVG, PNG or a bit matrix and scan camera frames on Android.
+The Kotlin bindings for [Open QR](https://github.com/Calvin-LL/open-qr) generate QR codes as SVG, PNG or a bit matrix and scan camera frames on Android.
 
 Before the first release, [build from source](#development). For released versions, add the Maven Central dependency.
 
 ```kotlin
 dependencies {
-    implementation("sh.calvin.oqr:oqr:0.1.0")
+    implementation("sh.calvin.openqr:open-qr:0.1.0")
 }
 ```
 
@@ -16,7 +16,7 @@ The library requires Android 7.0 (API 24) or later and ships for `arm64-v8a`, `a
 
 ```kotlin
 import android.graphics.BitmapFactory
-import sh.calvin.oqr.*
+import sh.calvin.openqr.*
 
 val qrCode = QrCode("https://example.com/menu")
 ```
@@ -35,7 +35,7 @@ val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
 
 `qrCode.version`, `qrCode.errorCorrectionLevel` and `qrCode.maskPattern` describe the code. `qrCode.details` adds how the message was encoded: the mode, text and bit count of each segment, and the SVG's size.
 
-oqr may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `autoCapitalizeDomain = false` in `QrOptions`. Other fields keep their defaults.
+Open QR may uppercase the host of an HTTP or HTTPS URL if that makes the code smaller or increases error correction. To preserve the exact text, set `autoCapitalizeDomain = false` in `QrOptions`. Other fields keep their defaults.
 
 ```kotlin
 val qrCode = QrCode(
@@ -115,8 +115,8 @@ Make one `Scanner` and reuse it for every frame. It is safe to share between thr
 ```kotlin
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import sh.calvin.oqr.ScannedCode
-import sh.calvin.oqr.Scanner
+import sh.calvin.openqr.ScannedCode
+import sh.calvin.openqr.Scanner
 
 class QrAnalyzer(private val onCodes: (List<ScannedCode>) -> Unit) : ImageAnalysis.Analyzer {
     private val scanner = Scanner()
@@ -149,18 +149,18 @@ Pass `ScanOptions(details = true)` to also get `code.details`: the `segments` of
 
 ## Errors and memory
 
-Bad arguments throw `IllegalArgumentException`. Everything else throws a subclass of `OqrException`: `GenerateException`, `ModelLoadException` or `ScanException`.
+Bad arguments throw `IllegalArgumentException`. Everything else throws a subclass of `OpenQrException`: `GenerateException`, `ModelLoadException` or `ScanException`.
 
 `QrCode`, `QrCodeSequence`, `CenterImage` and `Scanner` hold native memory that is freed when they are garbage collected. All are `AutoCloseable`, so `close()` or `use { }` frees it sooner.
 
 ## Development
 
-From `packages/kotlin`, run `./build-native.sh` with the Android NDK installed. It builds `liboqr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/oqr/ffi/OqrFfi.kt` with UniFFI. The API apps use is the hand-written `src/main/kotlin/sh/calvin/oqr/Oqr.kt` on top of it. Run it before `./gradlew assembleRelease`.
+From `packages/kotlin`, run `./build-native.sh` with the Android NDK installed. It builds `libopen_qr_ffi.so` for every ABI into `src/main/jniLibs` with [cargo-ndk](https://github.com/bbqsrc/cargo-ndk) and regenerates `src/main/kotlin/sh/calvin/openqr/ffi/OpenQrFfi.kt` with UniFFI. The API apps use is the hand-written `src/main/kotlin/sh/calvin/openqr/OpenQr.kt` on top of it. Run it before `./gradlew assembleRelease`.
 
 The unit tests run on the host JVM against a host build of the library:
 
 ```sh
-cargo build -p oqr-uniffi
+cargo build -p open-qr-uniffi
 ./gradlew testDebugUnitTest
 ```
 

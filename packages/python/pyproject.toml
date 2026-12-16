@@ -24,9 +24,9 @@ classifiers = [
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://github.com/Calvin-LL/oqr"
-Repository = "https://github.com/Calvin-LL/oqr"
-Issues = "https://github.com/Calvin-LL/oqr/issues"
+Homepage = "https://github.com/Calvin-LL/open-qr"
+Repository = "https://github.com/Calvin-LL/open-qr"
+Issues = "https://github.com/Calvin-LL/open-qr/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=8"]

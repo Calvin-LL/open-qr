@@ -1,5 +1,5 @@
 // Run one Rust reader over the lossless RGBA frames from export-frames.mjs.
-use oqr::scan::{Effort, ScanOptions, Scanner};
+use open_qr::scan::{Effort, ScanOptions, Scanner};
 use rxing::common::HybridBinarizer;
 use rxing::multi::{MultipleBarcodeReader, qrcode::QRCodeMultiReader};
 use rxing::{BinaryBitmap, DecodeHints, Exceptions, Luma8LuminanceSource};
@@ -9,7 +9,7 @@ use std::fs::File;
 use std::time::Instant;
 
 enum Reader {
-    Oqr(Scanner, ScanOptions),
+    OpenQr(Scanner, ScanOptions),
     Rxing(QRCodeMultiReader),
     Rqrr,
 }
@@ -19,7 +19,7 @@ impl Reader {
         // Same luminance weights as ZXing's RGBLuminanceSource.
         let gray = |p: &[u8]| ((p[0] as u16 + 2 * p[1] as u16 + p[2] as u16) / 4) as u8;
         match self {
-            Self::Oqr(scanner, options) => Ok(scanner
+            Self::OpenQr(scanner, options) => Ok(scanner
                 .scan_rgba(rgba, width, height, options)?
                 .iter()
                 .map(|code| code.text())
@@ -61,14 +61,14 @@ impl Reader {
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let mut reader = match args.next().as_deref() {
-        Some("oqr") => Reader::Oqr(Scanner::load()?, ScanOptions::default()),
-        Some("oqr-medium") => Reader::Oqr(
+        Some("open-qr") => Reader::OpenQr(Scanner::load()?, ScanOptions::default()),
+        Some("open-qr-medium") => Reader::OpenQr(
             Scanner::load()?,
             ScanOptions {
                 effort: Effort::Medium,
             },
         ),
-        Some("oqr-low") => Reader::Oqr(
+        Some("open-qr-low") => Reader::OpenQr(
             Scanner::load()?,
             ScanOptions {
                 effort: Effort::Low,
@@ -78,7 +78,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some("rqrr") => Reader::Rqrr,
         _ => {
             return Err(
-                "usage: oqr-scanner-bench <oqr|oqr-medium|oqr-low|rxing|rqrr> <frames>".into(),
+                "usage: open-qr-scanner-bench <open-qr|open-qr-medium|open-qr-low|rxing|rqrr> <frames>".into(),
             );
         }
     };

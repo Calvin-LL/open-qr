@@ -1,13 +1,13 @@
-//! Encodes every payload of the corpus with oqr and with other Rust QR code
+//! Encodes every payload of the corpus with Open QR and with other Rust QR code
 //! generators, and prints what each one produced as JSON on stdout.
 //!
-//! Usage: `oqr-generator-bench <corpus.json> [--no-timing]`
+//! Usage: `open-qr-generator-bench <corpus.json> [--no-timing]`
 
-use oqr::generate::{
+use open_qr::generate::{
     EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
     Style,
 };
-use oqr::scan::Scanner;
+use open_qr::scan::Scanner;
 use serde::{Deserialize, Serialize};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
@@ -41,7 +41,7 @@ struct Library {
     /// Name of the crate in Cargo.toml, to look up its version.
     package: &'static str,
     mode: &'static str,
-    /// Encodes to a module matrix. `None` for oqr, which has no public call
+    /// Encodes to a module matrix. `None` for Open QR, which has no public call
     /// that stops before drawing.
     encode: Option<fn(&str, char) -> Option<Symbol>>,
     /// Encodes and writes an SVG string, returning the symbol.
@@ -85,9 +85,9 @@ struct Verification<'a> {
     library: &'static str,
     /// The text the symbol must decode to.
     expected: String,
-    /// Whether oqr wrote the host of the URL in upper case.
+    /// Whether Open QR wrote the host of the URL in upper case.
     url_uppercased: bool,
-    oqr_scanner: Decoded,
+    open_qr_scanner: Decoded,
     rxing: Decoded,
     rqrr: Decoded,
 }
@@ -133,7 +133,7 @@ struct Output<'a> {
     verification: Vec<Verification<'a>>,
 }
 
-fn oqr_level(level: char) -> ErrorCorrectionLevel {
+fn open_qr_level(level: char) -> ErrorCorrectionLevel {
     match level {
         'L' => ErrorCorrectionLevel::L,
         'M' => ErrorCorrectionLevel::M,
@@ -142,7 +142,7 @@ fn oqr_level(level: char) -> ErrorCorrectionLevel {
     }
 }
 
-fn oqr_level_name(level: ErrorCorrectionLevel) -> char {
+fn open_qr_level_name(level: ErrorCorrectionLevel) -> char {
     match level {
         ErrorCorrectionLevel::L => 'L',
         ErrorCorrectionLevel::M => 'M',
@@ -151,58 +151,58 @@ fn oqr_level_name(level: ErrorCorrectionLevel) -> char {
     }
 }
 
-fn oqr_input(text: &str, level: char, auto_capitalize_domain: bool) -> GenerateQrCodeInput {
+fn open_qr_input(text: &str, level: char, auto_capitalize_domain: bool) -> GenerateQrCodeInput {
     GenerateQrCodeInput {
         encoding: EncodingOptions {
-            error_correction_level: oqr_level(level),
+            error_correction_level: open_qr_level(level),
             auto_upgrade_error_correction_level: true,
             auto_capitalize_domain,
             ..EncodingOptions::default()
         },
-        // the other generators draw plain squares, so oqr is timed drawing
+        // the other generators draw plain squares, so Open QR is timed drawing
         // the same and not its rounded default
         style: Style::square(),
         ..GenerateQrCodeInput::new(InputData::text(text))
     }
 }
 
-fn oqr_symbol(qr_code: &QrCode) -> Symbol {
+fn open_qr_symbol(qr_code: &QrCode) -> Symbol {
     Symbol {
         version: qr_code.version() as u8,
-        ec_level: oqr_level_name(qr_code.error_correction_level()),
+        ec_level: open_qr_level_name(qr_code.error_correction_level()),
     }
 }
 
-fn oqr_default(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&oqr_input(text, level, true), None).ok()?;
+fn open_qr_default(text: &str, level: char) -> Option<Symbol> {
+    let qr_code = QrCode::new(&open_qr_input(text, level, true), None).ok()?;
     black_box(qr_code.svg());
-    Some(oqr_symbol(&qr_code))
+    Some(open_qr_symbol(&qr_code))
 }
 
-fn oqr_preserve(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&oqr_input(text, level, false), None).ok()?;
+fn open_qr_preserve(text: &str, level: char) -> Option<Symbol> {
+    let qr_code = QrCode::new(&open_qr_input(text, level, false), None).ok()?;
     black_box(qr_code.svg());
-    Some(oqr_symbol(&qr_code))
+    Some(open_qr_symbol(&qr_code))
 }
 
 /// What a generator with no mixed encoding makes: the whole text in the one
 /// densest mode that holds every character, exactly as given.
-fn oqr_single_mode(text: &str, level: char) -> Option<Symbol> {
-    let mut input = oqr_input(text, level, false);
+fn open_qr_single_mode(text: &str, level: char) -> Option<Symbol> {
+    let mut input = open_qr_input(text, level, false);
     input.encoding.segmentation = Segmentation::Uniform;
     let qr_code = QrCode::new(&input, None).ok()?;
     black_box(qr_code.svg());
-    Some(oqr_symbol(&qr_code))
+    Some(open_qr_symbol(&qr_code))
 }
 
-/// oqr's defaults plus Byte segments in whichever ECI charset makes the
+/// Open QR's defaults plus Byte segments in whichever ECI charset makes the
 /// symbol smaller, which is off by default because many readers ignore ECIs.
-fn oqr_auto_eci(text: &str, level: char) -> Option<Symbol> {
-    let mut input = oqr_input(text, level, true);
+fn open_qr_auto_eci(text: &str, level: char) -> Option<Symbol> {
+    let mut input = open_qr_input(text, level, true);
     input.encoding.auto_eci = true;
     let qr_code = QrCode::new(&input, None).ok()?;
     black_box(qr_code.svg());
-    Some(oqr_symbol(&qr_code))
+    Some(open_qr_symbol(&qr_code))
 }
 
 fn qrcode_level(level: char) -> qrcode::EcLevel {
@@ -328,36 +328,36 @@ fn rxing_compact_encode(text: &str, level: char) -> Option<Symbol> {
 
 const LIBRARIES: [Library; 10] = [
     Library {
-        id: "oqr",
-        name: "oqr",
-        package: "oqr",
+        id: "open-qr",
+        name: "Open QR",
+        package: "open-qr",
         mode: "defaults: optimal mixed-mode segmentation, autoCapitalizeDomain on, level raised when the version has room",
         encode: None,
-        svg: Some(oqr_default),
+        svg: Some(open_qr_default),
     },
     Library {
-        id: "oqr-preserve",
-        name: "oqr, text as given",
-        package: "oqr",
-        mode: "as oqr, with autoCapitalizeDomain off so every character is encoded as given",
+        id: "open-qr-preserve",
+        name: "Open QR, text as given",
+        package: "open-qr",
+        mode: "as Open QR, with autoCapitalizeDomain off so every character is encoded as given",
         encode: None,
-        svg: Some(oqr_preserve),
+        svg: Some(open_qr_preserve),
     },
     Library {
-        id: "oqr-auto-eci",
-        name: "oqr, ECIs on",
-        package: "oqr",
-        mode: "as oqr, with autoEci: Byte segments in another charset than UTF-8, declared by an ECI, when that makes the symbol smaller",
+        id: "open-qr-auto-eci",
+        name: "Open QR, ECIs on",
+        package: "open-qr",
+        mode: "as Open QR, with autoEci: Byte segments in another charset than UTF-8, declared by an ECI, when that makes the symbol smaller",
         encode: None,
-        svg: Some(oqr_auto_eci),
+        svg: Some(open_qr_auto_eci),
     },
     Library {
-        id: "oqr-single-mode",
-        name: "oqr, single mode",
-        package: "oqr",
-        mode: "as oqr with the text as given, but Segmentation::Uniform: one segment in the densest mode that holds every character, the baseline for what mixed encoding saves",
+        id: "open-qr-single-mode",
+        name: "Open QR, single mode",
+        package: "open-qr",
+        mode: "as Open QR with the text as given, but Segmentation::Uniform: one segment in the densest mode that holds every character, the baseline for what mixed encoding saves",
         encode: None,
-        svg: Some(oqr_single_mode),
+        svg: Some(open_qr_single_mode),
     },
     Library {
         id: "rust-qrcode",
@@ -411,8 +411,8 @@ const LIBRARIES: [Library; 10] = [
 
 /// The version of a crate pinned in this package's Cargo.toml.
 fn pinned_version(package: &str) -> String {
-    if package == "oqr" {
-        return oqr_version();
+    if package == "open-qr" {
+        return open_qr_version();
     }
     let manifest = include_str!("../Cargo.toml");
     manifest
@@ -431,8 +431,8 @@ fn pinned_version(package: &str) -> String {
         .unwrap_or_else(|| panic!("{package} is not pinned in Cargo.toml"))
 }
 
-/// The version of the oqr crate in this checkout.
-fn oqr_version() -> String {
+/// The version of the Open QR crate in this checkout.
+fn open_qr_version() -> String {
     let manifest = include_str!("../../../../Cargo.toml");
     manifest
         .lines()
@@ -465,7 +465,7 @@ fn median_ns(mut run: impl FnMut()) -> u64 {
 }
 
 /// `text` with the host of an http or https URL in upper case,
-/// written here again on purpose so the check does not lean on oqr's own
+/// written here again on purpose so the check does not lean on Open QR's own
 /// code. `None` when `text` is not such a URL.
 fn uppercase_host(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
@@ -518,8 +518,8 @@ fn decode_with_rqrr(luma: &[u8], size: u32) -> Result<String, String> {
         .map_err(|error| error.to_string())
 }
 
-/// Draws the symbol and reads it back with oqr's scanner and with two
-/// decoders that share no code with oqr.
+/// Draws the symbol and reads it back with Open QR's scanner and with two
+/// decoders that share no code with Open QR.
 fn verify<'a>(
     scanner: &Scanner,
     payload: &'a Payload,
@@ -528,7 +528,7 @@ fn verify<'a>(
     auto_capitalize_domain: bool,
 ) -> Option<Verification<'a>> {
     let qr_code = QrCode::new(
-        &oqr_input(&payload.text, level, auto_capitalize_domain),
+        &open_qr_input(&payload.text, level, auto_capitalize_domain),
         None,
     )
     .ok()?;
@@ -575,7 +575,7 @@ fn verify<'a>(
         level,
         library,
         url_uppercased,
-        oqr_scanner: Decoded::new(scanned, &expected),
+        open_qr_scanner: Decoded::new(scanned, &expected),
         rxing: Decoded::new(rxing, &expected),
         rqrr: Decoded::new(decode_with_rqrr(&luma, size), &expected),
         expected,
@@ -606,7 +606,8 @@ fn main() {
             _ => corpus_path = Some(argument),
         }
     }
-    let corpus_path = corpus_path.expect("usage: oqr-generator-bench <corpus.json> [--no-timing]");
+    let corpus_path =
+        corpus_path.expect("usage: open-qr-generator-bench <corpus.json> [--no-timing]");
     let corpus: Corpus = serde_json::from_str(
         &std::fs::read_to_string(&corpus_path).expect("the corpus can be read"),
     )
@@ -647,7 +648,9 @@ fn main() {
     let mut verification = Vec::new();
     for payload in &corpus.payloads {
         for level in LEVELS {
-            for (library, auto_capitalize_domain) in [("oqr", true), ("oqr-preserve", false)] {
+            for (library, auto_capitalize_domain) in
+                [("open-qr", true), ("open-qr-preserve", false)]
+            {
                 verification.extend(verify(
                     &scanner,
                     payload,
@@ -662,13 +665,13 @@ fn main() {
 
     let output = Output {
         runner: "rust",
-        timing: "Median wall time of one call, at least 25 calls after 3 warm-up calls, single thread, release build. encodeNs: text to module matrix. svgNs: text to SVG string. oqr has no public call that stops at the module matrix, so it only has svgNs.",
+        timing: "Median wall time of one call, at least 25 calls after 3 warm-up calls, single thread, release build. encodeNs: text to module matrix. svgNs: text to SVG string. Open QR has no public call that stops at the module matrix, so it only has svgNs.",
         decode_scale: DECODE_SCALE,
         decoders: vec![
             library_info(
-                "oqr-scanner",
-                "oqr::scan::Scanner",
-                "oqr",
+                "open-qr-scanner",
+                "open_qr::scan::Scanner",
+                "open-qr",
                 "scan_rgba on the rendered symbol",
             ),
             library_info(

@@ -1,5 +1,5 @@
 import { loadWasm } from "#load";
-import { createScanner } from "./wasm/oqr_scan.js";
+import { createScanner } from "./wasm/open_qr_scan.js";
 
 /** Where the WebAssembly binary comes from: its URL, its bytes, or a compiled module. */
 export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
@@ -361,11 +361,11 @@ export class Scanner {
    * Without an argument the binary is loaded from next to this file, which
    * works in Node and with bundlers that understand
    * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
-   * exports it as `oqr/scan.wasm`), its bytes, or a compiled module.
+   * exports it as `open-qr/scan.wasm`), its bytes, or a compiled module.
    */
   static async load(source?: WasmSource | Promise<WasmSource>): Promise<Scanner> {
     const wasm = await createScanner(
-      source ?? loadWasm(new URL("./wasm/oqr_scan_bg.wasm", import.meta.url)),
+      source ?? loadWasm(new URL("./wasm/open_qr_scan_bg.wasm", import.meta.url)),
     );
     return new Scanner(wasm);
   }

@@ -25,7 +25,7 @@ function escapeText(text) {
 
 // Devicon v2.17.0 original marks, https://github.com/devicons/devicon (see icons/LICENSE).
 const logos = new Map([
-  ["oqr", { file: "../../docs/images/logo.svg", size: 24 }],
+  ["open-qr", { file: "../../docs/images/logo.svg", size: 24 }],
   ["JavaScript", { file: "icons/javascript.svg", size: 18 }],
   ["Python", { file: "icons/python.svg", size: 22 }],
   ["Rust", { file: "icons/rust.svg", size: 18 }],
@@ -85,13 +85,13 @@ export function frontierSvg(points, positives) {
     .axis { font-weight: bold; fill: #1c3345 }
     .label, .best, .value { paint-order: stroke; stroke: white; stroke-width: 5px; stroke-linejoin: round }
     .value { font-size: 14px; fill: #506678 }
-    .oqr .best { font-weight: bold; font-size: 18px; fill: #00685b }
-    .oqr .value { font-size: 16px; fill: #00685b }
+    .open-qr .best { font-weight: bold; font-size: 18px; fill: #00685b }
+    .open-qr .value { font-size: 16px; fill: #00685b }
     .axes { fill: none; stroke: #8799aa; stroke-width: 1.5 }
     .line { stroke: #008674; fill: none; stroke-width: 3 }
     .dot { stroke: white; stroke-width: 2; fill: #607589 }
     .frontier { fill: white; stroke: #008674; stroke-width: 2.5 }
-    .oqr .dot { fill: #008674; stroke: white; stroke-width: 2.5 }
+    .open-qr .dot { fill: #008674; stroke: white; stroke-width: 2.5 }
     .leader { stroke: #99aaba; fill: none; stroke-width: 1.5 }
   </style>`,
     '  <rect width="100%" height="100%" fill="white"/>',
@@ -120,7 +120,7 @@ export function frontierSvg(points, positives) {
   const labels = points.toSorted((a, b) => a.ms - b.ms).map(point => {
     const best = frontier.includes(point);
     const cx = x(point.ms), cy = y(accuracy(point));
-    const featured = point.logo === "oqr";
+    const featured = point.logo === "open-qr";
     const size = logos.get(point.logo)?.size ?? 0;
     const nameWidth = labelWidth(point.name, featured);
     const width = nameWidth + (size ? size + 6 : 0);
@@ -180,7 +180,7 @@ export function frontierSvg(points, positives) {
     const language = logo && !featured ? ` (${logo})` : "";
     const type = best ? "best" : "label";
     const radius = featured ? 9 : 6;
-    svg.push(`  <g${featured ? ' class="oqr"' : ""}>`,
+    svg.push(`  <g${featured ? ' class="open-qr"' : ""}>`,
       `    <title>${escapeText(name + language)} · ${value}</title>`,
       `    <circle class="dot${best ? " frontier" : ""}" cx="${cx}" cy="${cy}" r="${radius}"/>`);
     if (size) {

@@ -8,7 +8,7 @@ frames="$(cd "$1" && pwd)"
 output="$2"
 repeats="${3:-3}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-package=sh.calvin.oqr.benchmark
+package=sh.calvin.openqr.benchmark
 
 "$here/gradlew" -p "$here" -Pframes="$frames" assembleDebug assembleDebugAndroidTest
 adb install -r "$here/build/outputs/apk/debug/mlkit-scan-debug.apk"

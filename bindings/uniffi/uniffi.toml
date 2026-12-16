@@ -1,15 +1,15 @@
 [bindings.kotlin]
 # The generated code is the layer under the hand-written API of
 # packages/kotlin, which is what apps use.
-package_name = "sh.calvin.oqr.ffi"
-cdylib_name = "oqr_ffi"
+package_name = "sh.calvin.openqr.ffi"
+cdylib_name = "open_qr_ffi"
 
-# The generated code is its own module under the hand-written `Oqr` module
+# The generated code is its own module under the hand-written `OpenQR` module
 # of packages/swift, which is what apps import.
 [bindings.swift]
-module_name = "OqrBindings"
-ffi_module_name = "OqrFFI"
-ffi_module_filename = "OqrFFI"
+module_name = "OpenQRBindings"
+ffi_module_name = "OpenQRFFI"
+ffi_module_filename = "OpenQRFFI"
 
 # Foundation has a `Scanner` of its own, which would make the name ambiguous
 # in every file that imports both.

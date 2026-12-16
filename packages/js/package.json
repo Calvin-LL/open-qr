@@ -1,5 +1,5 @@
 {
-  "name": "oqr",
+  "name": "open-qr",
   "version": "0.1.0",
   "description": "QR code generator and scanner in WebAssembly: the smallest code for your data, styled SVG and PNG output, and a camera-grade reader",
   "keywords": [
@@ -17,11 +17,11 @@
   "author": "Calvin Liang <me@calvin.sh>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Calvin-LL/oqr.git",
+    "url": "git+https://github.com/Calvin-LL/open-qr.git",
     "directory": "packages/js"
   },
-  "homepage": "https://github.com/Calvin-LL/oqr#readme",
-  "bugs": "https://github.com/Calvin-LL/oqr/issues",
+  "homepage": "https://github.com/Calvin-LL/open-qr#readme",
+  "bugs": "https://github.com/Calvin-LL/open-qr/issues",
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -37,8 +37,8 @@
       "types": "./dist/scan.d.ts",
       "default": "./dist/scan.js"
     },
-    "./generate.wasm": "./dist/wasm/oqr_generate_bg.wasm",
-    "./scan.wasm": "./dist/wasm/oqr_scan_bg.wasm",
+    "./generate.wasm": "./dist/wasm/open_qr_generate_bg.wasm",
+    "./scan.wasm": "./dist/wasm/open_qr_scan_bg.wasm",
     "./package.json": "./package.json"
   },
   "imports": {
