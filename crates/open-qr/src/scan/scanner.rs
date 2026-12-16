@@ -433,7 +433,7 @@ impl Scanner {
         saved: &mut Vec<(f32, f32, f32, GridCandidate)>,
     ) -> Result<Vec<Code>, String> {
         let collect = save_candidates.unwrap_or(false);
-        if effort != Effort::High && width >= 21 && height >= 21 && width.max(height) <= 180 {
+        if width >= 21 && height >= 21 && width.max(height) <= 180 {
             if width.checked_mul(height) != Some(gray.len()) {
                 return Err("Image dimensions do not match the grayscale buffer".into());
             }
@@ -451,6 +451,27 @@ impl Scanner {
                 &mut codes,
                 if collect { Some(saved) } else { None },
             );
+            // At High effort, if nearest-neighbor upscaling missed (for example
+            // when a 1-ppm bitmap binarizes better at native scale with a padded
+            // quiet zone), retry once unscaled with a quiet-zone margin.
+            if codes.is_empty() && effort == Effort::High {
+                let pad = (width.min(height) / 12).clamp(16, 48);
+                let (pad_data, pw, ph) = pad_quiet_zone(gray, width, height, pad);
+                let pad_pixels = Arc::new(pad_data);
+                let (results, pad_cands) =
+                    decode.decode_image(Arc::clone(&pad_pixels), pw, ph, effort);
+                let decoded = results
+                    .or_else(|| decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands));
+                if let Some(results) = decoded {
+                    let offset = -(pad as f32);
+                    push_results(&mut codes, results, 1.0, offset, offset);
+                } else if collect {
+                    let offset = -(pad as f32);
+                    for c in pad_cands {
+                        saved.push((1.0, offset, offset, c));
+                    }
+                }
+            }
             return Ok(codes);
         }
         let candidates = self.models.detect(gray, width, height)?;
@@ -472,43 +493,26 @@ impl Scanner {
             )?;
         }
 
-        // On small frames (for example module-resolution symbols with 1-2 px per
-        // module and little or no quiet zone), the SSD detector's 50px minimum
-        // anchor or 1px finder runs can miss the symbol. Normalize contrast,
-        // integer-upscale with nearest-neighbor sampling, pad a quiet zone, and
-        // run the classical + grayscale decoders directly without the neural net.
-        if codes.is_empty() && width >= 21 && height >= 21 {
-            if width.max(height) <= 180 {
-                decode_small_image(
+        if codes.is_empty() && effort == Effort::High && width >= 21 && height >= 21 {
+            // When the neural detector finds nothing (for example circular
+            // or dotted finder patterns, or very low contrast) or only
+            // boxes a fragment of a larger symbol, try classical +
+            // grayscale decoding on area-downscaled full frames unless an
+            // earlier crop already covered most of the frame.
+            let frame_covered = candidates.iter().any(|c| {
+                let [x0, y0, x1, y1] = quad_bounds(c);
+                (x1 - x0) >= width as f32 * 0.65 && (y1 - y0) >= height as f32 * 0.65
+            });
+            if !frame_covered {
+                decode_full_frame_fallback(
                     &mut decode,
                     gray,
                     width,
                     height,
-                    effort,
+                    candidates.is_empty(),
                     &mut codes,
                     if collect { Some(saved) } else { None },
                 );
-            } else if effort == Effort::High {
-                // When the neural detector finds nothing (for example circular
-                // or dotted finder patterns, or very low contrast) or only
-                // boxes a fragment of a larger symbol, try classical +
-                // grayscale decoding on area-downscaled full frames unless an
-                // earlier crop already covered most of the frame.
-                let frame_covered = candidates.iter().any(|c| {
-                    let [x0, y0, x1, y1] = quad_bounds(c);
-                    (x1 - x0) >= width as f32 * 0.65 && (y1 - y0) >= height as f32 * 0.65
-                });
-                if !frame_covered {
-                    decode_full_frame_fallback(
-                        &mut decode,
-                        gray,
-                        width,
-                        height,
-                        candidates.is_empty(),
-                        &mut codes,
-                        if collect { Some(saved) } else { None },
-                    );
-                }
             }
         }
 
@@ -938,7 +942,11 @@ impl Scanner {
 
         if width.max(height) <= 180 {
             let (best_range, best_ch) = order[0];
-            if effort == Effort::High && best_range >= 12 && best_range > stats.gray_range {
+            if effort == Effort::High
+                && best_range >= 12
+                && (saved_cands.is_empty()
+                    || best_range > stats.gray_range.saturating_add(16))
+            {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[best_ch];
                 }
@@ -965,47 +973,17 @@ impl Scanner {
                     }
                 }
             }
-            let mut decode = self
-                .decode
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            let mut out = Vec::new();
-            let mut extra_cands = Vec::new();
-            // Try max(R, G, B) when luminance found no homography or lost
-            // contrast (for example pure red/blue lighting), and try the
-            // highest-contrast individual channel if max(R, G, B) also found none.
-            if (saved_cands.is_empty() || stats.max_rgb_range > stats.gray_range.saturating_add(24))
-                && stats.max_rgb_range >= 12
-            {
+            // Try max(R, G, B) when luminance found no homography (for example
+            // pure red/blue lighting).
+            if saved_cands.is_empty() && stats.max_rgb_range >= 12 {
+                let mut decode = self
+                    .decode
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                let mut out = Vec::new();
+                let mut extra_cands = Vec::new();
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[0].max(p[1]).max(p[2]);
-                }
-                decode_small_image(
-                    &mut decode,
-                    gray,
-                    width,
-                    height,
-                    effort,
-                    &mut out,
-                    Some(&mut extra_cands),
-                );
-                if !out.is_empty() {
-                    return Ok(out);
-                }
-                if !extra_cands.is_empty() {
-                    extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
-                    if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
-                        return Ok(vec![code]);
-                    }
-                }
-            }
-            if effort == Effort::High
-                && extra_cands.is_empty()
-                && saved_cands.is_empty()
-                && best_range >= 12
-            {
-                for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
-                    *dst = p[best_ch];
                 }
                 decode_small_image(
                     &mut decode,
