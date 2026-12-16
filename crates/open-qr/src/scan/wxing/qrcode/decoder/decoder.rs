@@ -131,8 +131,9 @@ impl Decoder {
         }
         // Only try the mirrored orientation when normal orientation did not
         // consistently parse valid format information (avoids doubling erasure
-        // work on unrecoverable non-mirrored frames).
-        if normal_parsed * 2 >= candidates.len() {
+        // work on unrecoverable non-mirrored frames, especially when extreme
+        // skew thresholds fail format parsing on >50% of views).
+        if normal_parsed * 4 >= candidates.len() || normal_parsed >= 6 {
             return None;
         }
         let (res, _) = self.decode_soft_grids_oriented(candidates, true);
@@ -158,16 +159,19 @@ impl Decoder {
         }
 
         let mut parsed: Vec<ParsedGrid> = Vec::new();
+        let mut scratch_bits = BitMatrix::default();
         for (grid_idx, (orig_bits, orig_conf)) in candidates.iter().enumerate() {
             let dim = orig_bits.height();
             if orig_conf.len() != dim * dim {
                 continue;
             }
-            let Ok(mut bits) = BitMatrix::from_bits(orig_bits.width(), dim, orig_bits.as_slice())
-            else {
+            if scratch_bits
+                .reuse_from(orig_bits.width(), dim, orig_bits.as_slice())
+                .is_err()
+            {
                 continue;
-            };
-            let Ok(mut parser) = BitMatrixParser::new(&mut bits) else {
+            }
+            let Ok(mut parser) = BitMatrixParser::new(&mut scratch_bits) else {
                 continue;
             };
             let conf_buf;

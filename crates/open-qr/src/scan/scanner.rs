@@ -1015,13 +1015,16 @@ impl Scanner {
                     return Ok(ch_codes);
                 }
                 if !ch_cands.is_empty() {
-                    ch_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
-                    let mut decode = self
-                        .decode
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner());
-                    if let Some(code) = decode.decode_rgba(rgba, width, height, &ch_cands) {
-                        return Ok(vec![code]);
+                    ch_cands.retain(|cand| !matches_any_candidate(cand, &saved_cands));
+                    if !ch_cands.is_empty() {
+                        ch_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                        let mut decode = self
+                            .decode
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        if let Some(code) = decode.decode_rgba(rgba, width, height, &ch_cands) {
+                            return Ok(vec![code]);
+                        }
                     }
                 }
             }
@@ -1075,13 +1078,16 @@ impl Scanner {
                 return Ok(codes);
             }
             if !extra_cands.is_empty() {
-                extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
-                let mut decode = self
-                    .decode
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
-                    return Ok(vec![code]);
+                extra_cands.retain(|cand| !matches_any_candidate(cand, &saved_cands));
+                if !extra_cands.is_empty() {
+                    extra_cands.sort_by(|a, b| b.3.score.total_cmp(&a.3.score));
+                    let mut decode = self
+                        .decode
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    if let Some(code) = decode.decode_rgba(rgba, width, height, &extra_cands) {
+                        return Ok(vec![code]);
+                    }
                 }
             }
         }
@@ -1540,6 +1546,26 @@ fn crop_candidate(
         data.extend_from_slice(&input[row..row + w]);
     }
     (data, w, h, crop_x, crop_y)
+}
+
+fn matches_any_candidate(
+    cand: &(f32, f32, f32, GridCandidate),
+    existing: &[(f32, f32, f32, GridCandidate)],
+) -> bool {
+    let (scale, ox, oy, ref c) = *cand;
+    let inv = 1.0 / scale.max(1e-6);
+    let corners = c.points.map(|p| (p.x * inv + ox, p.y * inv + oy));
+    existing.iter().any(|&(es, eox, eoy, ref ec)| {
+        if ec.dimension != c.dimension || ec.inverted != c.inverted {
+            return false;
+        }
+        let einv = 1.0 / es.max(1e-6);
+        let ecorners = ec.points.map(|p| (p.x * einv + eox, p.y * einv + eoy));
+        corners
+            .iter()
+            .zip(&ecorners)
+            .all(|(&(ax, ay), &(bx, by))| (ax - bx).abs() <= 0.8 && (ay - by).abs() <= 0.8)
+    })
 }
 
 fn quad_bounds(corners: &Corners) -> [f32; 4] {

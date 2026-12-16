@@ -470,6 +470,9 @@ impl ReedSolomonDecoder {
         } else if num_errors > 1 {
             let mut found_errors = 0usize;
             for pos in 0..n {
+                if n - pos < num_errors - found_errors {
+                    break;
+                }
                 let power = (n - 1 - pos) as i32;
                 let x = field.exp(power);
                 let x_inv = field.exp((field.size() - 1) as i32 - power);
