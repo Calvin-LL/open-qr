@@ -45,6 +45,9 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(qrCode.matrix.size, 21)
         XCTAssertTrue((0..<8).contains(qrCode.maskPattern))
         XCTAssertTrue(qrCode.description.hasPrefix("QRCode(version: 1, "))
+        XCTAssertEqual(try image(png: qrCode.png()).width, 512)
+        XCTAssertEqual(try QRCode("hi"), qrCode)
+        XCTAssertEqual(Set([qrCode, try QRCode("hi"), try QRCode("ho")]).count, 2)
     }
 
     func testMatrix() throws {
@@ -85,7 +88,13 @@ final class RoundTripTests: XCTestCase {
         let code = try XCTUnwrap(codes.first)
         XCTAssertEqual(code.text, "hello from swift")
         XCTAssertEqual(code.bytes, Data("hello from swift".utf8))
-        XCTAssertEqual(code.corners.count, 4)
+        let corners = code.corners
+        XCTAssertTrue(0 < corners.topLeft.x && corners.topLeft.x < corners.topRight.x)
+        XCTAssertTrue(0 < corners.topRight.y && corners.topRight.y < corners.bottomRight.y)
+        XCTAssertEqual(corners.points.count, 4)
+        let again = try QRScanner().scan(
+            rgba: image.pixels, width: image.width, height: image.height)
+        XCTAssertEqual(Set(codes + again).count, 1)
         XCTAssertEqual(code.version, qrCode.version)
         XCTAssertEqual(code.maskPattern, qrCode.maskPattern)
         XCTAssertEqual(code.errorCorrectionLevel, qrCode.errorCorrectionLevel)
@@ -98,7 +107,7 @@ final class RoundTripTests: XCTestCase {
         let qrCode = try QRCode(
             "https://example.com/menu",
             options: QRCode.Options(
-                errorCorrectionLevel: .high,
+                minErrorCorrectionLevel: .high,
                 autoUpgradesErrorCorrectionLevel: false,
                 minVersion: 5,
                 maskPattern: 3,
@@ -142,26 +151,26 @@ final class RoundTripTests: XCTestCase {
         let qrCode = try QRCode(
             [.numeric("0123456789"), .byte(Data("hi".utf8))],
             options: QRCode.Options(
-                errorCorrectionLevel: .quartile, autoUpgradesErrorCorrectionLevel: false, style: blue))
+                minErrorCorrectionLevel: .quartile, autoUpgradesErrorCorrectionLevel: false, style: blue))
         XCTAssertEqual(qrCode.errorCorrectionLevel, .quartile)
-        XCTAssertEqual(qrCode.details.segments.map(\.mode), [.numeric, .byte])
-        XCTAssertEqual(qrCode.details.svgSize, 25)
+        XCTAssertEqual(qrCode.segments.map(\.mode), [.numeric, .byte])
+        XCTAssertEqual(qrCode.svgSize, 25)
         XCTAssertTrue(qrCode.svg.contains("1d4ed8"))
 
         let header = StructuredAppend(index: 1, total: 3, parity: 9)
         let part = try QRCode("hello", options: QRCode.Options(structuredAppend: header))
-        XCTAssertEqual(part.details.segments.first?.mode, .structuredAppend)
+        XCTAssertEqual(part.segments.first?.mode, .structuredAppend)
         let uniform = try QRCode(
             "0123456789 hello", options: QRCode.Options(segmentation: .uniform))
-        XCTAssertEqual(uniform.details.segments.count, 1)
+        XCTAssertEqual(uniform.segments.count, 1)
         let korean = "안녕하세요세계서울부산대구인천광주대전울산"
         let eci = try QRCode(korean, options: QRCode.Options(usesAutoECI: true))
-        XCTAssertEqual(eci.details.segments.first?.mode, .eci)
+        XCTAssertEqual(eci.segments.first?.mode, .eci)
         XCTAssertLessThan(eci.version, try QRCode(korean).version)
         let kana = "コンニチハ"
-        XCTAssertEqual(try QRCode(kana).details.segments.first?.mode, .kanji)
+        XCTAssertEqual(try QRCode(kana).segments.first?.mode, .kanji)
         let never = try QRCode(kana, options: QRCode.Options(kanjiMode: .never))
-        XCTAssertEqual(never.details.segments.first?.mode, .byte)
+        XCTAssertEqual(never.segments.first?.mode, .byte)
         let overlaid = try QRCode(
             "hello", options: QRCode.Options(svg: QRCode.SVGOptions(includesOverlay: true)))
         XCTAssertGreaterThan(overlaid.svg.count, try QRCode("hello").svg.count)
@@ -235,23 +244,22 @@ final class RoundTripTests: XCTestCase {
         }
     }
 
-    func testGeneratedDetails() throws {
+    func testSegments() throws {
         let qrCode = try QRCode("0123456789012345 hello")
-        let details = qrCode.details
-        XCTAssertEqual(details.segments.map(\.mode), [.numeric, .byte])
-        XCTAssertEqual(details.segments[0].text, "0123456789012345")
-        XCTAssertEqual(details.segments[0].bitCount, 68)
-        XCTAssertEqual(details.svgSize, Double(qrCode.matrix.size) + 3)
+        XCTAssertEqual(qrCode.segments.map(\.mode), [.numeric, .byte])
+        XCTAssertEqual(qrCode.segments[0].text, "0123456789012345")
+        XCTAssertEqual(qrCode.segments[0].bitCount, 68)
+        XCTAssertEqual(qrCode.svgSize, Double(qrCode.matrix.size) + 3)
     }
 
     func testScanDetails() throws {
         let qrCode = try QRCode(
             [.numeric("0109506000134352"), .auto("hello")],
-            options: QRCode.Options(fnc1: .gs1, style: QRCode.Style(base: .square)))
+            options: QRCode.Options(fnc1: .gs1, style: .square))
         let code = try scan(qrCode, size: 400, options: QRScanner.Options(includesDetails: true))
         XCTAssertEqual(code.fnc1, .gs1)
         let details = try XCTUnwrap(code.details)
-        XCTAssertEqual(details.segments.map(\.mode), [.fnc1FirstPosition, .numeric, .byte])
+        XCTAssertEqual(details.segments.map(\.mode), [.fnc1, .numeric, .byte])
         XCTAssertEqual(details.segments[1].text, "0109506000134352")
         XCTAssertEqual(details.segments[0].bits.upperBound, details.segments[1].bits.lowerBound)
 
@@ -266,26 +274,82 @@ final class RoundTripTests: XCTestCase {
         XCTAssertEqual(try scan(aim, size: 400).fnc1, .aim(applicationIndicator: 37))
     }
 
+    func testOneRadiusRoundsEveryCorner() throws {
+        func svg(_ modules: QRCode.ShapeStyle) throws -> String {
+            try QRCode("hello", options: QRCode.Options(style: QRCode.Style(modules: modules))).svg
+        }
+        let all = try svg(QRCode.ShapeStyle(radius: 0.3))
+        XCTAssertEqual(
+            all,
+            try svg(
+                QRCode.ShapeStyle(
+                    topLeftRadius: 0.3, topRightRadius: 0.3, bottomRightRadius: 0.3,
+                    bottomLeftRadius: 0.3)))
+        XCTAssertNotEqual(all, try svg(QRCode.ShapeStyle(radius: 0.3, topLeftRadius: 0)))
+    }
+
+    func testColors() throws {
+        func svg(_ color: QRCode.Color) throws -> String {
+            let style = QRCode.Style(modules: QRCode.ShapeStyle(color: color))
+            return try QRCode("hello", options: QRCode.Options(style: style)).svg
+        }
+        let blue = CGColor(srgbRed: 29 / 255, green: 78 / 255, blue: 216 / 255, alpha: 1)
+        XCTAssertEqual(try svg(QRCode.Color(blue)), try svg("#1d4ed8ff"))
+        let gray = CGColor(gray: 0, alpha: 0.5)
+        XCTAssertEqual(try svg(QRCode.Color(gray)), try svg("#00000080"))
+        XCTAssertThrowsError(try svg("blue"))
+    }
+
     func testCenterImage() throws {
         let logoSvg =
             ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"##
-        let logo = try CenterImage(
-            svg: logoSvg, alpha: Data(repeating: 255, count: 1600), width: 40, height: 40)
         let text = "https://example.com/a-menu-with-a-logo-in-the-middle"
-        let qrCode = try QRCode(
-            text,
-            options: QRCode.Options(
-                errorCorrectionLevel: .high, autoCapitalizesDomain: false, image: logo))
-        XCTAssertTrue(qrCode.svg.contains("1d4ed8"))
-        XCTAssertEqual(try scan(qrCode, size: 600).text, text)
+        func svg(_ logo: CenterImage) throws -> String {
+            let qrCode = try QRCode(
+                text,
+                options: QRCode.Options(
+                    minErrorCorrectionLevel: .high, autoCapitalizesDomain: false, image: logo))
+            XCTAssertEqual(try scan(qrCode, size: 600).text, text)
+            return qrCode.svg
+        }
 
-        let linked = try CenterImage(
-            url: XCTUnwrap(URL(string: "https://example.com/logo.png")), width: 40, height: 40)
-        let withLink = try QRCode(
-            text, options: QRCode.Options(errorCorrectionLevel: .high, image: linked))
-        XCTAssertTrue(withLink.svg.contains("https://example.com/logo.png"))
+        XCTAssertTrue(try svg(CenterImage(svg: logoSvg)).contains("1d4ed8"))
+        let opaque = Data(repeating: 255, count: 1600)
+        let withAlpha = CenterImage(svg: logoSvg, alpha: opaque, width: 40, height: 40)
+        XCTAssertTrue(try svg(withAlpha).contains("1d4ed8"))
+        let url = try XCTUnwrap(URL(string: "https://example.com/logo.png"))
+        let linked = CenterImage(url: url, width: 40, height: 40)
+        XCTAssertTrue(try svg(linked).contains(url.absoluteString))
+
+        XCTAssertThrowsError(try svg(CenterImage(svg: "not an svg")))
+        XCTAssertThrowsError(try svg(CenterImage(svg: logoSvg, margin: 2)))
         XCTAssertThrowsError(
-            try CenterImage(svg: logoSvg, alpha: Data(count: 10), width: 40, height: 40))
+            try svg(CenterImage(svg: logoSvg, alpha: Data(count: 10), width: 40, height: 40)))
+    }
+
+    func testCenterImageFromPixelsKeepsItsColors() throws {
+        // Half see-through red, which Core Graphics stores premultiplied
+        let context = try XCTUnwrap(
+            CGContext(
+                data: nil, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 0.5))
+        context.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        let logo = try CenterImage(XCTUnwrap(context.makeImage()), maxSize: 0.3)
+        let qrCode = try QRCode(
+            "https://example.com/menu",
+            options: QRCode.Options(
+                minErrorCorrectionLevel: .high, autoCapitalizesDomain: false, image: logo))
+        XCTAssertTrue(qrCode.svg.contains("data:image/png;base64,"))
+        XCTAssertEqual(try scan(qrCode, size: 600).text, "https://example.com/menu")
+
+        // Half red over a light or a dark module leaves this much between the
+        // channels, and half of it had the color been premultiplied
+        let drawn = try rgba(png: qrCode.png(size: 601))
+        let middle = (300 * drawn.width + 300) * 4
+        let (red, green) = (Int(drawn.pixels[middle]), Int(drawn.pixels[middle + 1]))
+        XCTAssertEqual(Double(red - green), 128, accuracy: 3)
     }
 
     func testErrors() throws {

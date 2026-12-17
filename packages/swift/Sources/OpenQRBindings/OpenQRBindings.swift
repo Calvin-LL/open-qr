@@ -640,659 +640,14 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 
 
 /**
- * An image for the middle of a code, such as a logo. The modules it covers
- * are left out, and it is drawn only as large as the code can take and
- * still scan.
- */
-public protocol CenterImageProtocol: AnyObject, Sendable {
-    
-}
-/**
- * An image for the middle of a code, such as a logo. The modules it covers
- * are left out, and it is drawn only as large as the code can take and
- * still scan.
- */
-open class CenterImage: CenterImageProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_open_qr_ffi_fn_clone_centerimage(self.handle, $0) }
-    }
-    // No primary constructor declared for this class.
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_open_qr_ffi_fn_free_centerimage(handle, $0) }
-    }
-
-    
-    /**
-     * An image given as SVG markup, which is copied into the code's SVG, so
-     * `QrCode.png` draws it too. `alpha` is the image's alpha channel at
-     * `width` by `height` pixels, one byte a pixel, rows packed one after
-     * another. It decides which modules the image hides: those under its
-     * opaque pixels.
-     */
-public static func fromSvg(svg: String, alpha: Data, width: UInt16, height: UInt16)throws  -> CenterImage  {
-    return try  FfiConverterTypeCenterImage_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_centerimage_from_svg(
-        FfiConverterString.lower(svg),
-        FfiConverterData.lower(alpha),
-        FfiConverterUInt16.lower(width),
-        FfiConverterUInt16.lower(height),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * An image the code's SVG links to by URL, `width` by `height` pixels.
-     * Without `alpha` the whole rectangle hides the modules under it.
-     */
-public static func fromUrl(url: String, width: UInt16, height: UInt16, alpha: Data? = nil)throws  -> CenterImage  {
-    return try  FfiConverterTypeCenterImage_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_centerimage_from_url(
-        FfiConverterString.lower(url),
-        FfiConverterUInt16.lower(width),
-        FfiConverterUInt16.lower(height),
-        FfiConverterOptionData.lower(alpha),uniffiCallStatus
-    )
-})
-}
-    
-
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeCenterImage: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = CenterImage
-
-    public static func lift(_ handle: UInt64) throws -> CenterImage {
-        return CenterImage(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: CenterImage) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CenterImage {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: CenterImage, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeCenterImage_lift(_ handle: UInt64) throws -> CenterImage {
-    return try FfiConverterTypeCenterImage.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeCenterImage_lower(_ value: CenterImage) -> UInt64 {
-    return FfiConverterTypeCenterImage.lower(value)
-}
-
-
-
-
-
-
-/**
- * One generated QR code.
- */
-public protocol QrCodeProtocol: AnyObject, Sendable {
-    
-    /**
-     * How the message was encoded, for callers that want to show or check
-     * it.
-     */
-    func details()  -> QrCodeDetails
-    
-    /**
-     * The level the code ended up with, which is higher than the one asked
-     * for when the version had room to spare.
-     */
-    func errorCorrectionLevel()  -> ErrorCorrectionLevel
-    
-    /**
-     * The mask pattern, 0 to 7.
-     */
-    func maskPattern()  -> UInt8
-    
-    /**
-     * Number of modules along one side of the code, without the quiet zone.
-     */
-    func moduleCount()  -> UInt8
-    
-    /**
-     * The code as plain modules, dark or light, without the styling, the
-     * padding or the image: what to draw it from when neither the SVG nor
-     * the PNG fits.
-     */
-    func modules()  -> BitMatrix
-    
-    /**
-     * The code as a PNG of `size` by `size` pixels, 1 to 16384.
-     */
-    func png(size: UInt32) throws  -> Data
-    
-    /**
-     * The code as an SVG document in which one module is one unit.
-     */
-    func svg()  -> String
-    
-    /**
-     * The symbol version, 1 to 40.
-     */
-    func version()  -> UInt8
-    
-}
-/**
- * One generated QR code.
- */
-open class QrCode: QrCodeProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_open_qr_ffi_fn_clone_qrcode(self.handle, $0) }
-    }
-    /**
-     * Encodes `text` in the smallest code that holds it.
-     */
-public convenience init(text: String, options: QrOptions = QrOptions())throws  {
-    let handle =
-        try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcode_new(
-        FfiConverterString.lower(text),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-}
-    self.init(unsafeFromHandle: handle)
-}
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_open_qr_ffi_fn_free_qrcode(handle, $0) }
-    }
-
-    
-    /**
-     * Encodes arbitrary bytes.
-     */
-public static func fromBytes(bytes: Data, options: QrOptions = QrOptions())throws  -> QrCode  {
-    return try  FfiConverterTypeQrCode_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcode_from_bytes(
-        FfiConverterData.lower(bytes),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * Encodes hand-picked segments in the order given.
-     */
-public static func fromSegments(segments: [InputSegment], options: QrOptions = QrOptions())throws  -> QrCode  {
-    return try  FfiConverterTypeQrCode_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcode_from_segments(
-        FfiConverterSequenceTypeInputSegment.lower(segments),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-})
-}
-    
-
-    
-    /**
-     * How the message was encoded, for callers that want to show or check
-     * it.
-     */
-open func details() -> QrCodeDetails  {
-    return try!  FfiConverterTypeQrCodeDetails_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_details(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The level the code ended up with, which is higher than the one asked
-     * for when the version had room to spare.
-     */
-open func errorCorrectionLevel() -> ErrorCorrectionLevel  {
-    return try!  FfiConverterTypeErrorCorrectionLevel_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_error_correction_level(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The mask pattern, 0 to 7.
-     */
-open func maskPattern() -> UInt8  {
-    return try!  FfiConverterUInt8.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_mask_pattern(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * Number of modules along one side of the code, without the quiet zone.
-     */
-open func moduleCount() -> UInt8  {
-    return try!  FfiConverterUInt8.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_module_count(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The code as plain modules, dark or light, without the styling, the
-     * padding or the image: what to draw it from when neither the SVG nor
-     * the PNG fits.
-     */
-open func modules() -> BitMatrix  {
-    return try!  FfiConverterTypeBitMatrix_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_modules(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The code as a PNG of `size` by `size` pixels, 1 to 16384.
-     */
-open func png(size: UInt32)throws  -> Data  {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_png(
-            self.uniffiCloneHandle(),
-        FfiConverterUInt32.lower(size),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The code as an SVG document in which one module is one unit.
-     */
-open func svg() -> String  {
-    return try!  FfiConverterString.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_svg(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The symbol version, 1 to 40.
-     */
-open func version() -> UInt8  {
-    return try!  FfiConverterUInt8.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcode_version(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeQrCode: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = QrCode
-
-    public static func lift(_ handle: UInt64) throws -> QrCode {
-        return QrCode(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: QrCode) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCode {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: QrCode, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeQrCode_lift(_ handle: UInt64) throws -> QrCode {
-    return try FfiConverterTypeQrCode.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeQrCode_lower(_ value: QrCode) -> UInt64 {
-    return FfiConverterTypeQrCode.lower(value)
-}
-
-
-
-
-
-
-/**
- * One message spread over up to 16 QR codes of the same version with
- * Structured Append. Scanners that support it put the message back
- * together; the others read each code's own part.
- */
-public protocol QrCodeSequenceProtocol: AnyObject, Sendable {
-    
-    /**
-     * The parity byte every code carries, which identifies the message:
-     * every byte of it XORed together.
-     */
-    func parity()  -> UInt8
-    
-    /**
-     * The codes in the order scanners put them back together.
-     */
-    func symbols()  -> [QrCode]
-    
-}
-/**
- * One message spread over up to 16 QR codes of the same version with
- * Structured Append. Scanners that support it put the message back
- * together; the others read each code's own part.
- */
-open class QrCodeSequence: QrCodeSequenceProtocol, @unchecked Sendable {
-    fileprivate let handle: UInt64
-
-    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public struct NoHandle {
-        public init() {}
-    }
-
-    // TODO: We'd like this to be `private` but for Swifty reasons,
-    // we can't implement `FfiConverter` without making this `required` and we can't
-    // make it `required` without making it `public`.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    required public init(unsafeFromHandle handle: UInt64) {
-        self.handle = handle
-    }
-
-    // This constructor can be used to instantiate a fake object.
-    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
-    //
-    // - Warning:
-    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public init(noHandle: NoHandle) {
-        self.handle = 0
-    }
-
-#if swift(>=5.8)
-    @_documentation(visibility: private)
-#endif
-    public func uniffiCloneHandle() -> UInt64 {
-        return try! rustCall { uniffi_open_qr_ffi_fn_clone_qrcodesequence(self.handle, $0) }
-    }
-    /**
-     * Splits `text` over `symbol_count` codes, 1 to 16. Scanners decode
-     * each code by itself, so the text is only cut between characters.
-     */
-public convenience init(text: String, symbolCount: UInt8, options: QrOptions = QrOptions())throws  {
-    let handle =
-        try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcodesequence_new(
-        FfiConverterString.lower(text),
-        FfiConverterUInt8.lower(symbolCount),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-}
-    self.init(unsafeFromHandle: handle)
-}
-
-    deinit {
-        if handle == 0 {
-            // Mock objects have handle=0 don't try to free them
-            return
-        }
-
-        try! rustCall { uniffi_open_qr_ffi_fn_free_qrcodesequence(handle, $0) }
-    }
-
-    
-    /**
-     * Splits arbitrary bytes over `symbol_count` codes, 1 to 16.
-     */
-public static func fromBytes(bytes: Data, symbolCount: UInt8, options: QrOptions = QrOptions())throws  -> QrCodeSequence  {
-    return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_bytes(
-        FfiConverterData.lower(bytes),
-        FfiConverterUInt8.lower(symbolCount),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * Splits hand-picked segments over `symbol_count` codes, 1 to 16.
-     */
-public static func fromSegments(segments: [InputSegment], symbolCount: UInt8, options: QrOptions = QrOptions())throws  -> QrCodeSequence  {
-    return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_segments(
-        FfiConverterSequenceTypeInputSegment.lower(segments),
-        FfiConverterUInt8.lower(symbolCount),
-        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
-    )
-})
-}
-    
-
-    
-    /**
-     * The parity byte every code carries, which identifies the message:
-     * every byte of it XORed together.
-     */
-open func parity() -> UInt8  {
-    return try!  FfiConverterUInt8.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcodesequence_parity(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-    /**
-     * The codes in the order scanners put them back together.
-     */
-open func symbols() -> [QrCode]  {
-    return try!  FfiConverterSequenceTypeQrCode.lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_open_qr_ffi_fn_method_qrcodesequence_symbols(
-            self.uniffiCloneHandle(),uniffiCallStatus
-    )
-})
-}
-    
-
-    
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeQrCodeSequence: FfiConverter {
-    typealias FfiType = UInt64
-    typealias SwiftType = QrCodeSequence
-
-    public static func lift(_ handle: UInt64) throws -> QrCodeSequence {
-        return QrCodeSequence(unsafeFromHandle: handle)
-    }
-
-    public static func lower(_ value: QrCodeSequence) -> UInt64 {
-        return value.uniffiCloneHandle()
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCodeSequence {
-        let handle: UInt64 = try readInt(&buf)
-        return try lift(handle)
-    }
-
-    public static func write(_ value: QrCodeSequence, into buf: inout [UInt8]) {
-        writeInt(&buf, lower(value))
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeQrCodeSequence_lift(_ handle: UInt64) throws -> QrCodeSequence {
-    return try FfiConverterTypeQrCodeSequence.lift(handle)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeQrCodeSequence_lower(_ value: QrCodeSequence) -> UInt64 {
-    return FfiConverterTypeQrCodeSequence.lower(value)
-}
-
-
-
-
-
-
-/**
- * Finds and reads the QR codes in images. Loading the networks takes a
- * moment, so make one scanner and reuse it for every frame. It can be
- * shared between threads.
+ * Finds and reads the QR codes in images.
  */
 public protocol QrScannerProtocol: AnyObject, Sendable {
     
     /**
-     * Scans an image of 1 byte a pixel, such as the Y plane of a camera
-     * frame. Each row starts `row_stride` bytes after the one before it,
-     * which is `width` when rows have no padding. The last row may stop
-     * after its `width` pixels.
+     * Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
+     * after the one before it, and the last row may stop after its `width`
+     * pixels.
      */
     func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32, options: ScanOptions) throws  -> [ScannedCode]
     
@@ -1304,9 +659,7 @@ public protocol QrScannerProtocol: AnyObject, Sendable {
     
 }
 /**
- * Finds and reads the QR codes in images. Loading the networks takes a
- * moment, so make one scanner and reuse it for every frame. It can be
- * shared between threads.
+ * Finds and reads the QR codes in images.
  */
 open class QrScanner: QrScannerProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -1347,6 +700,9 @@ open class QrScanner: QrScannerProtocol, @unchecked Sendable {
     public func uniffiCloneHandle() -> UInt64 {
         return try! rustCall { uniffi_open_qr_ffi_fn_clone_scanner(self.handle, $0) }
     }
+    /**
+     * Loads the networks.
+     */
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
@@ -1370,12 +726,11 @@ public convenience init()throws  {
 
     
     /**
-     * Scans an image of 1 byte a pixel, such as the Y plane of a camera
-     * frame. Each row starts `row_stride` bytes after the one before it,
-     * which is `width` when rows have no padding. The last row may stop
-     * after its `width` pixels.
+     * Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
+     * after the one before it, and the last row may stop after its `width`
+     * pixels.
      */
-open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32, options: ScanOptions = ScanOptions())throws  -> [ScannedCode]  {
+open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt32, options: ScanOptions)throws  -> [ScannedCode]  {
     return try  FfiConverterSequenceTypeScannedCode.lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
         uniffiCallStatus in
     uniffi_open_qr_ffi_fn_method_scanner_scan_gray(
@@ -1393,7 +748,7 @@ open func scanGray(pixels: Data, width: UInt32, height: UInt32, rowStride: UInt3
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-open func scanRgba(pixels: Data, width: UInt32, height: UInt32, options: ScanOptions = ScanOptions())throws  -> [ScannedCode]  {
+open func scanRgba(pixels: Data, width: UInt32, height: UInt32, options: ScanOptions)throws  -> [ScannedCode]  {
     return try  FfiConverterSequenceTypeScannedCode.lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
         uniffiCallStatus in
     uniffi_open_qr_ffi_fn_method_scanner_scan_rgba(
@@ -1452,6 +807,67 @@ public func FfiConverterTypeQrScanner_lift(_ handle: UInt64) throws -> QrScanner
 }
 
 
+
+
+/**
+ * The alpha channel of an image, one byte a pixel, row by row.
+ */
+public struct AlphaChannel: Equatable, Hashable {
+    public var alpha: Data
+    public var width: UInt16
+    public var height: UInt16
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(alpha: Data, width: UInt16, height: UInt16) {
+        self.alpha = alpha
+        self.width = width
+        self.height = height
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AlphaChannel: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAlphaChannel: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AlphaChannel {
+        return
+            try AlphaChannel(
+                alpha: FfiConverterData.read(from: &buf), 
+                width: FfiConverterUInt16.read(from: &buf), 
+                height: FfiConverterUInt16.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AlphaChannel, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.alpha, into: &buf)
+        FfiConverterUInt16.write(value.width, into: &buf)
+        FfiConverterUInt16.write(value.height, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAlphaChannel_lift(_ buf: RustBuffer) throws -> AlphaChannel {
+    return try FfiConverterTypeAlphaChannel.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeAlphaChannel_lower(_ value: AlphaChannel) -> RustBuffer {
+    return FfiConverterTypeAlphaChannel.lower(value)
+}
 
 
 /**
@@ -1526,10 +942,153 @@ public func FfiConverterTypeBitMatrix_lift(_ buf: RustBuffer) throws -> BitMatri
 
 
 /**
+ * An image for the middle of a code, such as a logo.
+ */
+public struct CenterImage: Equatable, Hashable {
+    public var source: ImageSource
+    /**
+     * The widest the image may be, as a fraction of the code's width
+     * without its padding, 0 to 1.
+     */
+    public var maxSize: Float
+    /**
+     * Clear space on every side of the image, as a fraction of the code's
+     * width without its padding, 0 to 0.5.
+     */
+    public var margin: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(source: ImageSource, 
+        /**
+         * The widest the image may be, as a fraction of the code's width
+         * without its padding, 0 to 1.
+         */maxSize: Float, 
+        /**
+         * Clear space on every side of the image, as a fraction of the code's
+         * width without its padding, 0 to 0.5.
+         */margin: Float) {
+        self.source = source
+        self.maxSize = maxSize
+        self.margin = margin
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension CenterImage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCenterImage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> CenterImage {
+        return
+            try CenterImage(
+                source: FfiConverterTypeImageSource.read(from: &buf), 
+                maxSize: FfiConverterFloat.read(from: &buf), 
+                margin: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: CenterImage, into buf: inout [UInt8]) {
+        FfiConverterTypeImageSource.write(value.source, into: &buf)
+        FfiConverterFloat.write(value.maxSize, into: &buf)
+        FfiConverterFloat.write(value.margin, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCenterImage_lift(_ buf: RustBuffer) throws -> CenterImage {
+    return try FfiConverterTypeCenterImage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCenterImage_lower(_ value: CenterImage) -> RustBuffer {
+    return FfiConverterTypeCenterImage.lower(value)
+}
+
+
+/**
+ * The corners of a code in the scanned image, as the code itself is
+ * oriented.
+ */
+public struct Corners: Equatable, Hashable {
+    public var topLeft: Point
+    public var topRight: Point
+    public var bottomRight: Point
+    public var bottomLeft: Point
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(topLeft: Point, topRight: Point, bottomRight: Point, bottomLeft: Point) {
+        self.topLeft = topLeft
+        self.topRight = topRight
+        self.bottomRight = bottomRight
+        self.bottomLeft = bottomLeft
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Corners: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeCorners: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Corners {
+        return
+            try Corners(
+                topLeft: FfiConverterTypePoint.read(from: &buf), 
+                topRight: FfiConverterTypePoint.read(from: &buf), 
+                bottomRight: FfiConverterTypePoint.read(from: &buf), 
+                bottomLeft: FfiConverterTypePoint.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Corners, into buf: inout [UInt8]) {
+        FfiConverterTypePoint.write(value.topLeft, into: &buf)
+        FfiConverterTypePoint.write(value.topRight, into: &buf)
+        FfiConverterTypePoint.write(value.bottomRight, into: &buf)
+        FfiConverterTypePoint.write(value.bottomLeft, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeCorners_lift(_ buf: RustBuffer) throws -> Corners {
+    return try FfiConverterTypeCorners.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeCorners_lower(_ value: Corners) -> RustBuffer {
+    return FfiConverterTypeCorners.lower(value)
+}
+
+
+/**
  * One segment a message was encoded as.
  */
 public struct EncodedSegment: Equatable, Hashable {
-    public var mode: EncodedSegmentMode
+    public var mode: SegmentMode
     /**
      * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
      * the assignment number of an ECI, the application indicator of an AIM
@@ -1544,7 +1103,7 @@ public struct EncodedSegment: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(mode: EncodedSegmentMode, 
+    public init(mode: SegmentMode, 
         /**
          * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
          * the assignment number of an ECI, the application indicator of an AIM
@@ -1575,14 +1134,14 @@ public struct FfiConverterTypeEncodedSegment: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EncodedSegment {
         return
             try EncodedSegment(
-                mode: FfiConverterTypeEncodedSegmentMode.read(from: &buf), 
+                mode: FfiConverterTypeSegmentMode.read(from: &buf), 
                 text: FfiConverterString.read(from: &buf), 
                 bitCount: FfiConverterUInt16.read(from: &buf)
         )
     }
 
     public static func write(_ value: EncodedSegment, into buf: inout [UInt8]) {
-        FfiConverterTypeEncodedSegmentMode.write(value.mode, into: &buf)
+        FfiConverterTypeSegmentMode.write(value.mode, into: &buf)
         FfiConverterString.write(value.text, into: &buf)
         FfiConverterUInt16.write(value.bitCount, into: &buf)
     }
@@ -1662,31 +1221,71 @@ public func FfiConverterTypePoint_lift(_ buf: RustBuffer) throws -> Point {
 
 
 /**
- * What `QrCode.details` reports about a generated code.
+ * One generated QR code.
  */
-public struct QrCodeDetails: Equatable, Hashable {
+public struct QrCode: Equatable, Hashable {
+    /**
+     * The code as an SVG document in which one module is one unit.
+     */
+    public var svg: String
+    /**
+     * Width and height of the SVG in its own units.
+     */
+    public var svgSize: Float
+    /**
+     * The code as plain modules, without the styling, the padding or the
+     * image.
+     */
+    public var matrix: BitMatrix
+    /**
+     * The symbol version, 1 to 40.
+     */
+    public var version: UInt8
+    /**
+     * The level the code ended up with.
+     */
+    public var errorCorrectionLevel: ErrorCorrectionLevel
+    /**
+     * The mask pattern, 0 to 7.
+     */
+    public var maskPattern: UInt8
     /**
      * The segments the message was encoded as, in order.
      */
     public var segments: [EncodedSegment]
-    /**
-     * Width and height of the SVG in its own units, where a module is 1:
-     * the modules plus the padding on both sides.
-     */
-    public var svgSize: Float
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
-         * The segments the message was encoded as, in order.
-         */segments: [EncodedSegment], 
+         * The code as an SVG document in which one module is one unit.
+         */svg: String, 
         /**
-         * Width and height of the SVG in its own units, where a module is 1:
-         * the modules plus the padding on both sides.
-         */svgSize: Float) {
-        self.segments = segments
+         * Width and height of the SVG in its own units.
+         */svgSize: Float, 
+        /**
+         * The code as plain modules, without the styling, the padding or the
+         * image.
+         */matrix: BitMatrix, 
+        /**
+         * The symbol version, 1 to 40.
+         */version: UInt8, 
+        /**
+         * The level the code ended up with.
+         */errorCorrectionLevel: ErrorCorrectionLevel, 
+        /**
+         * The mask pattern, 0 to 7.
+         */maskPattern: UInt8, 
+        /**
+         * The segments the message was encoded as, in order.
+         */segments: [EncodedSegment]) {
+        self.svg = svg
         self.svgSize = svgSize
+        self.matrix = matrix
+        self.version = version
+        self.errorCorrectionLevel = errorCorrectionLevel
+        self.maskPattern = maskPattern
+        self.segments = segments
     }
 
     
@@ -1695,24 +1294,34 @@ public struct QrCodeDetails: Equatable, Hashable {
 }
 
 #if compiler(>=6)
-extension QrCodeDetails: Sendable {}
+extension QrCode: Sendable {}
 #endif
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public struct FfiConverterTypeQrCodeDetails: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCodeDetails {
+public struct FfiConverterTypeQrCode: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCode {
         return
-            try QrCodeDetails(
-                segments: FfiConverterSequenceTypeEncodedSegment.read(from: &buf), 
-                svgSize: FfiConverterFloat.read(from: &buf)
+            try QrCode(
+                svg: FfiConverterString.read(from: &buf), 
+                svgSize: FfiConverterFloat.read(from: &buf), 
+                matrix: FfiConverterTypeBitMatrix.read(from: &buf), 
+                version: FfiConverterUInt8.read(from: &buf), 
+                errorCorrectionLevel: FfiConverterTypeErrorCorrectionLevel.read(from: &buf), 
+                maskPattern: FfiConverterUInt8.read(from: &buf), 
+                segments: FfiConverterSequenceTypeEncodedSegment.read(from: &buf)
         )
     }
 
-    public static func write(_ value: QrCodeDetails, into buf: inout [UInt8]) {
-        FfiConverterSequenceTypeEncodedSegment.write(value.segments, into: &buf)
+    public static func write(_ value: QrCode, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.svg, into: &buf)
         FfiConverterFloat.write(value.svgSize, into: &buf)
+        FfiConverterTypeBitMatrix.write(value.matrix, into: &buf)
+        FfiConverterUInt8.write(value.version, into: &buf)
+        FfiConverterTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
+        FfiConverterUInt8.write(value.maskPattern, into: &buf)
+        FfiConverterSequenceTypeEncodedSegment.write(value.segments, into: &buf)
     }
 }
 
@@ -1720,35 +1329,95 @@ public struct FfiConverterTypeQrCodeDetails: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeQrCodeDetails_lift(_ buf: RustBuffer) throws -> QrCodeDetails {
-    return try FfiConverterTypeQrCodeDetails.lift(buf)
+public func FfiConverterTypeQrCode_lift(_ buf: RustBuffer) throws -> QrCode {
+    return try FfiConverterTypeQrCode.lift(buf)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-@Sendable public func FfiConverterTypeQrCodeDetails_lower(_ value: QrCodeDetails) -> RustBuffer {
-    return FfiConverterTypeQrCodeDetails.lower(value)
+@Sendable public func FfiConverterTypeQrCode_lower(_ value: QrCode) -> RustBuffer {
+    return FfiConverterTypeQrCode.lower(value)
 }
 
 
 /**
- * How to encode and draw a code. Every field has a default, so only the
- * ones that differ need to be given.
+ * One message spread over several QR codes with Structured Append.
  */
-public struct QrOptions {
+public struct QrCodeSequence: Equatable, Hashable {
     /**
-     * The lowest level the code may have. Left out, it is `Low`.
+     * The codes in the order scanners put them back together.
      */
-    public var errorCorrectionLevel: ErrorCorrectionLevel?
+    public var codes: [QrCode]
     /**
-     * Raise the error correction level as far as the chosen version has
-     * room for.
+     * Every byte of the message XORed together, which every code carries.
      */
+    public var parity: UInt8
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The codes in the order scanners put them back together.
+         */codes: [QrCode], 
+        /**
+         * Every byte of the message XORed together, which every code carries.
+         */parity: UInt8) {
+        self.codes = codes
+        self.parity = parity
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension QrCodeSequence: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeQrCodeSequence: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrCodeSequence {
+        return
+            try QrCodeSequence(
+                codes: FfiConverterSequenceTypeQrCode.read(from: &buf), 
+                parity: FfiConverterUInt8.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: QrCodeSequence, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeQrCode.write(value.codes, into: &buf)
+        FfiConverterUInt8.write(value.parity, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeQrCodeSequence_lift(_ buf: RustBuffer) throws -> QrCodeSequence {
+    return try FfiConverterTypeQrCodeSequence.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeQrCodeSequence_lower(_ value: QrCodeSequence) -> RustBuffer {
+    return FfiConverterTypeQrCodeSequence.lower(value)
+}
+
+
+/**
+ * How to encode and draw a code.
+ */
+public struct QrOptions: Equatable, Hashable {
+    public var minErrorCorrectionLevel: ErrorCorrectionLevel
     public var autoUpgradeErrorCorrectionLevel: Bool
     /**
-     * The smallest version to use, 1 to 40. Larger ones are used when the
-     * data needs the room.
+     * The smallest version to use, 1 to 40.
      */
     public var minVersion: UInt8
     /**
@@ -1756,129 +1425,35 @@ public struct QrOptions {
      * score is used.
      */
     public var maskPattern: UInt8?
-    /**
-     * Write the host of an `http` or `https` URL in upper case when that
-     * makes the code smaller or leaves room for a higher error correction
-     * level. The scheme, path, query and fragment are never changed.
-     */
     public var autoCapitalizeDomain: Bool
-    /**
-     * How text is split into segments. Left out, it is `Optimal`.
-     */
-    public var segmentation: Segmentation?
-    /**
-     * Write the bytes of text in another charset than UTF-8 when that
-     * makes the code smaller or leaves room for a higher error correction
-     * level, and declare the charset with an ECI. Off by default, because
-     * many readers ignore ECIs and show such text as garbage. Needs
-     * `Optimal` segmentation.
-     */
+    public var segmentation: Segmentation
     public var autoEci: Bool
-    /**
-     * Whether text may go in Kanji mode. Left out, it is `Auto`.
-     */
-    public var kanjiMode: KanjiMode?
-    /**
-     * Marks the message as GS1 or AIM formatted data. Readers then report
-     * a GS (0x1D) byte wherever the format has a field separator, so put
-     * that byte in the data where one belongs.
-     */
+    public var kanjiMode: KanjiMode
     public var fnc1: Fnc1?
     /**
-     * Makes the code one part of a message spread over several codes.
-     * `QrCodeSequence` splits a message and gives every code its own, so
-     * it ignores this.
+     * `generate_qr_code_sequence` gives every code its own and ignores
+     * this.
      */
     public var structuredAppend: StructuredAppend?
-    /**
-     * Left out, it is the `Rounded` style unchanged.
-     */
-    public var style: Style?
-    /**
-     * How the SVG is written.
-     */
-    public var svg: SvgOptions?
-    /**
-     * An image for the middle of the code.
-     */
+    public var style: Style
+    public var svg: SvgOptions
     public var image: CenterImage?
-    /**
-     * The widest the image may be, as a fraction of the code's width
-     * without its padding, 0 to 1. It is drawn smaller when the code would
-     * not scan otherwise.
-     */
-    public var maxImageSize: Float
-    /**
-     * Clear space on every side of the image, as a fraction of the code's
-     * width without its padding, 0 to 0.5.
-     */
-    public var imageMargin: Float
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
+    public init(minErrorCorrectionLevel: ErrorCorrectionLevel, autoUpgradeErrorCorrectionLevel: Bool, 
         /**
-         * The lowest level the code may have. Left out, it is `Low`.
-         */errorCorrectionLevel: ErrorCorrectionLevel? = nil, 
-        /**
-         * Raise the error correction level as far as the chosen version has
-         * room for.
-         */autoUpgradeErrorCorrectionLevel: Bool = true, 
-        /**
-         * The smallest version to use, 1 to 40. Larger ones are used when the
-         * data needs the room.
-         */minVersion: UInt8 = UInt8(1), 
+         * The smallest version to use, 1 to 40.
+         */minVersion: UInt8, 
         /**
          * The mask pattern, 0 to 7. Left out, the one with the lowest penalty
          * score is used.
-         */maskPattern: UInt8? = nil, 
+         */maskPattern: UInt8?, autoCapitalizeDomain: Bool, segmentation: Segmentation, autoEci: Bool, kanjiMode: KanjiMode, fnc1: Fnc1?, 
         /**
-         * Write the host of an `http` or `https` URL in upper case when that
-         * makes the code smaller or leaves room for a higher error correction
-         * level. The scheme, path, query and fragment are never changed.
-         */autoCapitalizeDomain: Bool = true, 
-        /**
-         * How text is split into segments. Left out, it is `Optimal`.
-         */segmentation: Segmentation? = nil, 
-        /**
-         * Write the bytes of text in another charset than UTF-8 when that
-         * makes the code smaller or leaves room for a higher error correction
-         * level, and declare the charset with an ECI. Off by default, because
-         * many readers ignore ECIs and show such text as garbage. Needs
-         * `Optimal` segmentation.
-         */autoEci: Bool = false, 
-        /**
-         * Whether text may go in Kanji mode. Left out, it is `Auto`.
-         */kanjiMode: KanjiMode? = nil, 
-        /**
-         * Marks the message as GS1 or AIM formatted data. Readers then report
-         * a GS (0x1D) byte wherever the format has a field separator, so put
-         * that byte in the data where one belongs.
-         */fnc1: Fnc1? = nil, 
-        /**
-         * Makes the code one part of a message spread over several codes.
-         * `QrCodeSequence` splits a message and gives every code its own, so
-         * it ignores this.
-         */structuredAppend: StructuredAppend? = nil, 
-        /**
-         * Left out, it is the `Rounded` style unchanged.
-         */style: Style? = nil, 
-        /**
-         * How the SVG is written.
-         */svg: SvgOptions? = nil, 
-        /**
-         * An image for the middle of the code.
-         */image: CenterImage? = nil, 
-        /**
-         * The widest the image may be, as a fraction of the code's width
-         * without its padding, 0 to 1. It is drawn smaller when the code would
-         * not scan otherwise.
-         */maxImageSize: Float = Float(1.0), 
-        /**
-         * Clear space on every side of the image, as a fraction of the code's
-         * width without its padding, 0 to 0.5.
-         */imageMargin: Float = Float(0.05)) {
-        self.errorCorrectionLevel = errorCorrectionLevel
+         * `generate_qr_code_sequence` gives every code its own and ignores
+         * this.
+         */structuredAppend: StructuredAppend?, style: Style, svg: SvgOptions, image: CenterImage?) {
+        self.minErrorCorrectionLevel = minErrorCorrectionLevel
         self.autoUpgradeErrorCorrectionLevel = autoUpgradeErrorCorrectionLevel
         self.minVersion = minVersion
         self.maskPattern = maskPattern
@@ -1891,8 +1466,6 @@ public struct QrOptions {
         self.style = style
         self.svg = svg
         self.image = image
-        self.maxImageSize = maxImageSize
-        self.imageMargin = imageMargin
     }
 
     
@@ -1911,40 +1484,36 @@ public struct FfiConverterTypeQrOptions: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrOptions {
         return
             try QrOptions(
-                errorCorrectionLevel: FfiConverterOptionTypeErrorCorrectionLevel.read(from: &buf), 
+                minErrorCorrectionLevel: FfiConverterTypeErrorCorrectionLevel.read(from: &buf), 
                 autoUpgradeErrorCorrectionLevel: FfiConverterBool.read(from: &buf), 
                 minVersion: FfiConverterUInt8.read(from: &buf), 
                 maskPattern: FfiConverterOptionUInt8.read(from: &buf), 
                 autoCapitalizeDomain: FfiConverterBool.read(from: &buf), 
-                segmentation: FfiConverterOptionTypeSegmentation.read(from: &buf), 
+                segmentation: FfiConverterTypeSegmentation.read(from: &buf), 
                 autoEci: FfiConverterBool.read(from: &buf), 
-                kanjiMode: FfiConverterOptionTypeKanjiMode.read(from: &buf), 
+                kanjiMode: FfiConverterTypeKanjiMode.read(from: &buf), 
                 fnc1: FfiConverterOptionTypeFnc1.read(from: &buf), 
                 structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf), 
-                style: FfiConverterOptionTypeStyle.read(from: &buf), 
-                svg: FfiConverterOptionTypeSvgOptions.read(from: &buf), 
-                image: FfiConverterOptionTypeCenterImage.read(from: &buf), 
-                maxImageSize: FfiConverterFloat.read(from: &buf), 
-                imageMargin: FfiConverterFloat.read(from: &buf)
+                style: FfiConverterTypeStyle.read(from: &buf), 
+                svg: FfiConverterTypeSvgOptions.read(from: &buf), 
+                image: FfiConverterOptionTypeCenterImage.read(from: &buf)
         )
     }
 
     public static func write(_ value: QrOptions, into buf: inout [UInt8]) {
-        FfiConverterOptionTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
+        FfiConverterTypeErrorCorrectionLevel.write(value.minErrorCorrectionLevel, into: &buf)
         FfiConverterBool.write(value.autoUpgradeErrorCorrectionLevel, into: &buf)
         FfiConverterUInt8.write(value.minVersion, into: &buf)
         FfiConverterOptionUInt8.write(value.maskPattern, into: &buf)
         FfiConverterBool.write(value.autoCapitalizeDomain, into: &buf)
-        FfiConverterOptionTypeSegmentation.write(value.segmentation, into: &buf)
+        FfiConverterTypeSegmentation.write(value.segmentation, into: &buf)
         FfiConverterBool.write(value.autoEci, into: &buf)
-        FfiConverterOptionTypeKanjiMode.write(value.kanjiMode, into: &buf)
+        FfiConverterTypeKanjiMode.write(value.kanjiMode, into: &buf)
         FfiConverterOptionTypeFnc1.write(value.fnc1, into: &buf)
         FfiConverterOptionTypeStructuredAppend.write(value.structuredAppend, into: &buf)
-        FfiConverterOptionTypeStyle.write(value.style, into: &buf)
-        FfiConverterOptionTypeSvgOptions.write(value.svg, into: &buf)
+        FfiConverterTypeStyle.write(value.style, into: &buf)
+        FfiConverterTypeSvgOptions.write(value.svg, into: &buf)
         FfiConverterOptionTypeCenterImage.write(value.image, into: &buf)
-        FfiConverterFloat.write(value.maxImageSize, into: &buf)
-        FfiConverterFloat.write(value.imageMargin, into: &buf)
     }
 }
 
@@ -1965,100 +1534,6 @@ public func FfiConverterTypeQrOptions_lift(_ buf: RustBuffer) throws -> QrOption
 
 
 /**
- * A `ShapeStyle` for the parts that come three to a code, the finders, or
- * sit near them.
- */
-public struct RotatingShapeStyle: Equatable, Hashable {
-    /**
-     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
-     */
-    public var color: String?
-    /**
-     * The corner radii, in modules.
-     */
-    public var topLeftRadius: Float?
-    public var topRightRadius: Float?
-    public var bottomRightRadius: Float?
-    public var bottomLeftRadius: Float?
-    /**
-     * Turn the shape with the corner of the code it is in, so that the
-     * same corner of every finder points outward.
-     */
-    public var rotate: Bool?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
-         */color: String? = nil, 
-        /**
-         * The corner radii, in modules.
-         */topLeftRadius: Float? = nil, topRightRadius: Float? = nil, bottomRightRadius: Float? = nil, bottomLeftRadius: Float? = nil, 
-        /**
-         * Turn the shape with the corner of the code it is in, so that the
-         * same corner of every finder points outward.
-         */rotate: Bool? = nil) {
-        self.color = color
-        self.topLeftRadius = topLeftRadius
-        self.topRightRadius = topRightRadius
-        self.bottomRightRadius = bottomRightRadius
-        self.bottomLeftRadius = bottomLeftRadius
-        self.rotate = rotate
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension RotatingShapeStyle: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeRotatingShapeStyle: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RotatingShapeStyle {
-        return
-            try RotatingShapeStyle(
-                color: FfiConverterOptionString.read(from: &buf), 
-                topLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
-                topRightRadius: FfiConverterOptionFloat.read(from: &buf), 
-                bottomRightRadius: FfiConverterOptionFloat.read(from: &buf), 
-                bottomLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
-                rotate: FfiConverterOptionBool.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: RotatingShapeStyle, into buf: inout [UInt8]) {
-        FfiConverterOptionString.write(value.color, into: &buf)
-        FfiConverterOptionFloat.write(value.topLeftRadius, into: &buf)
-        FfiConverterOptionFloat.write(value.topRightRadius, into: &buf)
-        FfiConverterOptionFloat.write(value.bottomRightRadius, into: &buf)
-        FfiConverterOptionFloat.write(value.bottomLeftRadius, into: &buf)
-        FfiConverterOptionBool.write(value.rotate, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeRotatingShapeStyle_lift(_ buf: RustBuffer) throws -> RotatingShapeStyle {
-    return try FfiConverterTypeRotatingShapeStyle.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeRotatingShapeStyle_lower(_ value: RotatingShapeStyle) -> RustBuffer {
-    return FfiConverterTypeRotatingShapeStyle.lower(value)
-}
-
-
-/**
  * What `ScanOptions.details` adds to a scanned code.
  */
 public struct ScanDetails: Equatable, Hashable {
@@ -2069,14 +1544,14 @@ public struct ScanDetails: Equatable, Hashable {
     /**
      * The modules as they were sampled from the image.
      */
-    public var modules: BitMatrix
+    public var matrix: BitMatrix
     /**
-     * What each module is for, row by row: 0 unset, 1 finder, 2 timing,
-     * 3 alignment, 4 format, 5 version, 6 dark module, 7 terminator,
-     * 8 padding, 9 error correction, 10 remainder, and 1000 plus its index
-     * in `segments` for the data of a segment.
+     * What each module is for, row by row: 1 finder, 2 timing, 3 alignment,
+     * 4 format, 5 version, 6 dark module, 7 terminator, 8 padding, 9 error
+     * correction, 10 remainder, and 1000 plus its index in `segments` for
+     * the data of a segment.
      */
-    public var moduleRoles: [UInt16]
+    public var roles: [UInt16]
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -2086,16 +1561,16 @@ public struct ScanDetails: Equatable, Hashable {
          */segments: [ScannedSegment], 
         /**
          * The modules as they were sampled from the image.
-         */modules: BitMatrix, 
+         */matrix: BitMatrix, 
         /**
-         * What each module is for, row by row: 0 unset, 1 finder, 2 timing,
-         * 3 alignment, 4 format, 5 version, 6 dark module, 7 terminator,
-         * 8 padding, 9 error correction, 10 remainder, and 1000 plus its index
-         * in `segments` for the data of a segment.
-         */moduleRoles: [UInt16]) {
+         * What each module is for, row by row: 1 finder, 2 timing, 3 alignment,
+         * 4 format, 5 version, 6 dark module, 7 terminator, 8 padding, 9 error
+         * correction, 10 remainder, and 1000 plus its index in `segments` for
+         * the data of a segment.
+         */roles: [UInt16]) {
         self.segments = segments
-        self.modules = modules
-        self.moduleRoles = moduleRoles
+        self.matrix = matrix
+        self.roles = roles
     }
 
     
@@ -2115,15 +1590,15 @@ public struct FfiConverterTypeScanDetails: FfiConverterRustBuffer {
         return
             try ScanDetails(
                 segments: FfiConverterSequenceTypeScannedSegment.read(from: &buf), 
-                modules: FfiConverterTypeBitMatrix.read(from: &buf), 
-                moduleRoles: FfiConverterSequenceUInt16.read(from: &buf)
+                matrix: FfiConverterTypeBitMatrix.read(from: &buf), 
+                roles: FfiConverterSequenceUInt16.read(from: &buf)
         )
     }
 
     public static func write(_ value: ScanDetails, into buf: inout [UInt8]) {
         FfiConverterSequenceTypeScannedSegment.write(value.segments, into: &buf)
-        FfiConverterTypeBitMatrix.write(value.modules, into: &buf)
-        FfiConverterSequenceUInt16.write(value.moduleRoles, into: &buf)
+        FfiConverterTypeBitMatrix.write(value.matrix, into: &buf)
+        FfiConverterSequenceUInt16.write(value.roles, into: &buf)
     }
 }
 
@@ -2144,32 +1619,21 @@ public func FfiConverterTypeScanDetails_lift(_ buf: RustBuffer) throws -> ScanDe
 
 
 /**
- * Settings for a single scan call. Every field has a default, so only the
- * ones that differ need to be given.
+ * Settings for a single scan call.
  */
 public struct ScanOptions: Equatable, Hashable {
+    public var effort: Effort
     /**
-     * How hard the scanner works before giving up on a frame. Left out, it
-     * is `High`.
-     */
-    public var effort: Effort?
-    /**
-     * Also report the segments and the sampled modules of every code,
-     * which most callers never look at.
+     * Also report the segments and the sampled modules of every code.
      */
     public var details: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
+    public init(effort: Effort, 
         /**
-         * How hard the scanner works before giving up on a frame. Left out, it
-         * is `High`.
-         */effort: Effort? = nil, 
-        /**
-         * Also report the segments and the sampled modules of every code,
-         * which most callers never look at.
-         */details: Bool = false) {
+         * Also report the segments and the sampled modules of every code.
+         */details: Bool) {
         self.effort = effort
         self.details = details
     }
@@ -2190,13 +1654,13 @@ public struct FfiConverterTypeScanOptions: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ScanOptions {
         return
             try ScanOptions(
-                effort: FfiConverterOptionTypeEffort.read(from: &buf), 
+                effort: FfiConverterTypeEffort.read(from: &buf), 
                 details: FfiConverterBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: ScanOptions, into buf: inout [UInt8]) {
-        FfiConverterOptionTypeEffort.write(value.effort, into: &buf)
+        FfiConverterTypeEffort.write(value.effort, into: &buf)
         FfiConverterBool.write(value.details, into: &buf)
     }
 }
@@ -2231,11 +1695,7 @@ public struct ScannedCode: Equatable, Hashable {
      * conversion.
      */
     public var bytes: Data
-    /**
-     * The four corners of the code in the image: top left, top right,
-     * bottom right, bottom left, as the code itself is oriented.
-     */
-    public var corners: [Point]
+    public var corners: Corners
     /**
      * The symbol version, 1 to 40.
      */
@@ -2243,7 +1703,7 @@ public struct ScannedCode: Equatable, Hashable {
     /**
      * The mask pattern, 0 to 7.
      */
-    public var mask: UInt8
+    public var maskPattern: UInt8
     public var errorCorrectionLevel: ErrorCorrectionLevel
     /**
      * Set when the code is one part of a message split over several codes.
@@ -2254,8 +1714,7 @@ public struct ScannedCode: Equatable, Hashable {
      */
     public var fnc1: Fnc1?
     /**
-     * The segments and the sampled modules, when `ScanOptions.details`
-     * asked for them.
+     * Set when `ScanOptions.details` asked for it.
      */
     public var details: ScanDetails?
 
@@ -2269,17 +1728,13 @@ public struct ScannedCode: Equatable, Hashable {
         /**
          * The message as the bytes the code holds, before any charset
          * conversion.
-         */bytes: Data, 
-        /**
-         * The four corners of the code in the image: top left, top right,
-         * bottom right, bottom left, as the code itself is oriented.
-         */corners: [Point], 
+         */bytes: Data, corners: Corners, 
         /**
          * The symbol version, 1 to 40.
          */version: UInt8, 
         /**
          * The mask pattern, 0 to 7.
-         */mask: UInt8, errorCorrectionLevel: ErrorCorrectionLevel, 
+         */maskPattern: UInt8, errorCorrectionLevel: ErrorCorrectionLevel, 
         /**
          * Set when the code is one part of a message split over several codes.
          */structuredAppend: StructuredAppend?, 
@@ -2287,14 +1742,13 @@ public struct ScannedCode: Equatable, Hashable {
          * Set when the code marks its message as GS1 or AIM formatted data.
          */fnc1: Fnc1?, 
         /**
-         * The segments and the sampled modules, when `ScanOptions.details`
-         * asked for them.
+         * Set when `ScanOptions.details` asked for it.
          */details: ScanDetails?) {
         self.text = text
         self.bytes = bytes
         self.corners = corners
         self.version = version
-        self.mask = mask
+        self.maskPattern = maskPattern
         self.errorCorrectionLevel = errorCorrectionLevel
         self.structuredAppend = structuredAppend
         self.fnc1 = fnc1
@@ -2319,9 +1773,9 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
             try ScannedCode(
                 text: FfiConverterString.read(from: &buf), 
                 bytes: FfiConverterData.read(from: &buf), 
-                corners: FfiConverterSequenceTypePoint.read(from: &buf), 
+                corners: FfiConverterTypeCorners.read(from: &buf), 
                 version: FfiConverterUInt8.read(from: &buf), 
-                mask: FfiConverterUInt8.read(from: &buf), 
+                maskPattern: FfiConverterUInt8.read(from: &buf), 
                 errorCorrectionLevel: FfiConverterTypeErrorCorrectionLevel.read(from: &buf), 
                 structuredAppend: FfiConverterOptionTypeStructuredAppend.read(from: &buf), 
                 fnc1: FfiConverterOptionTypeFnc1.read(from: &buf), 
@@ -2332,9 +1786,9 @@ public struct FfiConverterTypeScannedCode: FfiConverterRustBuffer {
     public static func write(_ value: ScannedCode, into buf: inout [UInt8]) {
         FfiConverterString.write(value.text, into: &buf)
         FfiConverterData.write(value.bytes, into: &buf)
-        FfiConverterSequenceTypePoint.write(value.corners, into: &buf)
+        FfiConverterTypeCorners.write(value.corners, into: &buf)
         FfiConverterUInt8.write(value.version, into: &buf)
-        FfiConverterUInt8.write(value.mask, into: &buf)
+        FfiConverterUInt8.write(value.maskPattern, into: &buf)
         FfiConverterTypeErrorCorrectionLevel.write(value.errorCorrectionLevel, into: &buf)
         FfiConverterOptionTypeStructuredAppend.write(value.structuredAppend, into: &buf)
         FfiConverterOptionTypeFnc1.write(value.fnc1, into: &buf)
@@ -2360,9 +1814,7 @@ public func FfiConverterTypeScannedCode_lift(_ buf: RustBuffer) throws -> Scanne
 
 /**
  * One stretch of a scanned code's data bit stream, from its mode indicator
- * to its last bit. The headers that carry no text (ECI, FNC1 and Structured
- * Append) are segments too, so together the segments cover every bit up to
- * the terminator.
+ * to its last bit.
  */
 public struct ScannedSegment: Equatable, Hashable {
     public var mode: SegmentMode
@@ -2476,27 +1928,41 @@ public struct ShapeStyle: Equatable, Hashable {
      */
     public var color: String?
     /**
-     * The corner radii, in modules.
+     * The radius of every corner without one of its own, in modules.
      */
+    public var radius: Float?
     public var topLeftRadius: Float?
     public var topRightRadius: Float?
     public var bottomRightRadius: Float?
     public var bottomLeftRadius: Float?
+    /**
+     * Turn the shape with the corner of the code it is in, so that the
+     * same corner of every finder points outward. Only the finders and the
+     * alignment patterns that are not in the middle have it.
+     */
+    public var rotate: Bool?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
          * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
-         */color: String? = nil, 
+         */color: String?, 
         /**
-         * The corner radii, in modules.
-         */topLeftRadius: Float? = nil, topRightRadius: Float? = nil, bottomRightRadius: Float? = nil, bottomLeftRadius: Float? = nil) {
+         * The radius of every corner without one of its own, in modules.
+         */radius: Float?, topLeftRadius: Float?, topRightRadius: Float?, bottomRightRadius: Float?, bottomLeftRadius: Float?, 
+        /**
+         * Turn the shape with the corner of the code it is in, so that the
+         * same corner of every finder points outward. Only the finders and the
+         * alignment patterns that are not in the middle have it.
+         */rotate: Bool?) {
         self.color = color
+        self.radius = radius
         self.topLeftRadius = topLeftRadius
         self.topRightRadius = topRightRadius
         self.bottomRightRadius = bottomRightRadius
         self.bottomLeftRadius = bottomLeftRadius
+        self.rotate = rotate
     }
 
     
@@ -2516,19 +1982,23 @@ public struct FfiConverterTypeShapeStyle: FfiConverterRustBuffer {
         return
             try ShapeStyle(
                 color: FfiConverterOptionString.read(from: &buf), 
+                radius: FfiConverterOptionFloat.read(from: &buf), 
                 topLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
                 topRightRadius: FfiConverterOptionFloat.read(from: &buf), 
                 bottomRightRadius: FfiConverterOptionFloat.read(from: &buf), 
-                bottomLeftRadius: FfiConverterOptionFloat.read(from: &buf)
+                bottomLeftRadius: FfiConverterOptionFloat.read(from: &buf), 
+                rotate: FfiConverterOptionBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: ShapeStyle, into buf: inout [UInt8]) {
         FfiConverterOptionString.write(value.color, into: &buf)
+        FfiConverterOptionFloat.write(value.radius, into: &buf)
         FfiConverterOptionFloat.write(value.topLeftRadius, into: &buf)
         FfiConverterOptionFloat.write(value.topRightRadius, into: &buf)
         FfiConverterOptionFloat.write(value.bottomRightRadius, into: &buf)
         FfiConverterOptionFloat.write(value.bottomLeftRadius, into: &buf)
+        FfiConverterOptionBool.write(value.rotate, into: &buf)
     }
 }
 
@@ -2561,8 +2031,7 @@ public struct StructuredAppend: Equatable, Hashable {
      */
     public var total: UInt8
     /**
-     * Every byte of the whole message XORed together, the same in every
-     * code of the sequence.
+     * Every byte of the whole message XORed together.
      */
     public var parity: UInt8
 
@@ -2576,8 +2045,7 @@ public struct StructuredAppend: Equatable, Hashable {
          * How many codes the sequence has, 1 to 16.
          */total: UInt8, 
         /**
-         * Every byte of the whole message XORed together, the same in every
-         * code of the sequence.
+         * Every byte of the whole message XORed together.
          */parity: UInt8) {
         self.index = index
         self.total = total
@@ -2634,26 +2102,23 @@ public func FfiConverterTypeStructuredAppend_lift(_ buf: RustBuffer) throws -> S
  * it.
  */
 public struct Style: Equatable, Hashable {
-    /**
-     * Left out, it is `Rounded`.
-     */
-    public var base: StyleBase?
+    public var base: StyleBase
     /**
      * The outer ring of the three finders.
      */
-    public var finderOuter: RotatingShapeStyle?
+    public var finderOuter: ShapeStyle?
     /**
      * The dot in the middle of the three finders.
      */
-    public var finderInner: RotatingShapeStyle?
+    public var finderInner: ShapeStyle?
     /**
      * The outer ring of the alignment patterns.
      */
-    public var alignmentOuter: RotatingShapeStyle?
+    public var alignmentOuter: ShapeStyle?
     /**
      * The dot in the middle of the alignment patterns.
      */
-    public var alignmentInner: RotatingShapeStyle?
+    public var alignmentInner: ShapeStyle?
     /**
      * The outer ring of the alignment pattern in the middle of the code.
      */
@@ -2677,35 +2142,32 @@ public struct Style: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(
-        /**
-         * Left out, it is `Rounded`.
-         */base: StyleBase? = nil, 
+    public init(base: StyleBase, 
         /**
          * The outer ring of the three finders.
-         */finderOuter: RotatingShapeStyle? = nil, 
+         */finderOuter: ShapeStyle?, 
         /**
          * The dot in the middle of the three finders.
-         */finderInner: RotatingShapeStyle? = nil, 
+         */finderInner: ShapeStyle?, 
         /**
          * The outer ring of the alignment patterns.
-         */alignmentOuter: RotatingShapeStyle? = nil, 
+         */alignmentOuter: ShapeStyle?, 
         /**
          * The dot in the middle of the alignment patterns.
-         */alignmentInner: RotatingShapeStyle? = nil, 
+         */alignmentInner: ShapeStyle?, 
         /**
          * The outer ring of the alignment pattern in the middle of the code.
-         */alignmentCenterOuter: ShapeStyle? = nil, 
+         */alignmentCenterOuter: ShapeStyle?, 
         /**
          * The dot of the alignment pattern in the middle of the code.
-         */alignmentCenterInner: ShapeStyle? = nil, modules: ShapeStyle? = nil, modulesNeighborStyle: ModuleNeighborStyle? = nil, background: ShapeStyle? = nil, 
+         */alignmentCenterInner: ShapeStyle?, modules: ShapeStyle?, modulesNeighborStyle: ModuleNeighborStyle?, background: ShapeStyle?, 
         /**
          * Modules of background around the code.
-         */backgroundPadding: Float? = nil, 
+         */backgroundPadding: Float?, 
         /**
          * Leave out the modules of the bottom right corner that a rounded
          * finder would have left out had there been one.
-         */roundBottomRight: Bool? = nil) {
+         */roundBottomRight: Bool?) {
         self.base = base
         self.finderOuter = finderOuter
         self.finderInner = finderInner
@@ -2736,11 +2198,11 @@ public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
     public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Style {
         return
             try Style(
-                base: FfiConverterOptionTypeStyleBase.read(from: &buf), 
-                finderOuter: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
-                finderInner: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
-                alignmentOuter: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
-                alignmentInner: FfiConverterOptionTypeRotatingShapeStyle.read(from: &buf), 
+                base: FfiConverterTypeStyleBase.read(from: &buf), 
+                finderOuter: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                finderInner: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                alignmentOuter: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
+                alignmentInner: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
                 alignmentCenterOuter: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
                 alignmentCenterInner: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
                 modules: FfiConverterOptionTypeShapeStyle.read(from: &buf), 
@@ -2752,11 +2214,11 @@ public struct FfiConverterTypeStyle: FfiConverterRustBuffer {
     }
 
     public static func write(_ value: Style, into buf: inout [UInt8]) {
-        FfiConverterOptionTypeStyleBase.write(value.base, into: &buf)
-        FfiConverterOptionTypeRotatingShapeStyle.write(value.finderOuter, into: &buf)
-        FfiConverterOptionTypeRotatingShapeStyle.write(value.finderInner, into: &buf)
-        FfiConverterOptionTypeRotatingShapeStyle.write(value.alignmentOuter, into: &buf)
-        FfiConverterOptionTypeRotatingShapeStyle.write(value.alignmentInner, into: &buf)
+        FfiConverterTypeStyleBase.write(value.base, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.finderOuter, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.finderInner, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.alignmentOuter, into: &buf)
+        FfiConverterOptionTypeShapeStyle.write(value.alignmentInner, into: &buf)
         FfiConverterOptionTypeShapeStyle.write(value.alignmentCenterOuter, into: &buf)
         FfiConverterOptionTypeShapeStyle.write(value.alignmentCenterInner, into: &buf)
         FfiConverterOptionTypeShapeStyle.write(value.modules, into: &buf)
@@ -2806,14 +2268,14 @@ public struct SvgOptions: Equatable, Hashable {
     public init(
         /**
          * Add a transparent overlay that names every part of the code.
-         */withOverlay: Bool = false, 
+         */withOverlay: Bool, 
         /**
          * Write the SVG without whitespace it does not need.
-         */minify: Bool = false, 
+         */minify: Bool, 
         /**
          * Leave out the fill and stroke of shapes drawn in the SVG defaults,
          * black fill and no stroke.
-         */assumeDefaultColors: Bool = false) {
+         */assumeDefaultColors: Bool) {
         self.withOverlay = withOverlay
         self.minify = minify
         self.assumeDefaultColors = assumeDefaultColors
@@ -2880,7 +2342,7 @@ public enum Effort: Equatable, Hashable {
      */
     case medium
     /**
-     * Maximum recall with every recovery pass enabled. This is the default.
+     * Maximum recall with every recovery pass enabled.
      */
     case high
 
@@ -2951,137 +2413,14 @@ public func FfiConverterTypeEffort_lift(_ buf: RustBuffer) throws -> Effort {
 
 
 /**
- * What a segment of a generated code holds.
- */
-
-public enum EncodedSegmentMode: Equatable, Hashable {
-    
-    case numeric
-    case alphanumeric
-    case byte
-    case kanji
-    case hanzi
-    case eci
-    case fnc1
-    case structuredAppend
-
-
-
-
-
-}
-
-#if compiler(>=6)
-extension EncodedSegmentMode: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeEncodedSegmentMode: FfiConverterRustBuffer {
-    typealias SwiftType = EncodedSegmentMode
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EncodedSegmentMode {
-        let variant: Int32 = try readInt(&buf)
-        switch variant {
-        
-        case 1: return .numeric
-        
-        case 2: return .alphanumeric
-        
-        case 3: return .byte
-        
-        case 4: return .kanji
-        
-        case 5: return .hanzi
-        
-        case 6: return .eci
-        
-        case 7: return .fnc1
-        
-        case 8: return .structuredAppend
-        
-        default: throw UniffiInternalError.unexpectedEnumCase
-        }
-    }
-
-    public static func write(_ value: EncodedSegmentMode, into buf: inout [UInt8]) {
-        switch value {
-        
-        
-        case .numeric:
-            writeInt(&buf, Int32(1))
-        
-        
-        case .alphanumeric:
-            writeInt(&buf, Int32(2))
-        
-        
-        case .byte:
-            writeInt(&buf, Int32(3))
-        
-        
-        case .kanji:
-            writeInt(&buf, Int32(4))
-        
-        
-        case .hanzi:
-            writeInt(&buf, Int32(5))
-        
-        
-        case .eci:
-            writeInt(&buf, Int32(6))
-        
-        
-        case .fnc1:
-            writeInt(&buf, Int32(7))
-        
-        
-        case .structuredAppend:
-            writeInt(&buf, Int32(8))
-        
-        }
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeEncodedSegmentMode_lift(_ buf: RustBuffer) throws -> EncodedSegmentMode {
-    return try FfiConverterTypeEncodedSegmentMode.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-@Sendable public func FfiConverterTypeEncodedSegmentMode_lower(_ value: EncodedSegmentMode) -> RustBuffer {
-    return FfiConverterTypeEncodedSegmentMode.lower(value)
-}
-
-
-
-/**
  * How much damage a code survives.
  */
 
 public enum ErrorCorrectionLevel: Equatable, Hashable {
     
-    /**
-     * 7% of the codewords can be restored.
-     */
     case low
-    /**
-     * 15% of the codewords can be restored.
-     */
     case medium
-    /**
-     * 25% of the codewords can be restored.
-     */
     case quartile
-    /**
-     * 30% of the codewords can be restored.
-     */
     case high
 
 
@@ -3237,49 +2576,126 @@ public func FfiConverterTypeFnc1_lift(_ buf: RustBuffer) throws -> Fnc1 {
 
 
 /**
+ * Where the image in the middle of a code comes from.
+ */
+
+public enum ImageSource: Equatable, Hashable {
+    
+    /**
+     * SVG markup, which is copied into the code's SVG. Without `alpha` it
+     * is rendered to learn where it is opaque.
+     */
+    case svg(svg: String, alpha: AlphaChannel?
+    )
+    /**
+     * Pixels of 4 bytes each: red, green, blue, then alpha, not
+     * premultiplied.
+     */
+    case rgba(pixels: Data, width: UInt16, height: UInt16
+    )
+    /**
+     * An image the code's SVG links to. Without `alpha` the whole rectangle
+     * hides the modules under it.
+     */
+    case url(url: String, width: UInt16, height: UInt16, alpha: Data?
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ImageSource: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeImageSource: FfiConverterRustBuffer {
+    typealias SwiftType = ImageSource
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ImageSource {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .svg(svg: try FfiConverterString.read(from: &buf), alpha: try FfiConverterOptionTypeAlphaChannel.read(from: &buf)
+        )
+        
+        case 2: return .rgba(pixels: try FfiConverterData.read(from: &buf), width: try FfiConverterUInt16.read(from: &buf), height: try FfiConverterUInt16.read(from: &buf)
+        )
+        
+        case 3: return .url(url: try FfiConverterString.read(from: &buf), width: try FfiConverterUInt16.read(from: &buf), height: try FfiConverterUInt16.read(from: &buf), alpha: try FfiConverterOptionData.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ImageSource, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .svg(svg,alpha):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(svg, into: &buf)
+            FfiConverterOptionTypeAlphaChannel.write(alpha, into: &buf)
+            
+        
+        case let .rgba(pixels,width,height):
+            writeInt(&buf, Int32(2))
+            FfiConverterData.write(pixels, into: &buf)
+            FfiConverterUInt16.write(width, into: &buf)
+            FfiConverterUInt16.write(height, into: &buf)
+            
+        
+        case let .url(url,width,height,alpha):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(url, into: &buf)
+            FfiConverterUInt16.write(width, into: &buf)
+            FfiConverterUInt16.write(height, into: &buf)
+            FfiConverterOptionData.write(alpha, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeImageSource_lift(_ buf: RustBuffer) throws -> ImageSource {
+    return try FfiConverterTypeImageSource.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeImageSource_lower(_ value: ImageSource) -> RustBuffer {
+    return FfiConverterTypeImageSource.lower(value)
+}
+
+
+
+/**
  * One hand-picked stretch of a message.
  */
 
 public enum InputSegment: Equatable, Hashable {
     
-    /**
-     * Text, split over the modes that make it smallest.
-     */
     case auto(text: String
     )
-    /**
-     * The digits 0 to 9.
-     */
     case numeric(text: String
     )
-    /**
-     * Digits, upper case letters, space and `$%*+-./:`.
-     */
     case alphanumeric(text: String
     )
-    /**
-     * Characters of JIS X 0208, which is most Japanese text.
-     */
     case kanji(text: String
     )
-    /**
-     * Characters of GB2312, which is most simplified Chinese text. The
-     * mode is a Chinese national extension (GB/T 18284), not part of the
-     * QR standard, and most readers outside China cannot read it.
-     */
     case hanzi(text: String
     )
-    /**
-     * Bytes as they are. Readers take them as UTF-8 when they are valid
-     * UTF-8, unless an `Eci` segment before them says otherwise.
-     */
     case byte(bytes: Data
     )
-    /**
-     * An Extended Channel Interpretation assignment number, 0 to 999999,
-     * naming the character set of the `Byte` segments after it, for
-     * example 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
-     */
     case eci(assignmentNumber: UInt32
     )
 
@@ -3388,8 +2804,7 @@ public func FfiConverterTypeInputSegment_lift(_ buf: RustBuffer) throws -> Input
 
 
 /**
- * Whether text may use Kanji mode, which holds a kanji or kana in 13 bits
- * where UTF-8 bytes take 24.
+ * Whether text may use Kanji mode.
  */
 
 public enum KanjiMode: Equatable, Hashable {
@@ -3399,8 +2814,7 @@ public enum KanjiMode: Equatable, Hashable {
      */
     case auto
     /**
-     * Japanese text as UTF-8 bytes. The code is larger, but some readers
-     * get Kanji mode wrong. A `Kanji` segment still works.
+     * Japanese text as UTF-8 bytes.
      */
     case never
 
@@ -3664,7 +3078,92 @@ public func FfiConverterTypeOpenQrError_lift(_ buf: RustBuffer) throws -> OpenQr
 
 
 /**
- * What a stretch of a code's data bit stream holds.
+ * The message of a code.
+ */
+
+public enum QrData: Equatable, Hashable {
+    
+    case text(text: String
+    )
+    case bytes(bytes: Data
+    )
+    case segments(segments: [InputSegment]
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension QrData: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeQrData: FfiConverterRustBuffer {
+    typealias SwiftType = QrData
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> QrData {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .text(text: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .bytes(bytes: try FfiConverterData.read(from: &buf)
+        )
+        
+        case 3: return .segments(segments: try FfiConverterSequenceTypeInputSegment.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: QrData, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .text(text):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(text, into: &buf)
+            
+        
+        case let .bytes(bytes):
+            writeInt(&buf, Int32(2))
+            FfiConverterData.write(bytes, into: &buf)
+            
+        
+        case let .segments(segments):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceTypeInputSegment.write(segments, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeQrData_lift(_ buf: RustBuffer) throws -> QrData {
+    return try FfiConverterTypeQrData.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeQrData_lower(_ value: QrData) -> RustBuffer {
+    return FfiConverterTypeQrData.lower(value)
+}
+
+
+
+/**
+ * What a segment of a code's data holds.
  */
 
 public enum SegmentMode: Equatable, Hashable {
@@ -3675,8 +3174,7 @@ public enum SegmentMode: Equatable, Hashable {
     case kanji
     case hanzi
     case eci
-    case fnc1FirstPosition
-    case fnc1SecondPosition
+    case fnc1
     case structuredAppend
 
 
@@ -3711,11 +3209,9 @@ public struct FfiConverterTypeSegmentMode: FfiConverterRustBuffer {
         
         case 6: return .eci
         
-        case 7: return .fnc1FirstPosition
+        case 7: return .fnc1
         
-        case 8: return .fnc1SecondPosition
-        
-        case 9: return .structuredAppend
+        case 8: return .structuredAppend
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -3749,16 +3245,12 @@ public struct FfiConverterTypeSegmentMode: FfiConverterRustBuffer {
             writeInt(&buf, Int32(6))
         
         
-        case .fnc1FirstPosition:
+        case .fnc1:
             writeInt(&buf, Int32(7))
         
         
-        case .fnc1SecondPosition:
-            writeInt(&buf, Int32(8))
-        
-        
         case .structuredAppend:
-            writeInt(&buf, Int32(9))
+            writeInt(&buf, Int32(8))
         
         }
     }
@@ -4079,6 +3571,30 @@ fileprivate struct FfiConverterOptionData: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeAlphaChannel: FfiConverterRustBuffer {
+    typealias SwiftType = AlphaChannel?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAlphaChannel.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAlphaChannel.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeCenterImage: FfiConverterRustBuffer {
     typealias SwiftType = CenterImage?
 
@@ -4095,30 +3611,6 @@ fileprivate struct FfiConverterOptionTypeCenterImage: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeCenterImage.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeRotatingShapeStyle: FfiConverterRustBuffer {
-    typealias SwiftType = RotatingShapeStyle?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeRotatingShapeStyle.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeRotatingShapeStyle.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -4199,102 +3691,6 @@ fileprivate struct FfiConverterOptionTypeStructuredAppend: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeStyle: FfiConverterRustBuffer {
-    typealias SwiftType = Style?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeStyle.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeStyle.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeSvgOptions: FfiConverterRustBuffer {
-    typealias SwiftType = SvgOptions?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeSvgOptions.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeSvgOptions.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeEffort: FfiConverterRustBuffer {
-    typealias SwiftType = Effort?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeEffort.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeEffort.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeErrorCorrectionLevel: FfiConverterRustBuffer {
-    typealias SwiftType = ErrorCorrectionLevel?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeErrorCorrectionLevel.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeErrorCorrectionLevel.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeFnc1: FfiConverterRustBuffer {
     typealias SwiftType = Fnc1?
 
@@ -4319,30 +3715,6 @@ fileprivate struct FfiConverterOptionTypeFnc1: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterOptionTypeKanjiMode: FfiConverterRustBuffer {
-    typealias SwiftType = KanjiMode?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeKanjiMode.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeKanjiMode.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterOptionTypeModuleNeighborStyle: FfiConverterRustBuffer {
     typealias SwiftType = ModuleNeighborStyle?
 
@@ -4359,54 +3731,6 @@ fileprivate struct FfiConverterOptionTypeModuleNeighborStyle: FfiConverterRustBu
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeModuleNeighborStyle.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeSegmentation: FfiConverterRustBuffer {
-    typealias SwiftType = Segmentation?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeSegmentation.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeSegmentation.read(from: &buf)
-        default: throw UniffiInternalError.unexpectedOptionalTag
-        }
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-fileprivate struct FfiConverterOptionTypeStyleBase: FfiConverterRustBuffer {
-    typealias SwiftType = StyleBase?
-
-    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
-        guard let value = value else {
-            writeInt(&buf, Int8(0))
-            return
-        }
-        writeInt(&buf, Int8(1))
-        FfiConverterTypeStyleBase.write(value, into: &buf)
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
-        switch try readInt(&buf) as Int8 {
-        case 0: return nil
-        case 1: return try FfiConverterTypeStyleBase.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -4440,31 +3764,6 @@ fileprivate struct FfiConverterSequenceUInt16: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer {
-    typealias SwiftType = [QrCode]
-
-    public static func write(_ value: [QrCode], into buf: inout [UInt8]) {
-        let len = Int32(value.count)
-        writeInt(&buf, len)
-        for item in value {
-            FfiConverterTypeQrCode.write(item, into: &buf)
-        }
-    }
-
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [QrCode] {
-        let len: Int32 = try readInt(&buf)
-        var seq = [QrCode]()
-        seq.reserveCapacity(Int(len))
-        for _ in 0 ..< len {
-            seq.append(try FfiConverterTypeQrCode.read(from: &buf))
-        }
-        return seq
-    }
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
 fileprivate struct FfiConverterSequenceTypeEncodedSegment: FfiConverterRustBuffer {
     typealias SwiftType = [EncodedSegment]
 
@@ -4490,23 +3789,23 @@ fileprivate struct FfiConverterSequenceTypeEncodedSegment: FfiConverterRustBuffe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterSequenceTypePoint: FfiConverterRustBuffer {
-    typealias SwiftType = [Point]
+fileprivate struct FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer {
+    typealias SwiftType = [QrCode]
 
-    public static func write(_ value: [Point], into buf: inout [UInt8]) {
+    public static func write(_ value: [QrCode], into buf: inout [UInt8]) {
         let len = Int32(value.count)
         writeInt(&buf, len)
         for item in value {
-            FfiConverterTypePoint.write(item, into: &buf)
+            FfiConverterTypeQrCode.write(item, into: &buf)
         }
     }
 
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [Point] {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [QrCode] {
         let len: Int32 = try readInt(&buf)
-        var seq = [Point]()
+        var seq = [QrCode]()
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
-            seq.append(try FfiConverterTypePoint.read(from: &buf))
+            seq.append(try FfiConverterTypeQrCode.read(from: &buf))
         }
         return seq
     }
@@ -4586,6 +3885,43 @@ fileprivate struct FfiConverterSequenceTypeInputSegment: FfiConverterRustBuffer 
         return seq
     }
 }
+/**
+ * Encodes `data` in the smallest code that holds it.
+ */
+public func generateQrCode(data: QrData, options: QrOptions)throws  -> QrCode  {
+    return try  FfiConverterTypeQrCode_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
+        uniffiCallStatus in
+    uniffi_open_qr_ffi_fn_func_generate_qr_code(
+        FfiConverterTypeQrData_lower(data),
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
+    )
+})
+}
+/**
+ * Splits `data` over `count` codes, 1 to 16, of the same version.
+ */
+public func generateQrCodeSequence(data: QrData, count: UInt8, options: QrOptions)throws  -> QrCodeSequence  {
+    return try  FfiConverterTypeQrCodeSequence_lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
+        uniffiCallStatus in
+    uniffi_open_qr_ffi_fn_func_generate_qr_code_sequence(
+        FfiConverterTypeQrData_lower(data),
+        FfiConverterUInt8.lower(count),
+        FfiConverterTypeQrOptions_lower(options),uniffiCallStatus
+    )
+})
+}
+/**
+ * The SVG of a code as a PNG of `size` by `size` pixels, 1 to 16384.
+ */
+public func svgToPng(svg: String, size: UInt32)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeOpenQrError_lift) {
+        uniffiCallStatus in
+    uniffi_open_qr_ffi_fn_func_svg_to_png(
+        FfiConverterString.lower(svg),
+        FfiConverterUInt32.lower(size),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -4602,67 +3938,22 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_details() != 46292) {
+    if (uniffi_open_qr_ffi_checksum_func_generate_qr_code() != 28979) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_error_correction_level() != 15308) {
+    if (uniffi_open_qr_ffi_checksum_func_generate_qr_code_sequence() != 53568) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_mask_pattern() != 5920) {
+    if (uniffi_open_qr_ffi_checksum_func_svg_to_png() != 8811) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_module_count() != 54979) {
+    if (uniffi_open_qr_ffi_checksum_method_scanner_scan_gray() != 53427) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_modules() != 14930) {
+    if (uniffi_open_qr_ffi_checksum_method_scanner_scan_rgba() != 5972) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_png() != 7103) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_svg() != 53686) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_qrcode_version() != 54480) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_qrcodesequence_parity() != 52802) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_qrcodesequence_symbols() != 58457) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_scanner_scan_gray() != 46820) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_method_scanner_scan_rgba() != 60444) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_centerimage_from_svg() != 21989) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_centerimage_from_url() != 53579) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcode_from_bytes() != 40336) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcode_from_segments() != 36020) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcode_new() != 38562) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_bytes() != 39887) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_segments() != 58135) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_new() != 28472) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_open_qr_ffi_checksum_constructor_scanner_new() != 37268) {
+    if (uniffi_open_qr_ffi_checksum_constructor_scanner_new() != 31196) {
         return InitializationResult.apiChecksumMismatch
     }
 
