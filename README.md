@@ -94,41 +94,47 @@ By default, Open QR may [uppercase a URL host](#why-the-codes-are-smaller) to re
 ### Rust
 
 ```rust
-use open_qr::generate::{GenerateQrCodeInput, InputData, QrCode};
+use open_qr::generate::{ErrorCorrectionLevel, QrCode};
 
-let input = GenerateQrCodeInput::new(InputData::text("https://example.com/menu"));
-let qr_code = QrCode::new(&input, None)?;
+let qr_code = QrCode::new("https://example.com/menu")?;
 std::fs::write("menu.svg", qr_code.svg())?;
-std::fs::write("menu.png", qr_code.to_png(Some(512)))?;
-let dark = qr_code.modules().get(0, 0);
+std::fs::write("menu.png", qr_code.to_png(512)?)?;
+let dark = qr_code.matrix().get(0, 0);
+
+let sturdy = QrCode::builder("https://example.com/menu")
+    .min_error_correction_level(ErrorCorrectionLevel::High)
+    .build()?;
 ```
 
 ### JavaScript
 
 ```js
-import { init, generateQrCode } from "open-qr/generate";
+import { Generator } from "open-qr/generate";
 
-await init();
-const qrCode = generateQrCode("https://example.com/menu");
-const { svg, bitMatrix, version } = qrCode;
+const generator = await Generator.load();
+const qrCode = generator.generate("https://example.com/menu");
+const { svg, matrix, version } = qrCode;
 const png = qrCode.toPng(512); // a Uint8Array
-const dark = bitMatrix.data[0] === 1;
+const dark = matrix.data[0] === 1;
+
+const sturdy = generator.generate("https://example.com/menu", { minErrorCorrectionLevel: "high" });
 ```
 
-The message is a string, a `Uint8Array` or an array of segments, and options go in a second argument, such as `generateQrCode(text, { errorCorrectionLevel: "high" })`. `bitMatrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "open-qr"`.
+The message is a string, a `Uint8Array` or an array of segments. `matrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "open-qr"`.
 
-The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `open-qr/generate.wasm` yourself, pass a URL or bytes to `init`.
+The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `open-qr/generate.wasm` yourself, pass its URL or bytes to `Generator.load`.
 
 ### Python
 
 ```python
-from pathlib import Path
 import oqr
 
 qr = oqr.QrCode("https://example.com/menu")
-Path("menu.svg").write_text(qr.svg, encoding="utf-8")
-Path("menu.png").write_bytes(qr.png(512))
+qr.save("menu.svg")
+qr.save("menu.png", size=512)
 dark = qr.matrix.is_dark(0, 0)
+
+sturdy = oqr.QrCode("https://example.com/menu", min_error_correction_level="high")
 ```
 
 ### Kotlin
@@ -140,6 +146,10 @@ val qr = QrCode("https://example.com/menu")
 val svg = qr.svg
 val png = qr.png(512)
 val dark = qr.matrix[0, 0]
+
+val sturdy = QrCode("https://example.com/menu") {
+    minErrorCorrectionLevel = ErrorCorrectionLevel.HIGH
+}
 ```
 
 ### Swift
@@ -151,13 +161,16 @@ let qr = try QRCode("https://example.com/menu")
 let svg = qr.svg
 let png = try qr.png(size: 512)
 let dark = qr.matrix[0, 0]
+
+let sturdy = try QRCode(
+    "https://example.com/menu", options: QRCode.Options(minErrorCorrectionLevel: .high))
 ```
 
 ### Outputs and details
 
 Every generated code comes as an SVG, a PNG or a bit matrix: the plain modules, dark or light, for drawing the code your own way. It also reports its version, error correction level and mask pattern.
 
-How the message was encoded is on request. In Python, Kotlin and Swift, `details` on the code has its segments and the size of the SVG. In JavaScript, pass `details: true` in the options of `generateQrCode` or `generateQrCodeSequence`, and each code has `details` with its `segments`, `svgSize`, `statistics` and `rects` (where every finder, module and image sits in the SVG).
+In Rust, Python, Kotlin and Swift, a code also has the `segments` its message was encoded as and the size of its SVG. In JavaScript, pass `details: true` in the options, and each code has `details` with its `segments`, `svgSize`, `statistics` and `rects` (where every finder, module and image sits in the SVG).
 
 ### Splitting a message over several codes
 
@@ -165,8 +178,8 @@ Structured Append spreads one message over up to 16 codes of the same version. E
 
 | Language   | Three codes for one message                             |
 | ---------- | ------------------------------------------------------- |
-| Rust       | `QrCodeSequence::new(&input, 3, None)?.symbols()`       |
-| JavaScript | `generateQrCodeSequence(text, 3)`                       |
+| Rust       | `QrCodeSequence::new(text, 3)?.codes()`                 |
+| JavaScript | `generator.generateSequence(text, 3)`                   |
 | Python     | `oqr.QrCodeSequence(text, 3)`                           |
 | Kotlin     | `QrCodeSequence(text, 3)`                               |
 | Swift      | `try QRCodeSequence(text, count: 3)`                    |
@@ -203,67 +216,60 @@ function onFrame(videoElement) {
 
 ### Putting an image in the middle
 
-A center image hides the modules under its opaque pixels. Open QR draws it only as large as the code can take and still scan, so raise the error correction level to leave it more room. Along with the image, pass its alpha channel at the stated width and height, one byte per pixel.
+A center image hides the modules under its opaque pixels. Open QR draws it only as large as the code can take and still scan, so raise the error correction level to leave it more room. A small code at a low level may have no room, and then the image is left out.
 
-| Language   | Image from SVG markup                                                                                                 |
-| ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Rust       | `QrCode::new(&input, Some(&ImageData::new_svg(svg, &alpha, width, height)))` with `input.image` set                   |
-| JavaScript | `generateQrCode(text, { image: { svg, alpha, width, height } })`                                                      |
-| Python     | `oqr.QrCode(text, image=oqr.CenterImage.from_svg(svg, alpha, width, height))`                                         |
-| Kotlin     | `QrCode(text, QrOptions(image = CenterImage.fromSvg(svg, alpha, width, height)))`                                     |
-| Swift      | `try QRCode(text, options: QRCode.Options(image: CenterImage(svg: svg, alpha: alpha, width: width, height: height)))` |
+| Language   | Image from SVG markup                                                             | Image from pixels                                                  |
+| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Rust       | `QrCode::builder(text).image(CenterImage::from_svg(svg)?).build()`                | `CenterImage::from_rgba(&rgba, width, height)?`                    |
+| JavaScript | `generator.generate(text, { image: { svg } })`                                    | `{ pixels: imageData }`                                            |
+| Python     | `oqr.QrCode(text, image=oqr.CenterImage.from_svg(svg))`                           | `oqr.QrCode(text, image=image)` with a Pillow image or NumPy array |
+| Kotlin     | `QrCode(text) { image = CenterImage.fromSvg(svg) }`                               | `CenterImage.fromBitmap(bitmap)`                                   |
+| Swift      | `try QRCode(text, options: QRCode.Options(image: CenterImage(svg: svg)))`         | `try CenterImage(cgImage)`                                         |
 
-Every language can also link the image by URL instead of inlining SVG.
+The SVG is rendered once to find its opaque parts. That rendering has no fonts, so convert text to paths, or pass the alpha channel yourself. Every language can also link the image by URL instead of inlining it. A maximum size and a margin, both fractions of the code's width, belong to the image: `maxSize` and `margin`, or `max_size` in Rust and Python.
 
 ### Styling
 
 The default style uses rounded finders and modules on a white background with 1.5 modules of padding. The square style uses black square modules and a four-module quiet zone.
 
-| Language   | Square style                                        |
-| ---------- | --------------------------------------------------- |
-| Rust       | `input.style = Style::square();` on a mutable input |
-| JavaScript | `style: { base: "square" }`                         |
-| Python     | `oqr.QrCode(text, style=oqr.Style(base=oqr.StyleBase.SQUARE))` |
-| Kotlin     | `QrOptions(style = Style(base = StyleBase.SQUARE))` |
-| Swift      | `QRCode.Options(style: QRCode.Style(base: .square))` |
+| Language   | Square style                                                    |
+| ---------- | --------------------------------------------------------------- |
+| Rust       | `QrCode::builder(text).style(Style::square()).build()`          |
+| JavaScript | `generator.generate(text, { style: { base: "square" } })`       |
+| Python     | `oqr.QrCode(text, style="square")`                              |
+| Kotlin     | `QrCode(text) { style(StyleBase.SQUARE) }`                      |
+| Swift      | `try QRCode(text, options: QRCode.Options(style: .square))`     |
 
-A style names a base and only what it changes: omitted colors and corner radii inherit from the base style.
+A style names a base and only what it changes: omitted colors and corner radii inherit from the base style. `radius` rounds every corner, and `topLeftRadius` and its siblings set one.
 
 ```js
 // the default rounded style, with blue modules
-generateQrCode("hello", { style: { modules: { color: "#1d4ed8" } } });
+generator.generate("hello", { style: { modules: { color: "#1d4ed8" } } });
 // a plain square code with rounded finders
-const radius = {
-  topLeftRadius: 2.8,
-  topRightRadius: 2.8,
-  bottomRightRadius: 2.8,
-  bottomLeftRadius: 2.8,
-};
-generateQrCode("hello", { style: { base: "square", finderOuter: radius } });
+generator.generate("hello", { style: { base: "square", finderOuter: { radius: 2.8 } } });
 ```
 
 The other languages take the same shape.
 
-| Language | Default style with blue modules |
-| -------- | ------------------------------- |
-| Python   | `oqr.Style(modules=oqr.ShapeStyle(color="#1d4ed8"))` |
-| Kotlin   | `Style(modules = ShapeStyle(color = "#1d4ed8"))` |
+| Language | Default style with blue modules                              |
+| -------- | ------------------------------------------------------------ |
+| Python   | `oqr.Style(modules=oqr.ShapeStyle(color="#1d4ed8"))`         |
+| Kotlin   | `Style { modules { color = "#1d4ed8" } }`                    |
 | Swift    | `QRCode.Style(modules: QRCode.ShapeStyle(color: "#1d4ed8"))` |
 
-In Rust, build the style from a `StyleInput`.
+In Rust, change a `Style` directly, or use `StyleOverrides` to name only the differences.
 
 ```rust
-use open_qr::generate::{Color, GenerateQrCodeInput, InputData, ShapeStylingOverrides, StyleInput};
+use open_qr::generate::{Color, QrCode, ShapeStyleOverrides, StyleOverrides};
 
-let mut input = GenerateQrCodeInput::new(InputData::text("hello"));
-input.style = StyleInput {
-    modules: Some(ShapeStylingOverrides {
+let blue = StyleOverrides {
+    modules: Some(ShapeStyleOverrides {
         color: Some(Color::from_hex("#1d4ed8")?),
         ..Default::default()
     }),
     ..Default::default()
-}
-.into();
+};
+let qr_code = QrCode::builder("hello").style(blue).build()?;
 ```
 
 ## Why the codes are smaller
@@ -274,7 +280,7 @@ A QR code grows in steps called versions, from 21 modules a side (version 1) to 
 
 **Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries `https://EXAMPLE.COM/your/Path`, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://example.com` goes from 25 modules a side to 21 this way. See [how to preserve the original case](#generating-qr-codes).
 
-By default, Open QR starts at error correction level L and raises it as far as the selected version allows. Set `autoUpgradeErrorCorrectionLevel` to `false` to keep the requested level.
+By default, Open QR starts at error correction level L and raises it as far as the selected version allows. Set `autoUpgradeErrorCorrectionLevel` (`autoUpgradesErrorCorrectionLevel` in Swift, `auto_upgrade_error_correction_level` in Rust and Python) to `false` to keep the requested level.
 
 ## Generator benchmark
 
@@ -321,18 +327,20 @@ For each case, the benchmark rendered both the default and the text-as-given enc
 #### Rust
 
 ```rust
-use open_qr::scan::{ScanOptions, Scanner};
+use open_qr::scan::{Effort, GrayImage, RgbaImage, ScanOptions, Scanner};
 
 let scanner = Scanner::load()?;
-let options = ScanOptions::default();
 
-let codes = scanner.scan_rgba(&rgba, width, height, &options)?;
-// The row stride is the width, or more for rows with padding such as a camera's Y plane.
-// let codes = scanner.scan_gray(&gray, width, height, width, &options)?;
-// let codes = scanner.scan_gray(&y_plane, width, height, row_stride, &options)?;
+let codes = scanner.scan(RgbaImage::new(&rgba, width, height)?)?;
+// let codes = scanner.scan(GrayImage::new(&gray, width, height)?)?;
+// Rows with padding, such as a camera's Y plane, need the row stride.
+// let codes = scanner.scan(GrayImage::with_stride(&y_plane, width, height, row_stride)?)?;
+
+let fast = ScanOptions { effort: Effort::Low };
+// let codes = scanner.scan_with(RgbaImage::new(&rgba, width, height)?, &fast)?;
 
 for code in codes {
-    println!("{} at {:?}", code.text(), code.corners);
+    println!("{} at {:?}", code.text(), code.corners().top_left);
 }
 ```
 
@@ -367,7 +375,7 @@ const codes = scanner.scan({ data: rgba, width, height });
 // const codes = scanner.scan(videoElement);
 
 for (const code of codes) {
-  console.log(code.text, code.corners);
+  console.log(code.text, code.corners.topLeft);
 }
 ```
 
@@ -380,15 +388,15 @@ import oqr
 
 scanner = oqr.Scanner()
 
-codes = scanner.scan_rgba(rgba, width, height)
+# Pass a Pillow image or a NumPy uint8 array, in RGB order.
+codes = scanner.scan(image)
+
+# codes = scanner.scan_rgba(rgba, width, height)
 # codes = scanner.scan_gray(gray, width, height)
 # codes = scanner.scan_gray(y_plane, width, height, row_stride=row_stride)
 
-# Pass a Pillow image or a NumPy uint8 array.
-# codes = scanner.scan(image)
-
 for code in codes:
-    print(code.text, code.corners)
+    print(code.text, code.corners.top_left)
 ```
 
 #### Kotlin
@@ -398,13 +406,15 @@ import sh.calvin.openqr.*
 
 val scanner = Scanner()
 
-// Pass pixels as a ByteArray.
-val codes = scanner.scanRgba(rgba, width, height)
+val codes = scanner.scan(bitmap)
+
+// Pass raw pixels as a ByteArray, or a camera's Y plane as a ByteBuffer.
+// val codes = scanner.scanRgba(rgba, width, height)
 // val codes = scanner.scanGray(gray, width, height)
-// val codes = scanner.scanGray(yPlane, width, height, rowStride)
+// val codes = scanner.scanGray(plane.buffer, width, height, plane.rowStride)
 
 for (code in codes) {
-    println("${code.text} at ${code.corners}")
+    println("${code.text} at ${code.corners.topLeft}")
 }
 ```
 
@@ -415,16 +425,17 @@ import OpenQR
 
 let scanner = try QRScanner()
 
-// Pass raw pixels as Data or scan a CGImage directly.
-let codes = try scanner.scan(rgba: rgba, width: width, height: height)
-// let codes = try scanner.scan(gray: gray, width: width, height: height)
+let codes = try scanner.scan(cgImage)
+
+// Pass a camera frame, and how to turn it to see it upright.
+// let codes = try scanner.scan(pixelBuffer, orientation: .right)
+// Pass raw pixels as Data.
+// let codes = try scanner.scan(rgba: rgba, width: width, height: height)
 // let codes = try scanner.scan(gray: yPlane, width: width, height: height, bytesPerRow: rowStride)
-// let codes = try scanner.scan(cgImage)
 
 for code in codes {
-    print(code.text, code.corners)
+    print(code.text, code.corners.topLeft)
 }
-
 ```
 
 ## Building from source
