@@ -1,94 +1,34 @@
-import { loadWasm } from "#load";
+import { loadWasm, type WasmSource } from "#load";
+import type { ImageDataLike } from "./image.js";
 import { createScanner } from "./wasm/open_qr_scan.js";
 
-/** Where the WebAssembly binary comes from: its URL, its bytes, or a compiled module. */
-export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
+export type { WasmSource } from "#load";
+export type { ImageDataLike } from "./image.js";
 
-export interface ImageDataLike {
-  data: Uint8ClampedArray | Uint8Array;
+/** RGBA pixels, or anything a canvas can draw: an image, a canvas, a video or a `VideoFrame`. */
+export type ImageSource = ImageDataLike | CanvasImageSource;
+
+interface Size {
   width: number;
   height: number;
 }
 
-export type ImageSource =
-  | ImageDataLike
-  | ImageData
-  | HTMLCanvasElement
-  | HTMLImageElement
-  | CanvasImageSource;
-
-interface ScratchCanvas {
-  canvas: OffscreenCanvas;
-  ctx: OffscreenCanvasRenderingContext2D;
-}
-
-function getImageData(input: ImageSource, getScratch?: () => ScratchCanvas | undefined): ImageDataLike {
-  // If it's already ImageData or ImageDataLike, return it directly
-  if (typeof ImageData !== "undefined" && input instanceof ImageData) {
-    return {
-      data: input.data,
-      width: input.width,
-      height: input.height,
-    };
-  } else if ("data" in input && "width" in input && "height" in input) {
-    return {
-      data: input.data,
-      width: input.width,
-      height: input.height,
-    };
-  } else if (
-    (typeof HTMLCanvasElement !== "undefined" && input instanceof HTMLCanvasElement) ||
-    (typeof OffscreenCanvas !== "undefined" && input instanceof OffscreenCanvas)
-  ) {
-    const ctx = input.getContext("2d");
-    if (!ctx) {
-      throw new Error("Cannot get 2D context from canvas");
-    }
-    // @ts-ignore
-    const imageData = ctx.getImageData(0, 0, input.width, input.height);
-    return {
-      data: imageData.data,
-      width: imageData.width,
-      height: imageData.height,
-    };
-  } else {
-    try {
-      // @ts-ignore
-      const width = input.naturalWidth || input.videoWidth || input.width;
-      // @ts-ignore
-      const height = input.naturalHeight || input.videoHeight || input.height;
-      let canvas: OffscreenCanvas;
-      let ctx: OffscreenCanvasRenderingContext2D | null;
-      const scratch = getScratch ? getScratch() : undefined;
-      if (scratch) {
-        canvas = scratch.canvas;
-        ctx = scratch.ctx;
-        if (canvas.width !== width || canvas.height !== height) {
-          canvas.width = width;
-          canvas.height = height;
-        } else {
-          ctx.clearRect(0, 0, width, height);
-        }
-      } else {
-        canvas = new OffscreenCanvas(width, height);
-        ctx = canvas.getContext("2d", { willReadFrequently: true });
-      }
-      if (!ctx) {
-        throw new Error("Cannot get 2D context from canvas");
-      }
-      ctx.drawImage(input, 0, 0);
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      return {
-        data: imageData.data,
-        width: imageData.width,
-        height: imageData.height,
-      };
-    } catch (error) {
-      throw new Error(`Unsupported image source type ${input}`, {
-        cause: error,
-      });
-    }
+/** The size of `source` in its own pixels, which is not always the size it is shown at. */
+function intrinsicSize(source: CanvasImageSource): Size {
+  if ("naturalWidth" in source) {
+    return { width: source.naturalWidth, height: source.naturalHeight };
   }
+  if ("videoWidth" in source) {
+    return { width: source.videoWidth, height: source.videoHeight };
+  }
+  if ("displayWidth" in source) {
+    return { width: source.displayWidth, height: source.displayHeight };
+  }
+  if (typeof source.width === "object" || typeof source.height === "object") {
+    const { width, height } = source as SVGImageElement;
+    return { width: width.baseVal.value, height: height.baseVal.value };
+  }
+  return { width: source.width, height: source.height };
 }
 
 /** Pixels of one byte each, such as the Y plane of a camera frame. */
@@ -104,8 +44,8 @@ export interface GrayImage {
   rowStride?: number;
 }
 
+/** The values of `CodeDetails.moduleRoles`. */
 export const MODULE_ROLE = {
-  unset: 0,
   finder: 1,
   timing: 2,
   alignment: 3,
@@ -116,11 +56,14 @@ export const MODULE_ROLE = {
   padding: 8,
   errorCorrection: 9,
   remainder: 10,
+  /** Data of the segment at index `role - segmentBase` of `CodeDetails.segments`. */
   segmentBase: 1000,
 } as const;
 
+/** What each module of a code is for, row by row: that of column `x` of row `y` is `data[y * size + x]`. */
 export interface ModuleRoles {
-  readonly dimension: number;
+  /** Number of modules along one side. */
+  readonly size: number;
   readonly data: Uint16Array;
 }
 
@@ -128,6 +71,14 @@ export interface ModuleRoles {
 export interface Point {
   readonly x: number;
   readonly y: number;
+}
+
+/** The corners of a code in the scanned image, as the code itself is oriented. */
+export interface Corners {
+  readonly topLeft: Point;
+  readonly topRight: Point;
+  readonly bottomRight: Point;
+  readonly bottomLeft: Point;
 }
 
 export type ErrorCorrectionLevel = "low" | "medium" | "quartile" | "high";
@@ -138,11 +89,7 @@ export interface Code {
   readonly text: string;
   /** The message as the bytes the code holds, before any charset conversion. */
   readonly bytes: Uint8Array;
-  /**
-   * The corners of the code: top left, top right, bottom right and bottom
-   * left, as the code itself is oriented.
-   */
-  readonly corners: Point[];
+  readonly corners: Corners;
   /** The version of the code, 1 to 40, which sets its size. */
   readonly version: number;
   readonly errorCorrectionLevel: ErrorCorrectionLevel;
@@ -167,11 +114,11 @@ export interface DetailedCode extends Code {
 
 /**
  * The modules of a code, one byte each, row by row: the module in column `x`
- * of row `y` is `data[y * dimension + x]`, 1 when dark and 0 when light.
+ * of row `y` is `data[y * size + x]`, 1 when dark and 0 when light.
  */
 export interface BitMatrix {
   /** Number of modules along one side. */
-  readonly dimension: number;
+  readonly size: number;
   readonly data: Uint8Array;
 }
 
@@ -180,7 +127,7 @@ export interface CodeDetails {
   /** The stretches of the data bit stream, in order. */
   readonly segments: Segment[];
   /** The modules as they were sampled from the image. */
-  readonly bitMatrix: BitMatrix;
+  readonly matrix: BitMatrix;
   /** What each module is for: a `MODULE_ROLE` value per module. */
   readonly moduleRoles: ModuleRoles;
   /** The RGBA pixels the code was found in. Not set by `scanGray`. */
@@ -348,8 +295,10 @@ export class ScannedSequence {
   }
 }
 
+/** Finds and reads the QR codes in images. */
 export class Scanner {
-  private scratch?: ScratchCanvas;
+  /** Where images are drawn to read their pixels, kept for the next frame. */
+  private scratch?: OffscreenCanvasRenderingContext2D;
 
   private constructor(private wasm: Awaited<ReturnType<typeof createScanner>>) {}
 
@@ -370,15 +319,24 @@ export class Scanner {
     return new Scanner(wasm);
   }
 
-  private getScratchCanvas(): ScratchCanvas | undefined {
-    if (!this.scratch && typeof OffscreenCanvas !== "undefined") {
-      const canvas = new OffscreenCanvas(1, 1);
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (ctx) {
-        this.scratch = { canvas, ctx };
-      }
+  private readPixels(source: ImageSource): ImageDataLike {
+    if ("data" in source) {
+      return source;
     }
-    return this.scratch;
+    const { width, height } = intrinsicSize(source);
+    this.scratch ??= new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true }) ?? undefined;
+    if (!this.scratch) {
+      throw new Error("Cannot get a 2D context to read the image with");
+    }
+    const { canvas } = this.scratch;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    } else {
+      this.scratch.clearRect(0, 0, width, height);
+    }
+    this.scratch.drawImage(source, 0, 0, width, height);
+    return this.scratch.getImageData(0, 0, width, height);
   }
 
   /**
@@ -388,7 +346,7 @@ export class Scanner {
   scan(input: ImageSource, options: ScanOptions & WithDetails): DetailedCode[];
   scan(input: ImageSource, options?: ScanOptions): Code[];
   scan(input: ImageSource, options?: ScanOptions): Code[] {
-    const imageData = getImageData(input, () => this.getScratchCanvas());
+    const imageData = this.readPixels(input);
     const codes = this.wasm.scan(
       imageData.data,
       imageData.width,

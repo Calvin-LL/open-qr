@@ -1,92 +1,82 @@
 use open_qr::generate::{
-    self, ErrorCorrectionLevel, GenerateQrCodeInput, HumanReadableSegment, ImageData, MaskPattern,
-    ResultRects, SegmentKind, StructuredAppend, Version,
+    self, CenterImage, EncodedSegment, ErrorCorrectionLevel, GenerateError, MaskPattern,
+    QrCodeBuilder, Rects, StructuredAppend, Version,
 };
 use serde::{Deserialize, Serialize, Serializer};
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 
-/// The image in the middle of a code: either a `url` the SVG links to or
-/// `svg` markup that is inlined into it.
+/// The image in the middle of a code: `svg` markup, a `url` the SVG links
+/// to, or pixels when it has neither.
 #[derive(Tsify, Deserialize)]
 #[tsify(from_wasm_abi)]
 #[serde(rename_all = "camelCase")]
 pub struct Image {
     #[tsify(optional)]
+    svg: Option<String>,
+    #[tsify(optional)]
     url: Option<String>,
     #[tsify(optional)]
-    svg: Option<String>,
-    width: u16,
-    height: u16,
+    width: Option<u16>,
+    #[tsify(optional)]
+    height: Option<u16>,
+    #[tsify(optional)]
+    max_size: Option<f32>,
+    #[tsify(optional)]
+    margin: Option<f32>,
 }
 
 impl Image {
-    /// `alpha` is the alpha channel of the image, one byte per pixel, which
-    /// decides the modules the image hides.
-    fn into_data(self, alpha: Option<Vec<u8>>) -> Result<ImageData, String> {
-        let Self {
-            url,
-            svg,
-            width,
-            height,
-        } = self;
-        if let Some(alpha) = &alpha
-            && alpha.len() != usize::from(width) * usize::from(height)
-        {
-            return Err(format!(
-                "The alpha channel of a {width} by {height} image is {} bytes, not {}",
-                usize::from(width) * usize::from(height),
-                alpha.len()
-            ));
+    /// `bytes` is the alpha channel of an SVG or a linked image, one byte a
+    /// pixel, or the RGBA pixels of an image that is neither.
+    fn into_center_image(self, bytes: Option<Vec<u8>>) -> Result<CenterImage, GenerateError> {
+        let size = || {
+            self.width.zip(self.height).ok_or_else(|| {
+                GenerateError::InvalidImage("The image needs its width and height".to_owned())
+            })
+        };
+        let mut image = match (&self.svg, &self.url, bytes) {
+            (Some(svg), None, None) => CenterImage::from_svg(svg),
+            (Some(svg), None, Some(alpha)) => {
+                let (width, height) = size()?;
+                CenterImage::from_svg_with_alpha(svg, &alpha, width, height)
+            }
+            (None, Some(url), None) => {
+                let (width, height) = size()?;
+                CenterImage::from_url(url, width, height)
+            }
+            (None, Some(url), Some(alpha)) => {
+                let (width, height) = size()?;
+                CenterImage::from_url_with_alpha(url, &alpha, width, height)
+            }
+            (None, None, Some(rgba)) => {
+                let (width, height) = size()?;
+                CenterImage::from_rgba(&rgba, width, height)
+            }
+            _ => Err(GenerateError::InvalidImage(
+                "An image has one of svg, url or pixels".to_owned(),
+            )),
+        }?;
+        if let Some(max_size) = self.max_size {
+            image = image.max_size(max_size);
         }
-        match (url, svg, alpha) {
-            (Some(url), None, alpha) => Ok(ImageData::new(&url, alpha.as_deref(), width, height)),
-            (None, Some(svg), Some(alpha)) => Ok(ImageData::new_svg(&svg, &alpha, width, height)),
-            (None, Some(_), None) => Err("An SVG image needs its alpha channel".to_owned()),
-            _ => Err("An image has either a url or svg".to_owned()),
+        if let Some(margin) = self.margin {
+            image = image.margin(margin);
         }
+        Ok(image)
     }
 }
 
-fn image_data(image: Option<Image>, alpha: Option<Vec<u8>>) -> Result<Option<ImageData>, String> {
-    image.map(|image| image.into_data(alpha)).transpose()
-}
-
 /// The modules of a code, one byte each, row by row: the module in column
-/// `x` of row `y` is `data[y * dimension + x]`, 1 when dark and 0 when
-/// light.
+/// `x` of row `y` is `data[y * size + x]`, 1 when dark and 0 when light.
 #[derive(Tsify, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BitMatrix {
     /// Number of modules along one side.
-    dimension: u8,
+    size: u8,
     #[tsify(type = "Uint8Array")]
     #[serde(serialize_with = "serialize_typed_array")]
     data: Vec<u8>,
-}
-
-/// One stretch of the data of a code.
-#[derive(Tsify, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EncodedSegment {
-    mode: SegmentKind,
-    /// The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
-    /// the assignment number of an ECI, the application indicator of an AIM
-    /// FNC1, or the position of a structured append symbol.
-    text: String,
-    /// How many bits the segment takes, with its mode indicator and
-    /// character count.
-    bit_count: u16,
-}
-
-impl From<&HumanReadableSegment> for EncodedSegment {
-    fn from(segment: &HumanReadableSegment) -> Self {
-        Self {
-            mode: segment.mode(),
-            text: segment.data().to_owned(),
-            bit_count: segment.bit_size(),
-        }
-    }
 }
 
 /// How a code was encoded and where its parts sit in the SVG.
@@ -101,7 +91,7 @@ pub struct QrCodeDetails {
     statistics: Vec<(String, u16)>,
     /// Where every finder, alignment pattern, module and image sits in the
     /// SVG, for drawing over or around them.
-    rects: ResultRects,
+    rects: Rects,
 }
 
 /// One generated QR code.
@@ -113,8 +103,10 @@ pub struct QrCode {
     svg: String,
     /// The code as plain modules, without the styling, the padding or the
     /// image.
-    bit_matrix: BitMatrix,
+    matrix: BitMatrix,
     version: Version,
+    /// The level the code ended up with, which is higher than the one asked
+    /// for when the version had room to spare.
     error_correction_level: ErrorCorrectionLevel,
     mask_pattern: MaskPattern,
     /// Set when the code is one part of a message split over several codes.
@@ -128,27 +120,20 @@ pub struct QrCode {
 }
 
 impl QrCode {
-    fn new(
-        qr_code: &generate::QrCode,
-        structured_append: Option<StructuredAppend>,
-        details: bool,
-    ) -> Self {
-        let modules = qr_code.modules();
+    fn new(qr_code: &generate::QrCode, details: bool) -> Self {
+        let matrix = qr_code.matrix();
         Self {
             svg: qr_code.svg().to_owned(),
-            bit_matrix: BitMatrix {
-                dimension: modules.size(),
-                data: (0..modules.size())
-                    .flat_map(|y| (0..modules.size()).map(move |x| (x, y)))
-                    .map(|(x, y)| u8::from(modules.get(x, y)))
-                    .collect(),
+            matrix: BitMatrix {
+                size: matrix.size(),
+                data: matrix.rows().flatten().map(u8::from).collect(),
             },
             version: qr_code.version(),
             error_correction_level: qr_code.error_correction_level(),
             mask_pattern: qr_code.mask_pattern(),
-            structured_append,
+            structured_append: qr_code.structured_append(),
             details: details.then(|| QrCodeDetails {
-                segments: qr_code.segments().iter().map(Into::into).collect(),
+                segments: qr_code.segments().to_vec(),
                 svg_size: qr_code.svg_size(),
                 statistics: qr_code.statistics().to_vec(),
                 rects: qr_code.rects().clone(),
@@ -168,48 +153,50 @@ fn serialize_typed_array<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S
     serializer.serialize_bytes(bytes)
 }
 
-/// Generates one code. `image` and its `alpha` channel go in the middle of
-/// it when the input has an `image`. `details` adds how the code was encoded
-/// and where its parts sit in the SVG.
+fn with_image(
+    builder: QrCodeBuilder,
+    image: Option<Image>,
+    image_bytes: Option<Vec<u8>>,
+) -> Result<QrCodeBuilder, GenerateError> {
+    Ok(match image {
+        Some(image) => builder.image(image.into_center_image(image_bytes)?),
+        None => builder,
+    })
+}
+
+/// Generates one code. `image_bytes` is what `Image::into_center_image`
+/// takes. `details` adds how the code was encoded and where its parts sit in
+/// the SVG.
 #[wasm_bindgen(js_name = generateQrCode)]
 pub fn generate_qr_code(
-    input: GenerateQrCodeInput,
+    builder: QrCodeBuilder,
     image: Option<Image>,
-    alpha: Option<Vec<u8>>,
+    image_bytes: Option<Vec<u8>>,
     details: bool,
-) -> Result<QrCode, String> {
-    let image = image_data(image, alpha)?;
-    let qr_code = generate::QrCode::new(&input, image.as_ref())?;
-    Ok(QrCode::new(&qr_code, input.structured_append, details))
+) -> Result<QrCode, JsError> {
+    let qr_code = with_image(builder, image, image_bytes)?.build()?;
+    Ok(QrCode::new(&qr_code, details))
 }
 
-/// Splits the message of `input` over `count` QR codes (at most 16) of the
-/// same version with Structured Append. `input.structuredAppend` is ignored:
-/// every code gets its own.
+/// Splits the message over `count` QR codes (at most 16) of the same version
+/// with Structured Append.
 #[wasm_bindgen(js_name = generateQrCodeSequence)]
 pub fn generate_qr_code_sequence(
-    input: GenerateQrCodeInput,
+    builder: QrCodeBuilder,
     count: u8,
     image: Option<Image>,
-    alpha: Option<Vec<u8>>,
+    image_bytes: Option<Vec<u8>>,
     details: bool,
-) -> Result<QrCodes, String> {
-    let image = image_data(image, alpha)?;
-    let sequence = generate::QrCodeSequence::new(&input, count, image.as_ref())?;
-    let codes = sequence.symbols().iter().zip(0..).map(|(code, index)| {
-        let header = StructuredAppend {
-            index,
-            total: count,
-            parity: sequence.parity(),
-        };
-        QrCode::new(code, Some(header), details)
-    });
-    Ok(QrCodes(codes.collect()))
+) -> Result<QrCodes, JsError> {
+    let sequence = with_image(builder, image, image_bytes)?.build_sequence(count)?;
+    let codes = sequence.codes().iter();
+    Ok(QrCodes(
+        codes.map(|code| QrCode::new(code, details)).collect(),
+    ))
 }
 
-/// A PNG rendering of the SVG of a code, `size` pixels wide, or at the SVG's
-/// own size when left out.
+/// The SVG of a code as a PNG of `size` by `size` pixels.
 #[wasm_bindgen(js_name = svgToPng)]
-pub fn svg_to_png(svg: &str, size: Option<u32>) -> Vec<u8> {
-    generate::svg_to_png(svg, size)
+pub fn svg_to_png(svg: &str, size: u32) -> Result<Vec<u8>, JsError> {
+    Ok(generate::svg_to_png(svg, size)?)
 }

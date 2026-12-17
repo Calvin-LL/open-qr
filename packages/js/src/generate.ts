@@ -1,19 +1,23 @@
-import { loadWasm } from "#load";
+import { loadWasm, type WasmSource } from "#load";
+import type { ImageDataLike } from "./image.js";
 import initWasm, {
-  generateQrCode as wasmGenerateQrCode,
-  generateQrCodeSequence as wasmGenerateQrCodeSequence,
+  generateQrCode,
+  generateQrCodeSequence,
   svgToPng,
   type EncodingOptions,
   type Fnc1,
-  type GenerateQrCodeInput,
   type InputSegment,
+  type QrCodeBuilder,
   type QrCodeDetails,
   type StructuredAppend,
-  type StyleInput,
+  type StyleOverrides,
   type SvgOptions,
+  type Image as WasmImage,
   type QrCode as WasmQrCode,
 } from "./wasm/open_qr_generate.js";
 
+export type { WasmSource } from "#load";
+export type { ImageDataLike } from "./image.js";
 export type {
   BitMatrix,
   Color,
@@ -21,49 +25,29 @@ export type {
   CornerRadius,
   EncodedSegment,
   ErrorCorrectionLevel,
+  Fillet,
+  FilletCorner,
   Fnc1,
+  ImageRect,
   KanjiMode,
   MaskPattern,
-  ModuleRectNeighborStyle as ModuleNeighborStyle,
+  ModuleNeighborStyle,
   QrCodeDetails,
-  ResultFillet as Fillet,
-  ResultFilletCorner as FilletCorner,
-  ResultImage as ImageRect,
-  ResultRects as Rects,
-  ResultSquare as Square,
-  SegmentKind as SegmentMode,
+  Rects,
+  RotatingShapeStyleOverrides as RotatingShapeStyle,
+  SegmentMode,
   Segmentation,
-  ShapeStylingOverrides as ShapeStyle,
-  ShapeStylingWithRotationOverrides as RotatingShapeStyle,
+  ShapeStyleOverrides as ShapeStyle,
+  Square,
   StructuredAppend,
   StyleBase,
-  StyleInput as Style,
+  StyleOverrides as Style,
   SvgOptions,
   Version,
 } from "./wasm/open_qr_generate.js";
 
-/** Where the WebAssembly binary comes from: its URL, its bytes, or a compiled module. */
-export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module;
-
-let ready: Promise<void> | undefined;
-
-async function start(source: WasmSource | Promise<WasmSource>): Promise<void> {
-  await initWasm({ module_or_path: source });
-}
-
-/**
- * Loads the generator's WebAssembly binary. Await it once before generating
- * a code; later calls return the same promise.
- *
- * Without an argument the binary is loaded from next to this file, which
- * works in Node and with bundlers that understand
- * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
- * exports it as `open-qr/generate.wasm`), its bytes, or a compiled module.
- */
-export function init(source?: WasmSource | Promise<WasmSource>): Promise<void> {
-  ready ??= start(source ?? loadWasm(new URL("./wasm/open_qr_generate_bg.wasm", import.meta.url)));
-  return ready;
-}
+/** The side of a PNG when none is given, in pixels. */
+const DEFAULT_PNG_SIZE = 512;
 
 /**
  * One hand-picked stretch of a message.
@@ -90,10 +74,6 @@ export type Segment =
 export type QrData = string | Uint8Array | readonly Segment[];
 
 interface CenterImageBase {
-  /** Width of the image in pixels. */
-  width: number;
-  /** Height of the image in pixels. */
-  height: number;
   /**
    * The widest the image may be, as a fraction of the code's width without
    * its background padding. The image is drawn as large as the code can
@@ -107,33 +87,57 @@ interface CenterImageBase {
   margin?: number;
 }
 
-/** An image the SVG links to by URL, which may be a data URL. */
-export interface LinkedCenterImage extends CenterImageBase {
-  url: string;
-  /**
-   * The alpha channel of the image, one byte per pixel, row by row. Modules
-   * are hidden only where the image is opaque. Left out, the whole
-   * rectangle of the image is cleared.
-   */
-  alpha?: Uint8Array;
+/** The alpha channel of an image, one byte a pixel, row by row. */
+export interface AlphaChannel {
+  data: Uint8ClampedArray | Uint8Array;
+  width: number;
+  height: number;
 }
 
 /** An image given as SVG markup, which is inlined into the code. */
-export interface InlineCenterImage extends CenterImageBase {
+export interface SvgCenterImage extends CenterImageBase {
   svg: string;
   /**
-   * The alpha channel of the image drawn at `width` by `height`, one byte
-   * per pixel, row by row. Modules are hidden only where it is opaque.
+   * Where the image is opaque, which decides the modules it hides. Left out,
+   * the SVG is rendered to find out. That rendering has no fonts, so convert
+   * text to paths.
    */
-  alpha: Uint8Array;
+  alpha?: AlphaChannel;
 }
 
-/** An image in the middle of a code. */
-export type CenterImage = LinkedCenterImage | InlineCenterImage;
+/** An image given as pixels, such as the `ImageData` of a canvas. It goes in the code as a PNG. */
+export interface PixelCenterImage extends CenterImageBase {
+  pixels: ImageDataLike;
+}
+
+/**
+ * An image the SVG links to by URL. `toPng` leaves it out unless it is a
+ * data URL.
+ */
+export interface LinkedCenterImage extends CenterImageBase {
+  url: string;
+  /** Width of the image in pixels. */
+  width: number;
+  /** Height of the image in pixels. */
+  height: number;
+  /**
+   * The alpha channel of the image at `width` by `height`, one byte a pixel,
+   * row by row. Left out, the whole rectangle of the image is cleared.
+   */
+  alpha?: Uint8ClampedArray | Uint8Array;
+}
+
+/**
+ * An image in the middle of a code. It is drawn only as large as the code
+ * can take and still scan, so a higher error correction level leaves it more
+ * room. A small code at a low level may have no room at all: the image is
+ * then left out.
+ */
+export type CenterImage = SvgCenterImage | PixelCenterImage | LinkedCenterImage;
 
 export interface GenerateOptions extends EncodingOptions {
   /** How each part of the code is drawn: a base style and what to change in it. */
-  style?: StyleInput;
+  style?: StyleOverrides;
   /** An image in the middle of the code. */
   image?: CenterImage;
   /** How the SVG is written. */
@@ -142,7 +146,7 @@ export interface GenerateOptions extends EncodingOptions {
   fnc1?: Fnc1;
   /**
    * Makes the code one part of a message spread over several codes.
-   * `generateQrCodeSequence` splits a message and fills this in.
+   * `Generator.generateSequence` splits a message and fills this in.
    */
   structuredAppend?: StructuredAppend;
   /**
@@ -167,11 +171,8 @@ class QrCode {
     Object.assign(this, code);
   }
 
-  /**
-   * The code as a PNG `size` pixels wide, or at the SVG's own size when left
-   * out.
-   */
-  toPng(size?: number): Uint8Array {
+  /** The code as a PNG of `size` by `size` pixels, 1 to 16384. Defaults to 512. */
+  toPng(size: number = DEFAULT_PNG_SIZE): Uint8Array {
     return svgToPng(this.svg, size);
   }
 }
@@ -186,7 +187,7 @@ export interface DetailedQrCode extends QrCode {
 function toInputSegment(segment: Segment): InputSegment {
   switch (segment.mode) {
     case "auto":
-      return { text: segment.text };
+      return { auto: segment.text };
     case "numeric":
       return { numeric: segment.text };
     case "alphanumeric":
@@ -194,7 +195,7 @@ function toInputSegment(segment: Segment): InputSegment {
     case "kanji":
       return { kanji: segment.text };
     case "hanzi":
-      return { "nonstandard-hanzi": segment.text };
+      return { hanzi: segment.text };
     case "byte":
       return { byte: segment.bytes };
     case "eci":
@@ -202,8 +203,8 @@ function toInputSegment(segment: Segment): InputSegment {
   }
 }
 
-function toInput(data: QrData, options: GenerateOptions): GenerateQrCodeInput {
-  const { style, image, svg, fnc1, structuredAppend, details: _, ...encoding } = options;
+function toBuilder(data: QrData, options: GenerateOptions): QrCodeBuilder {
+  const { style, image: _image, svg, fnc1, structuredAppend, details: _details, ...encoding } = options;
   return {
     data:
       typeof data === "string"
@@ -216,44 +217,95 @@ function toInput(data: QrData, options: GenerateOptions): GenerateQrCodeInput {
     encoding,
     style,
     svg,
-    image: image && { maxImageSize: image.maxSize ?? 1, imageMargin: image.margin ?? 0.05 },
   };
 }
 
-/** The picture of a center image, without where it goes in the code. */
-function toWasmImage(image: CenterImage | undefined) {
+/** `bytes` as the plain `Uint8Array` the binary takes, without a copy. */
+function toUint8Array(bytes: Uint8ClampedArray | Uint8Array): Uint8Array {
+  return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+/** What the binary takes for a center image: the image, and its alpha channel or its pixels. */
+function toWasmImage(image: CenterImage | undefined): [WasmImage?, Uint8Array?] {
   if (!image) {
-    return undefined;
+    return [];
   }
-  const { width, height } = image;
-  return "svg" in image ? { svg: image.svg, width, height } : { url: image.url, width, height };
+  const { maxSize, margin } = image;
+  if ("svg" in image) {
+    const { svg, alpha } = image;
+    return [{ svg, width: alpha?.width, height: alpha?.height, maxSize, margin }, alpha && toUint8Array(alpha.data)];
+  }
+  if ("url" in image) {
+    const { url, width, height, alpha } = image;
+    return [{ url, width, height, maxSize, margin }, alpha && toUint8Array(alpha)];
+  }
+  const { data, width, height } = image.pixels;
+  return [{ width, height, maxSize, margin }, toUint8Array(data)];
 }
 
-/**
- * Generates one code for `data`: its `svg`, its `bitMatrix`, `toPng()` and
- * what the encoder chose for it. Throws when the message cannot be encoded.
- */
-export function generateQrCode(data: QrData, options: GenerateOptions & WithDetails): DetailedQrCode;
-export function generateQrCode(data: QrData, options?: GenerateOptions): QrCode;
-export function generateQrCode(data: QrData, options: GenerateOptions = {}): QrCode {
-  const { image, details = false } = options;
-  return new QrCode(wasmGenerateQrCode(toInput(data, options), toWasmImage(image), image?.alpha, details));
-}
+let binary: Promise<unknown> | undefined;
 
 /**
- * Splits `data` over `count` QR codes (at most 16) of the same version.
- * Each code says where it sits in the message with `structuredAppend`, and
- * a `ScannedSequence` from `open-qr/scan` puts the scanned codes back together.
+ * Generates QR codes.
+ *
+ * ```ts
+ * const generator = await Generator.load();
+ * const { svg } = generator.generate("https://example.com");
+ * ```
  */
-export function generateQrCodeSequence(
-  data: QrData,
-  count: number,
-  options: SequenceOptions & WithDetails,
-): DetailedQrCode[];
-export function generateQrCodeSequence(data: QrData, count: number, options?: SequenceOptions): QrCode[];
-export function generateQrCodeSequence(data: QrData, count: number, options: SequenceOptions = {}): QrCode[] {
-  const { image, details = false } = options;
-  return wasmGenerateQrCodeSequence(toInput(data, options), count, toWasmImage(image), image?.alpha, details).map(
-    (code) => new QrCode(code),
-  );
+export class Generator {
+  private constructor() {}
+
+  /**
+   * Loads the generator's WebAssembly binary. It is loaded once and every
+   * generator shares it, so later calls ignore `source`. A load that failed
+   * can be tried again.
+   *
+   * Without an argument the binary is loaded from next to this file, which
+   * works in Node and with bundlers that understand
+   * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
+   * exports it as `open-qr/generate.wasm`), its bytes, or a compiled module.
+   */
+  static async load(source?: WasmSource | Promise<WasmSource>): Promise<Generator> {
+    binary ??= initWasm({
+      module_or_path: source ?? loadWasm(new URL("./wasm/open_qr_generate_bg.wasm", import.meta.url)),
+    });
+    const loading = binary;
+    try {
+      await loading;
+    } catch (error) {
+      // a retry may already have taken its place
+      if (binary === loading) {
+        binary = undefined;
+      }
+      throw error;
+    }
+    return new Generator();
+  }
+
+  /**
+   * Generates one code for `data`: its `svg`, its `matrix`, `toPng()` and
+   * what the encoder chose for it. Throws when the message cannot be encoded.
+   */
+  generate(data: QrData, options: GenerateOptions & WithDetails): DetailedQrCode;
+  generate(data: QrData, options?: GenerateOptions): QrCode;
+  generate(data: QrData, options: GenerateOptions = {}): QrCode {
+    const [image, imageBytes] = toWasmImage(options.image);
+    return new QrCode(generateQrCode(toBuilder(data, options), image, imageBytes, options.details ?? false));
+  }
+
+  /**
+   * Splits `data` over `count` QR codes (at most 16) of the same version.
+   * Each code says where it sits in the message with `structuredAppend`, and
+   * a `ScannedSequence` from `open-qr/scan` puts the scanned codes back
+   * together.
+   */
+  generateSequence(data: QrData, count: number, options: SequenceOptions & WithDetails): DetailedQrCode[];
+  generateSequence(data: QrData, count: number, options?: SequenceOptions): QrCode[];
+  generateSequence(data: QrData, count: number, options: SequenceOptions = {}): QrCode[] {
+    const [image, imageBytes] = toWasmImage(options.image);
+    return generateQrCodeSequence(toBuilder(data, options), count, image, imageBytes, options.details ?? false).map(
+      (code) => new QrCode(code),
+    );
+  }
 }
