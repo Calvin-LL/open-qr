@@ -12,7 +12,8 @@ use crate::scan::wxing::qrcode::error_correction_level::ErrorCorrectionLevel;
 use crate::scan::wxing::qrcode::version::Version;
 #[cfg(feature = "metadata")]
 use crate::scan::wxing::result::Segment;
-use crate::scan::wxing::result::{DecoderResult, Fnc1, StructuredAppend, TextChunk};
+use crate::scan::wxing::result::{DecoderResult, TextChunk};
+use crate::symbol::{Fnc1, StructuredAppend};
 
 use super::mode::Mode;
 

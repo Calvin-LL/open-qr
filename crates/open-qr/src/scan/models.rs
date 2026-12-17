@@ -7,7 +7,8 @@ use crate::scan::resize::CubicResizer;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-pub type Corners = [(f32, f32); 4];
+/// The corners of a candidate: top left, top right, bottom right, bottom left.
+pub type Quad = [(f32, f32); 4];
 
 const CONF_THRESHOLD: f32 = 0.2;
 const NMS_THRESHOLD: f32 = 0.45;
@@ -131,7 +132,7 @@ impl Models {
         })
     }
 
-    pub fn detect(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Corners>, String> {
+    pub fn detect(&self, gray: &[u8], width: usize, height: usize) -> Result<Vec<Quad>, String> {
         check_image(gray, width, height)?;
         if width.min(height) <= 20 {
             return Ok(Vec::new());

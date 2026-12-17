@@ -2,8 +2,8 @@
 //! text. The bytes come from another implementation of each charset (iconv).
 #![cfg(all(feature = "generate", feature = "scan", feature = "charsets"))]
 
-use open_qr::generate::{GenerateQrCodeInput, InputData, InputSegment, QrCode};
-use open_qr::scan::Scanner;
+use open_qr::generate::{InputSegment, QrCode};
+use open_qr::scan::{RgbaImage, Scanner};
 
 /// ECI assignment number, charset, the bytes of the Byte segment in hex, and
 /// the text they stand for.
@@ -223,11 +223,9 @@ fn every_standard_eci_reads_back_as_text() {
     let scanner = Scanner::load().unwrap();
     for &(eci, charset, hex, text) in CASES {
         let segments = vec![InputSegment::Eci(eci), InputSegment::Byte(bytes(hex))];
-        let input = GenerateQrCodeInput::new(InputData::Segments(segments));
-        let pixmap = QrCode::new(&input, None).unwrap().to_pixmap(Some(640));
-        let (width, height) = (pixmap.width() as usize, pixmap.height() as usize);
+        let pixels = QrCode::new(segments).unwrap().to_rgba(640).unwrap();
         let codes = scanner
-            .scan_rgba(pixmap.data(), width, height, &Default::default())
+            .scan(RgbaImage::new(&pixels, 640, 640).unwrap())
             .unwrap();
         assert_eq!(codes.len(), 1, "ECI {eci} ({charset})");
         assert_eq!(codes[0].text(), text, "ECI {eci} ({charset})");

@@ -1,21 +1,19 @@
 //! A style read from JSON names a base and only what it changes.
 #![cfg(feature = "generate")]
 
-use open_qr::generate::{GenerateQrCodeInput, QrCode, Style};
+use open_qr::generate::{
+    GenerateError, QrCode, QrCodeBuilder, ShapeStyleOverrides, Style, StyleOverrides,
+};
 
 fn svg_of(style_json: &str) -> String {
     let json = format!(r#"{{"data": {{"text": "hello"}}, "style": {style_json}}}"#);
-    let input: GenerateQrCodeInput = serde_json::from_str(&json).unwrap();
-    QrCode::new(&input, None).unwrap().svg().to_owned()
+    let input: QrCodeBuilder = serde_json::from_str(&json).unwrap();
+    input.build().unwrap().svg().to_owned()
 }
 
 fn svg_with(style: Style) -> String {
-    let input: GenerateQrCodeInput =
-        serde_json::from_str(r#"{"data": {"text": "hello"}}"#).unwrap();
-    QrCode::new(&GenerateQrCodeInput { style, ..input }, None)
-        .unwrap()
-        .svg()
-        .to_owned()
+    let qr_code = QrCode::builder("hello").style(style).build();
+    qr_code.unwrap().svg().to_owned()
 }
 
 #[test]
@@ -48,6 +46,44 @@ fn one_field_of_one_part_changes_only_that() {
 }
 
 #[test]
+fn a_radius_covers_every_corner_without_its_own() {
+    let every_corner = svg_of(
+        r#"{"finderOuter": {"topLeftRadius": 1, "topRightRadius": 2, "bottomRightRadius": 2,
+            "bottomLeftRadius": 2}}"#,
+    );
+    let shorthand = svg_of(r#"{"finderOuter": {"radius": 2, "topLeftRadius": 1}}"#);
+    assert_eq!(shorthand, every_corner);
+
+    let in_rust = QrCode::builder("hello")
+        .style(StyleOverrides {
+            modules: Some(ShapeStyleOverrides {
+                radius: Some(0.1),
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+        .build()
+        .unwrap();
+    assert_eq!(in_rust.svg(), svg_of(r#"{"modules": {"radius": 0.1}}"#));
+}
+
+#[test]
+fn radii_and_padding_that_cannot_be_drawn_are_errors() {
+    for style in [
+        r#"{"modules": {"radius": -1}}"#,
+        r#"{"background": {"topLeftRadius": -0.5}}"#,
+        r#"{"backgroundPadding": -1}"#,
+    ] {
+        let json = format!(r#"{{"data": {{"text": "hello"}}, "style": {style}}}"#);
+        let builder: QrCodeBuilder = serde_json::from_str(&json).unwrap();
+        assert!(matches!(
+            builder.build(),
+            Err(GenerateError::InvalidOption(_))
+        ));
+    }
+}
+
+#[test]
 fn parts_are_overridden_on_top_of_the_base() {
     let rounded_finders = svg_of(
         r#"{"base": "square", "finderOuter": {"topLeftRadius": 2.8, "topRightRadius": 2.8,
@@ -60,5 +96,5 @@ fn parts_are_overridden_on_top_of_the_base() {
 #[test]
 fn unknown_bases_are_errors() {
     let json = r#"{"data": {"text": "hello"}, "style": {"base": "wavy"}}"#;
-    assert!(serde_json::from_str::<GenerateQrCodeInput>(json).is_err());
+    assert!(serde_json::from_str::<QrCodeBuilder>(json).is_err());
 }

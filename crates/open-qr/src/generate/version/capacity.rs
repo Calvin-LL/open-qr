@@ -1,6 +1,6 @@
 use crate::generate::data_mode::{CharacterCountIndicatorBitLengthVersionRange, DataMode};
-use crate::generate::error_correction::ErrorCorrectionLevel;
 use crate::generate::version::Version;
+use crate::symbol::ErrorCorrectionLevel;
 
 impl Version {
     /// Returns how many bits can be stored with the specified QR code version
@@ -59,7 +59,7 @@ impl Version {
 #[cfg(test)]
 mod tests {
     use super::Version;
-    use crate::generate::error_correction::ErrorCorrectionLevel;
+    use crate::symbol::ErrorCorrectionLevel;
 
     /// Expected max bit capacity for versions 1-40, error correction levels [L, M, Q, H]
     const EXPECTED_BIT_CAPACITY: &[[u16; 4]] = &[

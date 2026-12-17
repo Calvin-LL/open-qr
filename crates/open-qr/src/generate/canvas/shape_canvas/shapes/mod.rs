@@ -424,59 +424,35 @@ impl Hash for CornerRadius {
     }
 }
 
-impl CornerRadius {
-    pub fn new_all(radius: f32) -> Self {
-        assert!(radius >= 0.0, "Radius must be non-negative");
-        assert!(radius.is_finite(), "Radius must be finite");
+impl From<f32> for CornerRadius {
+    fn from(radius: f32) -> Self {
+        Self::new_all(radius)
+    }
+}
 
-        Self {
-            top_left: radius,
-            top_right: radius,
-            bottom_left: radius,
-            bottom_right: radius,
-        }
+impl CornerRadius {
+    /// The same radius in every corner.
+    pub fn new_all(radius: f32) -> Self {
+        Self::new(radius, radius, radius, radius)
     }
 
     pub fn new(top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) -> Self {
-        assert!(
-            top_left >= 0.0,
-            "Top left corner radius must be non-negative"
-        );
-        assert!(
-            top_right >= 0.0,
-            "Top right corner radius must be non-negative"
-        );
-        assert!(
-            bottom_left >= 0.0,
-            "Bottom left corner radius must be non-negative"
-        );
-        assert!(
-            bottom_right >= 0.0,
-            "Bottom right corner radius must be non-negative"
-        );
-        assert!(
-            top_left.is_finite(),
-            "Top left corner radius must be finite"
-        );
-        assert!(
-            top_right.is_finite(),
-            "Top right corner radius must be finite"
-        );
-        assert!(
-            bottom_left.is_finite(),
-            "Bottom left corner radius must be finite"
-        );
-        assert!(
-            bottom_right.is_finite(),
-            "Bottom right corner radius must be finite"
-        );
-
         Self {
             top_left,
             top_right,
             bottom_left,
             bottom_right,
         }
+    }
+
+    /// The radii clockwise from the top left corner.
+    pub(crate) fn to_array(&self) -> [f32; 4] {
+        [
+            self.top_left,
+            self.top_right,
+            self.bottom_right,
+            self.bottom_left,
+        ]
     }
 
     pub fn top_left(&self) -> f32 {

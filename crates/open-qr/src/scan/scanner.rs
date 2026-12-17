@@ -1,4 +1,6 @@
-use crate::scan::models::{Corners, Models};
+#[cfg(feature = "metadata")]
+use crate::scan::ScanDetails;
+use crate::scan::models::{Models, Quad};
 use crate::scan::wxing::{
     binarizer::{Binarizer, BinarizerKind},
     common::unicomblock::UnicomBlock,
@@ -7,19 +9,49 @@ use crate::scan::wxing::{
         detector::finder_pattern::FinderPattern,
         qrcode_reader::{GridCandidate, QRCodeReader},
     },
-    result::{DecodeResult, Fnc1, StructuredAppend},
+    result::{DecodeResult, TextChunk},
 };
+use crate::scan::{GrayImage, Image, RgbaImage, ScanError};
+use crate::symbol::{ErrorCorrectionLevel, Fnc1, StructuredAppend};
 use cvlite::{Interpolation, resize};
 use std::sync::{Arc, Mutex};
 
+/// A point in an image, in pixels from its top left corner.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+}
+
+/// The corners of a code in an image, named as the code itself is oriented:
+/// `top_left` is the corner whose finder has another finder on both of its
+/// sides, wherever that is in the image.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Corners {
+    pub top_left: Point,
+    pub top_right: Point,
+    pub bottom_right: Point,
+    pub bottom_left: Point,
+}
+
+impl Corners {
+    /// The corners as an outline to draw, clockwise around the code from its
+    /// top left corner.
+    pub fn to_array(self) -> [Point; 4] {
+        [
+            self.top_left,
+            self.top_right,
+            self.bottom_right,
+            self.bottom_left,
+        ]
+    }
+}
+
 /// One QR code found in an image.
+#[derive(Debug, Clone)]
 pub struct Code {
-    /// Everything the decoder reports about the symbol, for the bindings.
-    #[doc(hidden)]
-    pub decoded: DecodeResult,
-    /// The corners of the symbol in source pixels: top left, top right,
-    /// bottom right, bottom left, as the code itself is oriented.
-    pub corners: Corners,
+    decoded: DecodeResult,
+    corners: Quad,
 }
 
 impl Code {
@@ -52,11 +84,36 @@ impl Code {
 
     pub fn error_correction_level(&self) -> ErrorCorrectionLevel {
         match self.decoded.ec_level.as_str() {
-            "L" => ErrorCorrectionLevel::L,
-            "M" => ErrorCorrectionLevel::M,
-            "Q" => ErrorCorrectionLevel::Q,
-            _ => ErrorCorrectionLevel::H,
+            "L" => ErrorCorrectionLevel::Low,
+            "M" => ErrorCorrectionLevel::Medium,
+            "Q" => ErrorCorrectionLevel::Quartile,
+            _ => ErrorCorrectionLevel::High,
         }
+    }
+
+    /// Where the code is in the image.
+    pub fn corners(&self) -> Corners {
+        let [top_left, top_right, bottom_right, bottom_left] =
+            self.corners.map(|(x, y)| Point { x, y });
+        Corners {
+            top_left,
+            top_right,
+            bottom_right,
+            bottom_left,
+        }
+    }
+
+    /// The segments, the sampled modules and what each module is for.
+    #[cfg(feature = "metadata")]
+    pub fn details(&self) -> ScanDetails {
+        ScanDetails::new(&self.decoded)
+    }
+
+    /// The message before its charset conversion, for the JavaScript binding,
+    /// which converts it with the browser's `TextDecoder`.
+    #[doc(hidden)]
+    pub fn text_chunks(&self) -> &[TextChunk] {
+        &self.decoded.text_chunks
     }
 
     /// Set when the code is one part of a message split over several codes.
@@ -120,16 +177,6 @@ pub fn decode_bytes(bytes: &[u8], charset: &str) -> String {
     let _ = charset;
     let content = bytes.strip_prefix(&[0xef, 0xbb, 0xbf]).unwrap_or(bytes);
     String::from_utf8_lossy(content).into_owned()
-}
-
-/// How much of a code may be damaged with the message still read: about 7%
-/// for `L`, 15% for `M`, 25% for `Q` and 30% for `H`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ErrorCorrectionLevel {
-    L,
-    M,
-    Q,
-    H,
 }
 
 /// How hard the scanner works on difficult, distorted, or empty frames.
@@ -373,9 +420,9 @@ impl DecodeState {
         height: usize,
         candidates: &[(f32, f32, f32, GridCandidate)],
     ) -> Option<Code> {
-        let (mut r, scale, ox, oy) =
-            self.reader
-                .decode_rgba_candidates(rgba, width, height, candidates)?;
+        let (mut r, scale, ox, oy) = self
+            .reader
+            .decode_rgba_candidates(rgba, width, height, candidates)?;
         if r.result_points.len() < 4 {
             return None;
         }
@@ -386,7 +433,7 @@ impl DecodeState {
             r.result_points[3],
             r.result_points[0],
         ];
-        let corners: Corners = pts.map(|p| (p.x / scale + ox, p.y / scale + oy));
+        let corners: Quad = pts.map(|p| (p.x / scale + ox, p.y / scale + oy));
         Some(Code {
             decoded: r,
             corners,
@@ -402,12 +449,30 @@ pub struct Scanner {
 
 impl Scanner {
     /// Loads the detector and super-resolution networks.
-    pub fn load() -> Result<Self, String> {
+    pub fn load() -> Result<Self, ScanError> {
         Ok(Self {
-            models: Models::load()?,
+            models: Models::load().map_err(ScanError::Model)?,
             gray_buf: Mutex::new(Vec::new()),
             decode: Mutex::new(DecodeState::new()),
         })
+    }
+
+    /// Finds and reads every QR code in a [`GrayImage`] or an [`RgbaImage`].
+    pub fn scan<'a>(&self, image: impl Into<Image<'a>>) -> Result<Vec<Code>, ScanError> {
+        self.scan_with(image, &ScanOptions::default())
+    }
+
+    /// Like [`Scanner::scan`], with options.
+    pub fn scan_with<'a>(
+        &self,
+        image: impl Into<Image<'a>>,
+        options: &ScanOptions,
+    ) -> Result<Vec<Code>, ScanError> {
+        match image.into() {
+            Image::Gray(image) => self.scan_gray(image, options),
+            Image::Rgba(image) => self.scan_rgba(image, options),
+        }
+        .map_err(ScanError::Model)
     }
 
     /// Scans pixels of one byte each whose rows follow one another without
@@ -460,8 +525,8 @@ impl Scanner {
                 let pad_pixels = Arc::new(pad_data);
                 let (results, pad_cands) =
                     decode.decode_image(Arc::clone(&pad_pixels), pw, ph, effort);
-                let decoded = results
-                    .or_else(|| decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands));
+                let decoded =
+                    results.or_else(|| decode.decode_grayscale(&pad_pixels, pw, ph, &pad_cands));
                 if let Some(results) = decoded {
                     let offset = -(pad as f32);
                     push_results(&mut codes, results, 1.0, offset, offset);
@@ -530,7 +595,7 @@ impl Scanner {
                 }
                 masked_count = codes.len();
                 let next_candidates = self.models.detect(&masked, width, height)?;
-                let fresh: Vec<Corners> = next_candidates
+                let fresh: Vec<Quad> = next_candidates
                     .into_iter()
                     .filter(|cand| !codes.iter().any(|c| mostly_covered_by(cand, &c.corners)))
                     .collect();
@@ -563,7 +628,7 @@ impl Scanner {
         gray: &[u8],
         width: usize,
         height: usize,
-        candidates: &[Corners],
+        candidates: &[Quad],
         effort: Effort,
         codes: &mut Vec<Code>,
         mut saved: Option<&mut Vec<(f32, f32, f32, GridCandidate)>>,
@@ -582,7 +647,8 @@ impl Scanner {
             {
                 continue;
             }
-            let (crop_data, cw, ch, crop_x, crop_y) = crop_candidate(gray, width, height, candidate);
+            let (crop_data, cw, ch, crop_x, crop_y) =
+                crop_candidate(gray, width, height, candidate);
             if seen_crops.contains(&(crop_x, crop_y, cw, ch)) {
                 continue;
             }
@@ -724,8 +790,7 @@ impl Scanner {
                             let mut merged: Vec<GridCandidate> = if ran_nonplanar_1x {
                                 proj_cands
                             } else {
-                                let mut m =
-                                    Vec::with_capacity(grid_cands.len() + proj_cands.len());
+                                let mut m = Vec::with_capacity(grid_cands.len() + proj_cands.len());
                                 m.extend_from_slice(grid_cands);
                                 m.extend_from_slice(&proj_cands);
                                 m
@@ -902,20 +967,15 @@ impl Scanner {
         Ok(())
     }
 
-    /// Finds and decodes every QR code in pixels of one byte each, such as
-    /// the Y plane of a camera frame. A row starts `row_stride` bytes after
-    /// the one before it, which is `width` for rows without padding.
-    pub fn scan_gray(
-        &self,
-        frame: &[u8],
-        width: usize,
-        height: usize,
-        row_stride: usize,
-        options: &ScanOptions,
-    ) -> Result<Vec<Code>, String> {
-        if width == row_stride {
-            let packed = frame.get(..width * height).unwrap_or(frame);
-            return self.scan_gray_packed(packed, width, height, options);
+    fn scan_gray(&self, image: GrayImage<'_>, options: &ScanOptions) -> Result<Vec<Code>, String> {
+        let GrayImage {
+            pixels,
+            width,
+            height,
+            stride,
+        } = image;
+        if width == stride {
+            return self.scan_gray_packed(&pixels[..width * height], width, height, options);
         }
         let mut guard = self
             .gray_buf
@@ -926,23 +986,18 @@ impl Scanner {
             guard.resize(len, 0);
         }
         let packed = &mut guard[..len];
-        for (dst, src) in packed.chunks_exact_mut(width).zip(frame.chunks(row_stride)) {
+        for (dst, src) in packed.chunks_exact_mut(width).zip(pixels.chunks(stride)) {
             dst.copy_from_slice(&src[..width]);
         }
         self.scan_gray_packed(packed, width, height, options)
     }
 
-    /// Finds and decodes every QR code in RGBA pixels of four bytes each.
-    pub fn scan_rgba(
-        &self,
-        rgba: &[u8],
-        width: usize,
-        height: usize,
-        options: &ScanOptions,
-    ) -> Result<Vec<Code>, String> {
-        if width.checked_mul(height).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
-            return Err("RGBA buffer length does not match the image dimensions".into());
-        }
+    fn scan_rgba(&self, image: RgbaImage<'_>, options: &ScanOptions) -> Result<Vec<Code>, String> {
+        let RgbaImage {
+            pixels: rgba,
+            width,
+            height,
+        } = image;
         let effort = options.effort;
         let pixels = width * height;
         let mut guard = self
@@ -996,21 +1051,14 @@ impl Scanner {
             let (best_range, best_ch) = order[0];
             if effort == Effort::High
                 && best_range >= 12
-                && (saved_cands.is_empty()
-                    || best_range > stats.gray_range.saturating_add(16))
+                && (saved_cands.is_empty() || best_range > stats.gray_range.saturating_add(16))
             {
                 for (dst, p) in gray.iter_mut().zip(rgba.chunks_exact(4)) {
                     *dst = p[best_ch];
                 }
                 let mut ch_cands = Vec::new();
-                let ch_codes = self.scan_gray_inner(
-                    gray,
-                    width,
-                    height,
-                    effort,
-                    Some(true),
-                    &mut ch_cands,
-                )?;
+                let ch_codes =
+                    self.scan_gray_inner(gray, width, height, effort, Some(true), &mut ch_cands)?;
                 if !ch_codes.is_empty() {
                     return Ok(ch_codes);
                 }
@@ -1323,7 +1371,7 @@ fn push_results(
     oy: f32,
 ) {
     for (decoded, points) in results {
-        let corners: Corners = points.map(|p| (p.x / scale + ox, p.y / scale + oy));
+        let corners: Quad = points.map(|p| (p.x / scale + ox, p.y / scale + oy));
         let center = quad_center(&corners);
         if !codes
             .iter()
@@ -1375,8 +1423,7 @@ fn decode_full_frame_fallback(
                 scale,
             )
         };
-        let (results, grid_cands) =
-            decode.decode_image(Arc::clone(&pixels), w, h, Effort::High);
+        let (results, grid_cands) = decode.decode_image(Arc::clone(&pixels), w, h, Effort::High);
         if let Some(results) = results {
             push_results(codes, results, scale, 0.0, 0.0);
             return;
@@ -1483,7 +1530,7 @@ fn crop_candidate_expanded(
     input: &[u8],
     img_width: usize,
     img_height: usize,
-    candidate: &Corners,
+    candidate: &Quad,
     orig_w: usize,
     orig_h: usize,
 ) -> Option<(Vec<u8>, usize, usize, i32, i32)> {
@@ -1522,7 +1569,7 @@ fn crop_candidate(
     input: &[u8],
     img_width: usize,
     img_height: usize,
-    candidate: &Corners,
+    candidate: &Quad,
 ) -> (Vec<u8>, usize, usize, i32, i32) {
     let x0 = candidate[0].0 as i32;
     let y0 = candidate[0].1 as i32;
@@ -1568,7 +1615,7 @@ fn matches_any_candidate(
     })
 }
 
-fn quad_bounds(corners: &Corners) -> [f32; 4] {
+fn quad_bounds(corners: &Quad) -> [f32; 4] {
     let mut min_x = f32::INFINITY;
     let mut min_y = f32::INFINITY;
     let mut max_x = f32::NEG_INFINITY;
@@ -1582,7 +1629,7 @@ fn quad_bounds(corners: &Corners) -> [f32; 4] {
     [min_x, min_y, max_x, max_y]
 }
 
-fn mostly_covered_by(cand: &Corners, decoded: &Corners) -> bool {
+fn mostly_covered_by(cand: &Quad, decoded: &Quad) -> bool {
     let a = quad_bounds(cand);
     let b = quad_bounds(decoded);
     let ix1 = a[0].max(b[0]);
@@ -1597,7 +1644,7 @@ fn mostly_covered_by(cand: &Corners, decoded: &Corners) -> bool {
     area > 0.0 && inter >= area * 0.6
 }
 
-fn quad_center(corners: &Corners) -> (f32, f32) {
+fn quad_center(corners: &Quad) -> (f32, f32) {
     corners
         .iter()
         .fold((0.0, 0.0), |(x, y), p| (x + p.0 * 0.25, y + p.1 * 0.25))
@@ -1606,9 +1653,9 @@ fn quad_center(corners: &Corners) -> (f32, f32) {
 /// Fills the slightly expanded polygon of an already-decoded code with the
 /// average luminance sampled along its outer perimeter so the detector no
 /// longer sees it on a follow-up pass.
-fn mask_code_polygon(gray: &mut [u8], width: usize, height: usize, corners: &Corners) {
+fn mask_code_polygon(gray: &mut [u8], width: usize, height: usize, corners: &Quad) {
     let (cx, cy) = quad_center(corners);
-    let expanded: Corners = corners.map(|(x, y)| (cx + (x - cx) * 1.03, cy + (y - cy) * 1.03));
+    let expanded: Quad = corners.map(|(x, y)| (cx + (x - cx) * 1.03, cy + (y - cy) * 1.03));
     let [min_x, min_y, max_x, max_y] = quad_bounds(&expanded);
     let x0 = (min_x.floor() as isize).clamp(0, width as isize - 1) as usize;
     let y0 = (min_y.floor() as isize).clamp(0, height as isize - 1) as usize;
@@ -1650,7 +1697,7 @@ fn mask_code_polygon(gray: &mut [u8], width: usize, height: usize, corners: &Cor
 
 // The center is inside a convex quad when every edge has the same winding.
 // Boundary points count, and mirrored codes may reverse the winding.
-fn contains(corners: &Corners, (x, y): (f32, f32)) -> bool {
+fn contains(corners: &Quad, (x, y): (f32, f32)) -> bool {
     let mut positive = false;
     let mut negative = false;
     for i in 0..4 {
@@ -1693,94 +1740,87 @@ mod tests {
         assert_eq!(got, want);
     }
 
+    /// The code as one red byte a pixel.
+    #[cfg(feature = "generate")]
+    fn gray(qr: &crate::generate::QrCode, size: usize) -> Vec<u8> {
+        let rgba = qr.to_rgba(size as u32).unwrap();
+        rgba.chunks_exact(4).map(|pixel| pixel[0]).collect()
+    }
+
     #[cfg(feature = "generate")]
     #[test]
     fn recovers_qr_code_with_destroyed_top_right_finder() {
-        use crate::generate::ErrorCorrectionLevel;
         use crate::generate::QrCode;
-        use crate::generate::{EncodingOptions, GenerateQrCodeInput, InputData};
 
         let payload = "https://example.org/two-finder-recovery-test";
-        let mut input = GenerateQrCodeInput::new(InputData::Text(payload.to_owned()));
-        input.encoding = EncodingOptions {
-            error_correction_level: ErrorCorrectionLevel::H,
-            ..Default::default()
-        };
-        let qr = QrCode::new(&input, None).unwrap();
-        let pixmap = qr.to_pixmap(Some(qr.module_count() as u32 * 8));
-        let w = pixmap.width() as usize;
-        let h = pixmap.height() as usize;
-        let mut gray: Vec<u8> = pixmap.pixels().iter().map(|p| p.red()).collect();
+        let qr = QrCode::builder(payload)
+            .min_error_correction_level(ErrorCorrectionLevel::High)
+            .build()
+            .unwrap();
+        let size = usize::from(qr.module_count()) * 8;
+        let mut gray = gray(&qr, size);
         // Wipe out the top-right finder pattern and adjacent top-right data area.
-        for y in 0..(h * 45 / 100) {
-            for x in (w * 65 / 100)..w {
-                gray[y * w + x] = 255;
+        for y in 0..(size * 45 / 100) {
+            for x in (size * 65 / 100)..size {
+                gray[y * size + x] = 255;
             }
         }
         let scanner = Scanner::load().unwrap();
-        let codes = scanner
-            .scan_gray(&gray, w, h, w, &ScanOptions::default())
-            .unwrap();
-        assert_eq!(codes.len(), 1);
-        assert_eq!(codes[0].text(), payload);
-
+        let image = GrayImage::new(&gray, size, size).unwrap();
         // Two-finder recovery runs at Medium and High, and is skipped at Low.
-        let medium = scanner
-            .scan_gray(
-                &gray,
-                w,
-                h,
-                w,
-                &ScanOptions {
-                    effort: Effort::Medium,
-                },
-            )
-            .unwrap();
-        assert_eq!(medium.len(), 1);
-        assert_eq!(medium[0].text(), payload);
-
-        let low = scanner
-            .scan_gray(
-                &gray,
-                w,
-                h,
-                w,
-                &ScanOptions {
-                    effort: Effort::Low,
-                },
-            )
-            .unwrap();
-        assert!(low.is_empty());
+        for (effort, found) in [(Effort::High, 1), (Effort::Medium, 1), (Effort::Low, 0)] {
+            let codes = scanner.scan_with(image, &ScanOptions { effort }).unwrap();
+            assert_eq!(codes.len(), found, "{effort:?}");
+            assert!(codes.iter().all(|code| code.text() == payload));
+        }
     }
 
     #[cfg(feature = "generate")]
     #[test]
     fn effort_levels_decode_clean_and_small_codes() {
         use crate::generate::QrCode;
-        use crate::generate::{GenerateQrCodeInput, InputData};
 
         let payload = "https://EXAMPLE.COM/effort";
-        let input = GenerateQrCodeInput::new(InputData::Text(payload.to_owned()));
-        let qr = QrCode::new(&input, None).unwrap();
+        let qr = QrCode::new(payload).unwrap();
         let scanner = Scanner::load().unwrap();
 
         assert_eq!(ScanOptions::default().effort, Effort::High);
 
-        for size in [400u32, 64] {
-            let pixmap = qr.to_pixmap(Some(size));
-            let w = pixmap.width() as usize;
-            let h = pixmap.height() as usize;
-            let gray: Vec<u8> = pixmap.pixels().iter().map(|p| p.red()).collect();
+        for size in [400, 64] {
+            let rgba = qr.to_rgba(size as u32).unwrap();
+            let gray = gray(&qr, size);
+            let images: [Image; 2] = [
+                RgbaImage::new(&rgba, size, size).unwrap().into(),
+                GrayImage::new(&gray, size, size).unwrap().into(),
+            ];
             for effort in [Effort::Low, Effort::Medium, Effort::High] {
-                let opts = ScanOptions { effort };
-                let rgba_codes = scanner.scan_rgba(pixmap.data(), w, h, &opts).unwrap();
-                assert_eq!(rgba_codes.len(), 1, "rgba size={size} effort={effort:?}");
-                assert_eq!(rgba_codes[0].text(), payload);
-
-                let gray_codes = scanner.scan_gray(&gray, w, h, w, &opts).unwrap();
-                assert_eq!(gray_codes.len(), 1, "gray size={size} effort={effort:?}");
-                assert_eq!(gray_codes[0].text(), payload);
+                for image in images {
+                    let codes = scanner.scan_with(image, &ScanOptions { effort }).unwrap();
+                    assert_eq!(codes.len(), 1, "size={size} effort={effort:?}");
+                    assert_eq!(codes[0].text(), payload);
+                }
             }
         }
+    }
+
+    #[cfg(feature = "generate")]
+    #[test]
+    fn rows_with_padding_scan_like_packed_ones() {
+        use crate::generate::QrCode;
+
+        let size = 200;
+        let packed = gray(&QrCode::new("padded rows").unwrap(), size);
+        let stride = size + 24;
+        let mut padded = vec![0; stride * (size - 1) + size];
+        for (row, pixels) in packed.chunks_exact(size).enumerate() {
+            padded[row * stride..][..size].copy_from_slice(pixels);
+        }
+        let image = GrayImage::with_stride(&padded, size, size, stride).unwrap();
+        let codes = Scanner::load().unwrap().scan(image).unwrap();
+        assert_eq!(codes.len(), 1);
+        assert_eq!(codes[0].text(), "padded rows");
+        let corners = codes[0].corners();
+        assert!(corners.top_left.x < corners.top_right.x);
+        assert!(corners.top_left.y < corners.bottom_left.y);
     }
 }

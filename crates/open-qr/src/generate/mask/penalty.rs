@@ -1,9 +1,9 @@
 use crate::generate::{
     canvas::PixelCanvas,
-    error_correction::ErrorCorrectionLevel,
     format_info::{format_info_coordinates, format_info_encoded_bits},
     mask::{MASK_PATTERN_TABLE, MaskPattern},
 };
+use crate::symbol::ErrorCorrectionLevel;
 
 /// Weighted penalty scores for the undesirable features
 const PENALTY_SCORES: (u32, u32, u32, u32) = (3, 3, 40, 10); // N1, N2, N3, N4
@@ -694,11 +694,11 @@ mod tests {
     fn bit_parallel_scorer_matches_reference_across_word_boundaries() {
         use crate::generate::{
             canvas::Pixel,
-            error_correction::ErrorCorrectionLevel,
             format_info::{format_info_coordinates, format_info_encoded_bits},
             source::SourceInternal,
             utils::RowCol,
         };
+        use crate::symbol::ErrorCorrectionLevel;
         use strum::VariantArray;
 
         let mut state = 0x9e37_79b9_7f4a_7c15u64;
@@ -745,7 +745,7 @@ mod tests {
                 }
             }
 
-            let level = ErrorCorrectionLevel::Q;
+            let level = ErrorCorrectionLevel::Quartile;
             let mut scorer = canvas.mask_penalty_scorer(level);
             for mask_pattern in MaskPattern::VARIANTS {
                 let mut reference = canvas.clone();

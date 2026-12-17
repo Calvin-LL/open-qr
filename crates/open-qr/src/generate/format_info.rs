@@ -1,6 +1,6 @@
 use crate::generate::utils::RowCol;
 use crate::generate::utils::count_bits::{count_bits, count_bits_u16};
-use crate::generate::{error_correction::ErrorCorrectionLevel, mask::MaskPattern};
+use crate::{generate::mask::MaskPattern, symbol::ErrorCorrectionLevel};
 
 const G15: u16 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
 const G15_BCH: u8 = count_bits_u16(G15);

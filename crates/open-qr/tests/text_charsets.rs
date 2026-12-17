@@ -1,57 +1,34 @@
 //! Text goes in a charset behind an ECI only when asked for, and only when
 //! the code gets smaller or sturdier for it.
 
-use open_qr::generate::{
-    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, KanjiMode, QrCode,
-    Version,
-};
-use open_qr::scan::Scanner;
+use open_qr::generate::{KanjiMode, QrCode, SegmentMode, Version};
+use open_qr::scan::{RgbaImage, Scanner};
 
 fn generate(text: &str, auto_eci: bool) -> QrCode {
-    QrCode::new(
-        &GenerateQrCodeInput {
-            encoding: EncodingOptions {
-                error_correction_level: ErrorCorrectionLevel::L,
-                auto_upgrade_error_correction_level: false,
-                auto_eci,
-                ..EncodingOptions::default()
-            },
-            ..GenerateQrCodeInput::new(InputData::text(text))
-        },
-        None,
-    )
-    .unwrap()
+    QrCode::builder(text)
+        .auto_upgrade_error_correction_level(false)
+        .auto_eci(auto_eci)
+        .build()
+        .unwrap()
 }
 
-fn modes(qr_code: &QrCode) -> Vec<String> {
-    serde_json::to_value(qr_code).unwrap()["segments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|segment| segment["mode"].as_str().unwrap().to_owned())
-        .collect()
+fn modes(qr_code: &QrCode) -> Vec<SegmentMode> {
+    let segments = qr_code.segments().iter();
+    segments.map(|segment| segment.mode).collect()
 }
 
 /// The text as this crate's scanner and as rxing read it.
 fn read(qr_code: &QrCode) -> [String; 2] {
-    let pixmap = qr_code.to_pixmap(Some(600));
-    let (width, height) = (pixmap.width(), pixmap.height());
-    let codes = Scanner::load()
-        .unwrap()
-        .scan_rgba(
-            pixmap.data(),
-            width as usize,
-            height as usize,
-            &Default::default(),
-        )
-        .unwrap();
+    let pixels = qr_code.to_rgba(600).unwrap();
+    let image = RgbaImage::new(&pixels, 600, 600).unwrap();
+    let codes = Scanner::load().unwrap().scan(image).unwrap();
     assert_eq!(codes.len(), 1);
 
-    let luma = pixmap.pixels().iter().map(|pixel| pixel.green()).collect();
+    let luma = pixels.chunks_exact(4).map(|pixel| pixel[1]).collect();
     let rxing = rxing::helpers::detect_in_luma_with_hints(
         luma,
-        width,
-        height,
+        600,
+        600,
         Some(rxing::BarcodeFormat::QR_CODE),
         &mut rxing::DecodeHints::default(),
     )
@@ -66,8 +43,8 @@ fn a_few_kanji_between_other_text_take_two_bytes_each() {
     let smallest = generate(text, true);
     assert_eq!(utf8.version(), Version::V4);
     assert_eq!(smallest.version(), Version::V3);
-    assert!(modes(&smallest).contains(&"eci".to_owned()));
-    assert!(!modes(&utf8).contains(&"eci".to_owned()));
+    assert!(modes(&smallest).contains(&SegmentMode::Eci));
+    assert!(!modes(&utf8).contains(&SegmentMode::Eci));
     for read in read(&smallest) {
         assert_eq!(read, text);
     }
@@ -99,13 +76,11 @@ fn half_width_katakana_and_ascii_take_one_byte_each() {
 }
 
 /// The ECI assignment numbers in the code.
-fn ecis(qr_code: &QrCode) -> Vec<u64> {
-    serde_json::to_value(qr_code).unwrap()["segments"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|segment| segment["mode"] == "eci")
-        .map(|segment| segment["data"].as_str().unwrap().parse().unwrap())
+fn ecis(qr_code: &QrCode) -> Vec<u32> {
+    let segments = qr_code.segments().iter();
+    segments
+        .filter(|segment| segment.mode == SegmentMode::Eci)
+        .map(|segment| segment.text.parse().unwrap())
         .collect()
 }
 
@@ -143,17 +118,11 @@ fn every_charset_is_picked_for_text_it_suits_and_reads_back() {
 #[test]
 fn kanji_mode_can_be_turned_off() {
     let text = "東京都千代田区丸の内一丁目九番一号";
-    let input = |kanji_mode| GenerateQrCodeInput {
-        encoding: EncodingOptions {
-            kanji_mode,
-            ..EncodingOptions::default()
-        },
-        ..GenerateQrCodeInput::new(InputData::text(text))
-    };
-    let with_kanji = QrCode::new(&input(KanjiMode::Auto), None).unwrap();
-    let utf8 = QrCode::new(&input(KanjiMode::Never), None).unwrap();
-    assert_eq!(modes(&with_kanji), ["kanji"]);
-    assert_eq!(modes(&utf8), ["byte"]);
+    let generate = |kanji_mode| QrCode::builder(text).kanji_mode(kanji_mode).build();
+    let with_kanji = generate(KanjiMode::Auto).unwrap();
+    let utf8 = generate(KanjiMode::Never).unwrap();
+    assert_eq!(modes(&with_kanji), [SegmentMode::Kanji]);
+    assert_eq!(modes(&utf8), [SegmentMode::Byte]);
     assert!(utf8.version() > with_kanji.version());
     for read in read(&utf8) {
         assert_eq!(read, text);

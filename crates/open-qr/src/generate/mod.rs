@@ -2,10 +2,12 @@
 //! SVG or PNG.
 
 mod bit_buffer;
-mod bit_matrix;
+mod builder;
 mod canvas;
+mod center_image;
 mod data_mode;
 mod eci;
+mod error;
 mod error_correction;
 mod format_info;
 mod gb2312;
@@ -17,31 +19,27 @@ mod segment;
 mod sequence;
 mod sjis;
 mod source;
+mod style;
 mod url;
 mod utils;
 mod version;
 
-pub use bit_matrix::BitMatrix;
+pub use crate::symbol::{BitMatrix, ErrorCorrectionLevel, Fnc1, SegmentMode, StructuredAppend};
+pub use builder::QrCodeBuilder;
 pub use canvas::color::Color;
 pub use canvas::{ColoringStyle, CornerRadius};
-pub use error_correction::ErrorCorrectionLevel;
-pub use image_data::ImageData;
-pub use input::{
-    EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, InputSegment, KanjiMode, Segmentation,
-    StructuredAppend, Style, StyleBase, StyleInput, SvgOptions,
-};
+pub use center_image::CenterImage;
+pub use error::GenerateError;
+pub use input::{EncodingOptions, InputSegment, KanjiMode, QrData, Segmentation, SvgOptions};
 pub use mask::MaskPattern;
-/// For the JavaScript binding only.
+/// For the bindings only.
 #[doc(hidden)]
 pub use qr_code::svg_to_png;
-pub use qr_code::{
-    ImageConfig, ModuleRectNeighborStyle, QrCode, ResultFillet, ResultFilletCorner, ResultImage,
-    ResultRects, ResultSquare, ShapeStylingInput, ShapeStylingInputWithRotation,
-    ShapeStylingOverrides, ShapeStylingWithRotationOverrides,
-};
-pub use segment::{HumanReadableSegment, SegmentKind};
+pub use qr_code::{Fillet, FilletCorner, ImageRect, QrCode, Rects, Square};
+pub use segment::EncodedSegment;
 pub use sequence::QrCodeSequence;
-/// The step of `QrCodeSequence::new` that splits the message, for the tests.
-#[doc(hidden)]
-pub use sequence::structured_append_inputs;
+pub use style::{
+    ModuleNeighborStyle, RotatingShapeStyle, RotatingShapeStyleOverrides, ShapeStyle,
+    ShapeStyleOverrides, Style, StyleBase, StyleOverrides,
+};
 pub use version::Version;

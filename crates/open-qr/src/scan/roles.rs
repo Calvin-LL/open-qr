@@ -1,44 +1,48 @@
-use crate::scan::wxing::{qrcode::version::Version, result::DecodeResult};
+use crate::scan::{
+    ModuleRole,
+    wxing::{qrcode::version::Version, result::DecodeResult},
+};
 
-/// Role IDs are part of the browser API (MODULE_ROLE in main.ts).
-pub fn module_roles(code: &DecodeResult) -> Vec<u16> {
+/// What each module of a decoded code is for, row by row.
+pub fn module_roles(code: &DecodeResult) -> Vec<ModuleRole> {
     let version = Version::for_number(code.qrcode_version).expect("decoded QR version");
     let n = (17 + 4 * code.qrcode_version) as usize;
-    let mut roles = vec![0; n * n];
-    let mut region = |x: usize, y: usize, w: usize, h: usize, role: u16| {
+    // modules without a role yet hold data, handed out below
+    let mut roles = vec![None; n * n];
+    let mut region = |x: usize, y: usize, w: usize, h: usize, role: ModuleRole| {
         for row in y..y + h {
-            roles[row * n + x..row * n + x + w].fill(role);
+            roles[row * n + x..row * n + x + w].fill(Some(role));
         }
     };
-    region(0, 0, 8, 8, 1);
-    region(n - 8, 0, 8, 8, 1);
-    region(0, n - 8, 8, 8, 1);
-    region(8, 6, n - 16, 1, 2);
-    region(6, 8, 1, n - 16, 2);
+    region(0, 0, 8, 8, ModuleRole::Finder);
+    region(n - 8, 0, 8, 8, ModuleRole::Finder);
+    region(0, n - 8, 8, 8, ModuleRole::Finder);
+    region(8, 6, n - 16, 1, ModuleRole::Timing);
+    region(6, 8, 1, n - 16, ModuleRole::Timing);
     for &y in version.alignment_pattern_centers {
         for &x in version.alignment_pattern_centers {
             let (x, y) = (x as usize, y as usize);
             if (y == 6 && (x == 6 || x == n - 7)) || (x == 6 && y == n - 7) {
                 continue;
             }
-            region(x - 2, y - 2, 5, 5, 3);
+            region(x - 2, y - 2, 5, 5, ModuleRole::Alignment);
         }
     }
     if code.qrcode_version >= 7 {
-        region(n - 11, 0, 3, 6, 5);
-        region(0, n - 11, 6, 3, 5);
+        region(n - 11, 0, 3, 6, ModuleRole::Version);
+        region(0, n - 11, 6, 3, ModuleRole::Version);
     }
     for i in 0..=8 {
         if i != 6 {
-            roles[i * n + 8] = 4;
-            roles[8 * n + i] = 4;
+            roles[i * n + 8] = Some(ModuleRole::Format);
+            roles[8 * n + i] = Some(ModuleRole::Format);
         }
     }
     for i in 0..8 {
-        roles[8 * n + n - 1 - i] = 4;
-        roles[(n - 1 - i) * n + 8] = 4;
+        roles[8 * n + n - 1 - i] = Some(ModuleRole::Format);
+        roles[(n - 1 - i) * n + 8] = Some(ModuleRole::Format);
     }
-    roles[(n - 8) * n + 8] = 6;
+    roles[(n - 8) * n + 8] = Some(ModuleRole::DarkModule);
 
     // The decoded bytes are in message order, but the symbol stores them
     // spread over its error correction blocks: the first codeword of every
@@ -70,11 +74,11 @@ pub fn module_roles(code: &DecodeResult) -> Vec<u16> {
     let data_role = |bit: usize| {
         let segment = code.segments.partition_point(|segment| segment.end <= bit);
         if code.segments.get(segment).is_some_and(|s| bit >= s.start) {
-            1000 + segment as u16
+            ModuleRole::Segment(segment as u16)
         } else if bit < used_bits + 4 {
-            7
+            ModuleRole::Terminator
         } else {
-            8
+            ModuleRole::Padding
         }
     };
     let mut bit = 0;
@@ -88,14 +92,14 @@ pub fn module_roles(code: &DecodeResult) -> Vec<u16> {
             let y = if upward { n - 1 - row } else { row };
             for x in [right, right - 1] {
                 let role = &mut roles[y * n + x];
-                if *role != 0 {
+                if role.is_some() {
                     continue;
                 }
-                *role = match stored_order.get(bit / 8) {
+                *role = Some(match stored_order.get(bit / 8) {
                     Some(codeword) => data_role(codeword * 8 + bit % 8),
-                    None if bit < total_bits => 9,
-                    None => 10,
-                };
+                    None if bit < total_bits => ModuleRole::ErrorCorrection,
+                    None => ModuleRole::Remainder,
+                });
                 bit += 1;
             }
         }
@@ -103,4 +107,7 @@ pub fn module_roles(code: &DecodeResult) -> Vec<u16> {
         upward = !upward;
     }
     roles
+        .into_iter()
+        .map(|role| role.expect("the zigzag visits every data module"))
+        .collect()
 }

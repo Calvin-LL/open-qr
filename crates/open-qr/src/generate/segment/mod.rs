@@ -1,17 +1,19 @@
 //! The data stream of one symbol: its headers and data segments.
 
 use crate::generate::{
+    GenerateError,
     bit_buffer::BitBufferLike,
     data_mode::{
         CharacterCountIndicatorBitLengthVersionRange, DataMode, MODE_INDICATOR_BIT_LENGTH,
     },
     eci::EciCharset,
-    input::{Fnc1, InputData, InputSegment, Segmentation, StructuredAppend},
+    input::{InputSegment, QrData, Segmentation},
     segment::text::SegmentedText,
     sjis::to_sjis,
     source::SourceInternal,
 };
-use serde::{Deserialize, Serialize};
+use crate::symbol::{Fnc1, SegmentMode, StructuredAppend};
+use serde::Serialize;
 use std::ops::Range;
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
@@ -30,64 +32,32 @@ const MAX_ECI: u32 = 999_999;
 /// Numeric, tops out at 7089 characters in version 40.
 const MAX_SEGMENT_BYTE_LEN: usize = 7089;
 
-pub(crate) const DATA_TOO_LARGE: &str = "Data too large to fit in a QR code";
-
-/// What a segment of the encoded data stream holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "kebab-case")]
-pub enum SegmentKind {
-    Numeric,
-    Alphanumeric,
-    Kanji,
-    Byte,
-    Hanzi,
-    Eci,
-    Fnc1,
-    StructuredAppend,
-}
-
-impl From<DataMode> for SegmentKind {
+impl From<DataMode> for SegmentMode {
     fn from(mode: DataMode) -> Self {
         match mode {
-            DataMode::Numeric => SegmentKind::Numeric,
-            DataMode::Alphanumeric => SegmentKind::Alphanumeric,
-            DataMode::Kanji => SegmentKind::Kanji,
-            DataMode::Byte => SegmentKind::Byte,
-            DataMode::Hanzi => SegmentKind::Hanzi,
+            DataMode::Numeric => SegmentMode::Numeric,
+            DataMode::Alphanumeric => SegmentMode::Alphanumeric,
+            DataMode::Kanji => SegmentMode::Kanji,
+            DataMode::Byte => SegmentMode::Byte,
+            DataMode::Hanzi => SegmentMode::Hanzi,
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// One segment a message was encoded as.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub struct HumanReadableSegment {
+pub struct EncodedSegment {
+    pub mode: SegmentMode,
     /// The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
     /// the assignment number of an ECI, the application indicator of an AIM
-    /// FNC1, or the position of a structured append symbol.
-    data: Box<str>,
-    mode: SegmentKind,
-    /// The number of bits required to encode the segment
-    bit_size: u16,
-}
-
-impl HumanReadableSegment {
-    pub fn data(&self) -> &str {
-        &self.data
-    }
-
-    pub fn mode(&self) -> SegmentKind {
-        self.mode
-    }
-
-    /// The number of bits the segment takes in the symbol, with its mode
-    /// indicator and character count.
-    pub fn bit_size(&self) -> u16 {
-        self.bit_size
-    }
+    /// FNC1, or the position of a structured append code.
+    pub text: String,
+    /// The bits the segment takes in the code, with its mode indicator and
+    /// character count.
+    pub bit_count: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +80,28 @@ enum Segment {
     },
 }
 
+fn empty(what: &str) -> GenerateError {
+    GenerateError::InvalidData(format!("{what}, nothing to encode"))
+}
+
+pub(crate) fn validate_structured_append(
+    structured_append: &StructuredAppend,
+) -> Result<(), GenerateError> {
+    let max = StructuredAppend::MAX_TOTAL;
+    let StructuredAppend { index, total, .. } = *structured_append;
+    if !(1..=max).contains(&total) {
+        return Err(GenerateError::InvalidOption(format!(
+            "Structured append needs 1 to {max} codes, not {total}"
+        )));
+    }
+    if index >= total {
+        return Err(GenerateError::InvalidOption(format!(
+            "Structured append index {index} is out of range for {total} codes"
+        )));
+    }
+    Ok(())
+}
+
 /// Every segment of one symbol, laid out for one range of versions (the
 /// character count indicators change width between ranges).
 #[derive(Debug)]
@@ -124,13 +116,13 @@ pub struct Segments {
 
 impl Segments {
     pub fn new(
-        data: &InputData,
+        data: &QrData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         segmentation: Segmentation,
         text_encoding: TextEncoding,
         version_range: CharacterCountIndicatorBitLengthVersionRange,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, GenerateError> {
         let mut builder = Builder {
             segments: Self {
                 bytes: Vec::new(),
@@ -148,7 +140,7 @@ impl Segments {
 
         // the structured append header leads the symbol
         if let Some(structured_append) = structured_append {
-            structured_append.validate()?;
+            validate_structured_append(&structured_append)?;
             builder
                 .segments
                 .segments
@@ -156,25 +148,25 @@ impl Segments {
         }
 
         match data {
-            InputData::Text(text) => {
+            QrData::Text(text) => {
                 if text.is_empty() {
-                    return Err("Data is empty, nothing to encode".to_string());
+                    return Err(empty("Data is empty"));
                 }
                 builder.push_text(text)?;
             }
-            InputData::Bytes(bytes) => {
+            QrData::Bytes(bytes) => {
                 if bytes.is_empty() {
-                    return Err("Data is empty, nothing to encode".to_string());
+                    return Err(empty("Data is empty"));
                 }
                 builder.push_data(DataMode::Byte, bytes)?;
             }
-            InputData::Segments(segments) => {
+            QrData::Segments(segments) => {
                 if segments.is_empty() {
-                    return Err("Segments are empty, nothing to encode".to_string());
+                    return Err(empty("Segments are empty"));
                 }
                 for segment in segments {
                     match segment {
-                        InputSegment::Text(text) => builder.push_text(text)?,
+                        InputSegment::Auto(text) => builder.push_text(text)?,
                         InputSegment::Numeric(text) => {
                             builder.push_data(DataMode::Numeric, text.as_bytes())?
                         }
@@ -185,14 +177,14 @@ impl Segments {
                         InputSegment::Kanji(text) => {
                             builder.push_data(DataMode::Kanji, text.as_bytes())?
                         }
-                        InputSegment::NonstandardHanzi(text) => {
+                        InputSegment::Hanzi(text) => {
                             builder.push_data(DataMode::Hanzi, text.as_bytes())?
                         }
                         InputSegment::Eci(assignment_number) => {
                             if *assignment_number > MAX_ECI {
-                                return Err(format!(
+                                return Err(GenerateError::InvalidData(format!(
                                     "ECI assignment numbers go up to {MAX_ECI}, not {assignment_number}"
-                                ));
+                                )));
                             }
                             builder
                                 .segments
@@ -203,7 +195,7 @@ impl Segments {
                 }
                 // still pending means no segment held any data
                 if builder.pending_fnc1.is_some() || builder.segments.bytes.is_empty() {
-                    return Err("Segments hold no data, nothing to encode".to_string());
+                    return Err(empty("Segments hold no data"));
                 }
             }
         }
@@ -214,18 +206,18 @@ impl Segments {
     /// A lower bound on the bits `data` takes in any version, cheap enough
     /// to rule out versions before segmenting: even Numeric mode, the
     /// densest, needs 10 bits per 3 bytes, after at least 12 header bits.
-    pub fn min_bit_len(data: &InputData) -> usize {
+    pub fn min_bit_len(data: &QrData) -> usize {
         let byte_len = match data {
-            InputData::Text(text) => text.len(),
-            InputData::Bytes(bytes) => bytes.len(),
-            InputData::Segments(segments) => segments
+            QrData::Text(text) => text.len(),
+            QrData::Bytes(bytes) => bytes.len(),
+            QrData::Segments(segments) => segments
                 .iter()
                 .map(|segment| match segment {
-                    InputSegment::Text(text)
+                    InputSegment::Auto(text)
                     | InputSegment::Numeric(text)
                     | InputSegment::Alphanumeric(text)
                     | InputSegment::Kanji(text)
-                    | InputSegment::NonstandardHanzi(text) => text.len(),
+                    | InputSegment::Hanzi(text) => text.len(),
                     InputSegment::Byte(bytes) => bytes.len(),
                     InputSegment::Eci(_) => 0,
                 })
@@ -355,13 +347,13 @@ impl Segments {
             .fold(0, |parity, segment_parity| parity ^ segment_parity)
     }
 
-    pub fn to_human_readable(&self) -> Vec<HumanReadableSegment> {
+    pub fn to_encoded(&self) -> Vec<EncodedSegment> {
         self.segments
             .iter()
             .map(|segment| {
-                let (mode, data) = match segment {
+                let (mode, text) = match segment {
                     Segment::StructuredAppend(structured_append) => (
-                        SegmentKind::StructuredAppend,
+                        SegmentMode::StructuredAppend,
                         format!(
                             "{}/{}",
                             structured_append.index + 1,
@@ -369,22 +361,22 @@ impl Segments {
                         ),
                     ),
                     Segment::Eci(assignment_number) => {
-                        (SegmentKind::Eci, assignment_number.to_string())
+                        (SegmentMode::Eci, assignment_number.to_string())
                     }
-                    Segment::Fnc1(Fnc1::Gs1) => (SegmentKind::Fnc1, String::new()),
+                    Segment::Fnc1(Fnc1::Gs1) => (SegmentMode::Fnc1, String::new()),
                     Segment::Fnc1(Fnc1::Aim(application_indicator)) => {
-                        (SegmentKind::Fnc1, application_indicator.to_string())
+                        (SegmentMode::Fnc1, application_indicator.to_string())
                     }
                     Segment::Data { mode, bytes, .. } => (
-                        SegmentKind::from(*mode),
+                        SegmentMode::from(*mode),
                         String::from_utf8_lossy(&self.bytes[bytes.clone()]).into_owned(),
                     ),
-                    Segment::EciBytes { text, .. } => (SegmentKind::Byte, text.to_string()),
+                    Segment::EciBytes { text, .. } => (SegmentMode::Byte, text.to_string()),
                 };
-                HumanReadableSegment {
-                    data: data.into_boxed_str(),
+                EncodedSegment {
                     mode,
-                    bit_size: self.segment_bit_len(segment),
+                    text,
+                    bit_count: self.segment_bit_len(segment),
                 }
             })
             .collect()
@@ -413,16 +405,20 @@ struct Builder {
 }
 
 impl Builder {
-    fn push_data(&mut self, mode: DataMode, data: &[u8]) -> Result<(), String> {
+    fn push_data(&mut self, mode: DataMode, data: &[u8]) -> Result<(), GenerateError> {
         if data.is_empty() {
             return Ok(());
         }
         if data.len() > MAX_SEGMENT_BYTE_LEN {
-            return Err(DATA_TOO_LARGE.to_string());
+            return Err(GenerateError::DataTooLarge { codes: 1 });
         }
         let count = mode
             .character_count(data, self.segments.fnc1)
-            .ok_or_else(|| format!("{mode:?} mode cannot encode some of the data given to it"))?;
+            .ok_or_else(|| {
+                GenerateError::InvalidData(format!(
+                    "{mode:?} mode cannot encode some of the data given to it"
+                ))
+            })?;
         self.push_valid_data(mode, data, count as u16);
         Ok(())
     }
@@ -459,12 +455,12 @@ impl Builder {
         });
     }
 
-    fn push_text(&mut self, text: &str) -> Result<(), String> {
+    fn push_text(&mut self, text: &str) -> Result<(), GenerateError> {
         if text.is_empty() {
             return Ok(());
         }
         if text.len() > MAX_SEGMENT_BYTE_LEN {
-            return Err(DATA_TOO_LARGE.to_string());
+            return Err(GenerateError::DataTooLarge { codes: 1 });
         }
         let fnc1 = self.segments.fnc1;
         let eci_charset = match self.text_encoding.byte_charset {
@@ -478,12 +474,16 @@ impl Builder {
                 fnc1,
                 self.text_encoding,
             )
-            .ok_or("The charset cannot encode some of the text")?,
+            .ok_or_else(|| {
+                GenerateError::InvalidData("The charset cannot encode some of the text".into())
+            })?,
             (Segmentation::Uniform, ByteCharset::Utf8) => {
                 SegmentedText::segment_uniformly_in(text, fnc1, self.text_encoding)
             }
             (Segmentation::Uniform, ByteCharset::Eci(_)) => {
-                return Err("An ECI charset needs optimal segmentation".to_string());
+                return Err(GenerateError::InvalidOption(
+                    "An ECI charset needs optimal segmentation".into(),
+                ));
             }
         };
         // The ECI leads the text even when its first Byte segment comes
@@ -534,7 +534,7 @@ mod tests {
 
     /// The bits the segments are written as, with a space between fields.
     fn bits(
-        data: InputData,
+        data: QrData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
     ) -> String {
@@ -564,7 +564,7 @@ mod tests {
     fn structured_append_header_leads_the_symbol() {
         assert_eq!(
             bits(
-                InputData::Bytes(b"A".to_vec()),
+                QrData::Bytes(b"A".to_vec()),
                 None,
                 Some(StructuredAppend {
                     index: 2,
@@ -583,7 +583,7 @@ mod tests {
     fn eci_designators_grow_with_the_assignment_number() {
         let eci_bits = |assignment_number| {
             let bits = bits(
-                InputData::Segments(vec![
+                QrData::Segments(vec![
                     InputSegment::Eci(assignment_number),
                     InputSegment::Byte(vec![0xff]),
                 ]),
@@ -615,12 +615,12 @@ mod tests {
         // characters: A % % %
         let alphanumeric = fields(&["0010", "000000100", "00111101000", "11011010100"]);
         assert_eq!(
-            bits(InputData::text("A%\u{1d}"), Some(Fnc1::Gs1), None),
+            bits(QrData::from("A%\u{1d}"), Some(Fnc1::Gs1), None),
             fields(&["0101", &alphanumeric])
         );
         assert_eq!(
             bits(
-                InputData::Segments(vec![
+                QrData::Segments(vec![
                     InputSegment::Eci(26),
                     InputSegment::Alphanumeric("A%\u{1d}".into()),
                 ]),
@@ -646,7 +646,7 @@ mod tests {
         // without FNC1 a percent sign is one character and the separator
         // only fits in byte mode
         assert_eq!(
-            bits(InputData::text("A%"), None, None),
+            bits(QrData::from("A%"), None, None),
             fields(&["0010", "000000010", "00111101000"])
         );
     }
@@ -655,7 +655,7 @@ mod tests {
     fn hanzi_has_a_subset_indicator_and_13_bit_characters() {
         assert_eq!(
             bits(
-                InputData::Segments(vec![InputSegment::NonstandardHanzi("啊中".into())]),
+                QrData::Segments(vec![InputSegment::Hanzi("啊中".into())]),
                 None,
                 None
             ),
@@ -669,7 +669,7 @@ mod tests {
     fn parity_covers_data_as_bytes_and_double_byte_codes() {
         let parity = |segments| {
             Segments::new(
-                &InputData::Segments(segments),
+                &QrData::Segments(segments),
                 None,
                 None,
                 Segmentation::Optimal,
@@ -682,15 +682,12 @@ mod tests {
         assert_eq!(
             parity(vec![
                 InputSegment::Eci(26),
-                InputSegment::Text("12Ab".into())
+                InputSegment::Auto("12Ab".into())
             ]),
             b'1' ^ b'2' ^ b'A' ^ b'b'
         );
         // Shift JIS 0x935F and GB2312 0xD6D0
         assert_eq!(parity(vec![InputSegment::Kanji("点".into())]), 0x93 ^ 0x5f);
-        assert_eq!(
-            parity(vec![InputSegment::NonstandardHanzi("中".into())]),
-            0xd6 ^ 0xd0
-        );
+        assert_eq!(parity(vec![InputSegment::Hanzi("中".into())]), 0xd6 ^ 0xd0);
     }
 }

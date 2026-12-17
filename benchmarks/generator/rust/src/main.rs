@@ -3,11 +3,8 @@
 //!
 //! Usage: `open-qr-generator-bench <corpus.json> [--no-timing]`
 
-use open_qr::generate::{
-    EncodingOptions, ErrorCorrectionLevel, GenerateQrCodeInput, InputData, QrCode, Segmentation,
-    Style,
-};
-use open_qr::scan::Scanner;
+use open_qr::generate::{ErrorCorrectionLevel, QrCode, QrCodeBuilder, Segmentation, Style};
+use open_qr::scan::{RgbaImage, Scanner};
 use serde::{Deserialize, Serialize};
 use std::hint::black_box;
 use std::time::{Duration, Instant};
@@ -135,35 +132,29 @@ struct Output<'a> {
 
 fn open_qr_level(level: char) -> ErrorCorrectionLevel {
     match level {
-        'L' => ErrorCorrectionLevel::L,
-        'M' => ErrorCorrectionLevel::M,
-        'Q' => ErrorCorrectionLevel::Q,
-        _ => ErrorCorrectionLevel::H,
+        'L' => ErrorCorrectionLevel::Low,
+        'M' => ErrorCorrectionLevel::Medium,
+        'Q' => ErrorCorrectionLevel::Quartile,
+        _ => ErrorCorrectionLevel::High,
     }
 }
 
 fn open_qr_level_name(level: ErrorCorrectionLevel) -> char {
     match level {
-        ErrorCorrectionLevel::L => 'L',
-        ErrorCorrectionLevel::M => 'M',
-        ErrorCorrectionLevel::Q => 'Q',
-        ErrorCorrectionLevel::H => 'H',
+        ErrorCorrectionLevel::Low => 'L',
+        ErrorCorrectionLevel::Medium => 'M',
+        ErrorCorrectionLevel::Quartile => 'Q',
+        ErrorCorrectionLevel::High => 'H',
     }
 }
 
-fn open_qr_input(text: &str, level: char, auto_capitalize_domain: bool) -> GenerateQrCodeInput {
-    GenerateQrCodeInput {
-        encoding: EncodingOptions {
-            error_correction_level: open_qr_level(level),
-            auto_upgrade_error_correction_level: true,
-            auto_capitalize_domain,
-            ..EncodingOptions::default()
-        },
+fn open_qr_builder(text: &str, level: char, auto_capitalize_domain: bool) -> QrCodeBuilder {
+    QrCode::builder(text)
+        .min_error_correction_level(open_qr_level(level))
+        .auto_capitalize_domain(auto_capitalize_domain)
         // the other generators draw plain squares, so Open QR is timed drawing
         // the same and not its rounded default
-        style: Style::square(),
-        ..GenerateQrCodeInput::new(InputData::text(text))
-    }
+        .style(Style::square())
 }
 
 fn open_qr_symbol(qr_code: &QrCode) -> Symbol {
@@ -174,13 +165,13 @@ fn open_qr_symbol(qr_code: &QrCode) -> Symbol {
 }
 
 fn open_qr_default(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&open_qr_input(text, level, true), None).ok()?;
+    let qr_code = open_qr_builder(text, level, true).build().ok()?;
     black_box(qr_code.svg());
     Some(open_qr_symbol(&qr_code))
 }
 
 fn open_qr_preserve(text: &str, level: char) -> Option<Symbol> {
-    let qr_code = QrCode::new(&open_qr_input(text, level, false), None).ok()?;
+    let qr_code = open_qr_builder(text, level, false).build().ok()?;
     black_box(qr_code.svg());
     Some(open_qr_symbol(&qr_code))
 }
@@ -188,9 +179,8 @@ fn open_qr_preserve(text: &str, level: char) -> Option<Symbol> {
 /// What a generator with no mixed encoding makes: the whole text in the one
 /// densest mode that holds every character, exactly as given.
 fn open_qr_single_mode(text: &str, level: char) -> Option<Symbol> {
-    let mut input = open_qr_input(text, level, false);
-    input.encoding.segmentation = Segmentation::Uniform;
-    let qr_code = QrCode::new(&input, None).ok()?;
+    let builder = open_qr_builder(text, level, false).segmentation(Segmentation::Uniform);
+    let qr_code = builder.build().ok()?;
     black_box(qr_code.svg());
     Some(open_qr_symbol(&qr_code))
 }
@@ -198,9 +188,8 @@ fn open_qr_single_mode(text: &str, level: char) -> Option<Symbol> {
 /// Open QR's defaults plus Byte segments in whichever ECI charset makes the
 /// symbol smaller, which is off by default because many readers ignore ECIs.
 fn open_qr_auto_eci(text: &str, level: char) -> Option<Symbol> {
-    let mut input = open_qr_input(text, level, true);
-    input.encoding.auto_eci = true;
-    let qr_code = QrCode::new(&input, None).ok()?;
+    let builder = open_qr_builder(text, level, true).auto_eci(true);
+    let qr_code = builder.build().ok()?;
     black_box(qr_code.svg());
     Some(open_qr_symbol(&qr_code))
 }
@@ -527,27 +516,20 @@ fn verify<'a>(
     library: &'static str,
     auto_capitalize_domain: bool,
 ) -> Option<Verification<'a>> {
-    let qr_code = QrCode::new(
-        &open_qr_input(&payload.text, level, auto_capitalize_domain),
-        None,
-    )
-    .ok()?;
+    let qr_code = open_qr_builder(&payload.text, level, auto_capitalize_domain)
+        .build()
+        .ok()?;
     // 4 modules of quiet zone on each side
     let size = (qr_code.module_count() as u32 + 8) * DECODE_SCALE;
-    let pixmap = qr_code.to_pixmap(Some(size));
-    let scanned = scanner
-        .scan_rgba(
-            pixmap.data(),
-            size as usize,
-            size as usize,
-            &Default::default(),
-        )
+    let pixels = qr_code.to_rgba(size).ok()?;
+    let scanned = RgbaImage::new(&pixels, size as usize, size as usize)
+        .and_then(|image| scanner.scan(image))
+        .map_err(|error| error.to_string())
         .and_then(|codes| match codes.as_slice() {
             [code] => Ok(code.text()),
             codes => Err(format!("{} codes found", codes.len())),
         });
-    let luma: Vec<u8> = pixmap
-        .data()
+    let luma: Vec<u8> = pixels
         .chunks_exact(4)
         .map(|pixel| {
             ((pixel[0] as u32 * 299 + pixel[1] as u32 * 587 + pixel[2] as u32 * 114) / 1000) as u8
@@ -672,7 +654,7 @@ fn main() {
                 "open-qr-scanner",
                 "open_qr::scan::Scanner",
                 "open-qr",
-                "scan_rgba on the rendered symbol",
+                "Scanner::scan on the rendered symbol",
             ),
             library_info(
                 "rxing",

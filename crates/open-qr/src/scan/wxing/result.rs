@@ -7,6 +7,7 @@
 use super::common::bitmatrix::BitMatrix;
 use super::common::perspective_transform::PerspectiveTransform;
 use super::qrcode::error_correction_level::ErrorCorrectionLevel;
+use crate::symbol::{Fnc1, StructuredAppend};
 
 /// Port of `ResultPoint`: a point in image coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -80,29 +81,6 @@ pub struct QRCodeDecoderMetaData {
     pub mirrored: bool,
 }
 
-/// The Structured Append header of a symbol that holds one part of a message
-/// spread over several symbols.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StructuredAppend {
-    /// Position of this symbol in the sequence, starting at 0.
-    pub index: u8,
-    /// How many symbols the sequence has, 1 to 16.
-    pub total: u8,
-    /// Every byte of the whole message XORed together, the same in every
-    /// symbol of the sequence.
-    pub parity: u8,
-}
-
-/// The FNC1 marker of a symbol whose message follows an industry data format.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fnc1 {
-    /// FNC1 in first position: GS1 data.
-    Gs1,
-    /// FNC1 in second position: data in a format of an AIM member, with the
-    /// 8-bit application indicator that names the format.
-    Aim(u8),
-}
-
 /// A contiguous slice of decoded payload bytes with its resolved IANA/WHATWG
 /// character encoding label (e.g. `"utf-8"`, `"shift_jis"`, `"gb18030"`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,17 +89,11 @@ pub struct TextChunk {
     pub charset: &'static str,
 }
 
-/// Port of `DecoderResult`.
-///
-/// `text` holds the raw concatenated payload bytes; `text_chunks` pairs each
-/// segment run with its resolved charset so platform decoders (`TextDecoder`
-/// in JS/Wasm, `Charset` on Android) can decode without bundling conversion
-/// tables into the Rust binary.
-///
 /// A `Segment` is one stretch of the data bit stream, from its mode indicator
 /// to its last bit. Headers that carry no text (ECI, FNC1 and Structured
 /// Append) are segments too, so the segments cover every bit before the
 /// terminator.
+#[derive(Clone, Debug)]
 pub struct Segment {
     pub mode_name: &'static str,
     pub start: usize,
@@ -134,6 +106,12 @@ pub struct Segment {
     pub charset: &'static str,
 }
 
+/// Port of `DecoderResult`.
+///
+/// `text` holds the raw concatenated payload bytes; `text_chunks` pairs each
+/// segment run with its resolved charset so platform decoders (`TextDecoder`
+/// in JS/Wasm, `Charset` on Android) can decode without bundling conversion
+/// tables into the Rust binary.
 pub struct DecoderResult {
     #[cfg(feature = "metadata")]
     pub segments: Vec<Segment>,
@@ -152,6 +130,7 @@ pub struct DecoderResult {
 }
 
 /// Port of `Result`: the complete output of one successful decode.
+#[derive(Clone, Debug)]
 pub struct DecodeResult {
     #[cfg(feature = "metadata")]
     pub segments: Vec<Segment>,

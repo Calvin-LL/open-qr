@@ -1,4 +1,4 @@
-use crate::generate::{error_correction::ErrorCorrectionLevel, version::Version};
+use crate::{generate::version::Version, symbol::ErrorCorrectionLevel};
 
 const EC_BLOCKS_TABLE: &[[u8; 4]] = &[
     // L  M  Q  H
@@ -93,10 +93,10 @@ impl ErrorCorrectionLevel {
     /// for the specified version and error correction level.
     pub fn ec_blocks_count(&self, version: &Version) -> u8 {
         match self {
-            ErrorCorrectionLevel::L => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][0],
-            ErrorCorrectionLevel::M => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][1],
-            ErrorCorrectionLevel::Q => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][2],
-            ErrorCorrectionLevel::H => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][3],
+            ErrorCorrectionLevel::Low => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][0],
+            ErrorCorrectionLevel::Medium => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][1],
+            ErrorCorrectionLevel::Quartile => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][2],
+            ErrorCorrectionLevel::High => EC_BLOCKS_TABLE[((*version as u8) - 1) as usize][3],
         }
     }
 
@@ -104,10 +104,12 @@ impl ErrorCorrectionLevel {
     /// version and error correction level.
     pub fn ec_codewords_count(&self, version: &Version) -> u16 {
         match self {
-            ErrorCorrectionLevel::L => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][0],
-            ErrorCorrectionLevel::M => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][1],
-            ErrorCorrectionLevel::Q => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][2],
-            ErrorCorrectionLevel::H => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][3],
+            ErrorCorrectionLevel::Low => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][0],
+            ErrorCorrectionLevel::Medium => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][1],
+            ErrorCorrectionLevel::Quartile => {
+                EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][2]
+            }
+            ErrorCorrectionLevel::High => EC_CODEWORDS_TABLE[((*version as u8) - 1) as usize][3],
         }
     }
 

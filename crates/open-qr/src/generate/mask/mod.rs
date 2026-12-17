@@ -1,5 +1,6 @@
 pub mod penalty;
 
+use crate::generate::GenerateError;
 use crate::generate::canvas::PixelCanvas;
 use crate::generate::utils::RowCol;
 use serde_repr::{Deserialize_repr, Serialize_repr};
@@ -38,7 +39,7 @@ pub enum MaskPattern {
 }
 
 impl TryFrom<u8> for MaskPattern {
-    type Error = String;
+    type Error = GenerateError;
 
     fn try_from(number: u8) -> Result<Self, Self::Error> {
         match number {
@@ -50,14 +51,16 @@ impl TryFrom<u8> for MaskPattern {
             5 => Ok(MaskPattern::P5),
             6 => Ok(MaskPattern::P6),
             7 => Ok(MaskPattern::P7),
-            _ => Err(format!("Invalid mask pattern: {number}")),
+            _ => Err(GenerateError::InvalidOption(format!(
+                "The mask pattern must be 0 to 7, not {number}"
+            ))),
         }
     }
 }
 
-impl Into<u8> for MaskPattern {
-    fn into(self) -> u8 {
-        self as u8
+impl From<MaskPattern> for u8 {
+    fn from(mask_pattern: MaskPattern) -> Self {
+        mask_pattern as u8
     }
 }
 

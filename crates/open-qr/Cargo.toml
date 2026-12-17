@@ -17,6 +17,7 @@ include = ["/Cargo.toml", "/src/**/*.rs", "/src/generate/fixtures/*", "/src/scan
 default = ["generate", "scan", "metadata", "charsets"]
 # QR code generation: encoding, styling, SVG and PNG output.
 generate = [
+    "dep:base64",
     "dep:bitmask-enum",
     "dep:fast_image_resize",
     "dep:i_overlay",
@@ -45,6 +46,7 @@ charsets = ["dep:encoding_rs"]
 wasm = ["generate", "dep:tsify", "dep:wasm-bindgen"]
 
 [dependencies]
+base64 = { version = "0.22.1", optional = true }
 bitmask-enum = { version = "2.2.5", optional = true }
 fast_image_resize = { version = "5.4.0", optional = true }
 i_overlay = { version = "4.1.1", optional = true }

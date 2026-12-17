@@ -2,6 +2,10 @@
 //! super-resolution network sharpens the small ones, and the decoder reads
 //! them through perspective, curvature, blur and low contrast.
 
+#[cfg(feature = "metadata")]
+mod details;
+mod error;
+mod image;
 mod models;
 mod nn;
 mod onnx;
@@ -14,20 +18,21 @@ mod sequence;
 #[allow(dead_code)]
 mod wxing;
 
-pub use models::Corners;
+#[cfg(feature = "metadata")]
+pub use crate::symbol::{BitMatrix, SegmentMode};
+pub use crate::symbol::{ErrorCorrectionLevel, Fnc1, StructuredAppend};
+#[cfg(feature = "metadata")]
+pub use details::{ModuleRole, ScanDetails, ScannedSegment};
+pub use error::ScanError;
+pub use image::{GrayImage, Image, RgbaImage};
 /// The networks on their own, for the tests and benchmarks.
 #[doc(hidden)]
 pub use models::Models;
-/// For the bindings only.
-#[cfg(feature = "metadata")]
-#[doc(hidden)]
-pub use roles::module_roles;
-pub use scanner::{Code, Effort, ErrorCorrectionLevel, ScanOptions, Scanner};
+pub use scanner::{Code, Corners, Effort, Point, ScanOptions, Scanner};
 /// For the bindings only.
 #[doc(hidden)]
 pub use scanner::{decode_beyond_whatwg, decode_bytes};
 pub use sequence::ScannedSequence;
-/// The decoder's own result types, for the bindings only.
+/// For the bindings only.
 #[doc(hidden)]
-pub use wxing::result as decoder;
-pub use wxing::result::{Fnc1, StructuredAppend};
+pub use wxing::result::TextChunk;

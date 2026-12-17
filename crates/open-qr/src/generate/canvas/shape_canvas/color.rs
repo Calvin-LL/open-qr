@@ -1,8 +1,13 @@
+use crate::generate::GenerateError;
 use serde::{Deserialize, Serialize};
-use std::fmt::{Display, Formatter};
+use std::{
+    fmt::{Display, Formatter},
+    str::FromStr,
+};
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
+/// A color with an alpha channel. As JSON it is a hex string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
 #[serde(try_from = "String", into = "String")]
@@ -34,31 +39,38 @@ impl Color {
         a: 0,
     };
 
-    pub fn from_hex(hex: &str) -> Result<Self, String> {
-        match hex.len() {
-            4 => {
-                let r = u8::from_str_radix(&hex[1..2], 16).map_err(|e| e.to_string())?;
-                let g = u8::from_str_radix(&hex[2..3], 16).map_err(|e| e.to_string())?;
-                let b = u8::from_str_radix(&hex[3..4], 16).map_err(|e| e.to_string())?;
-                Ok(Color { r, g, b, a: 255 })
-            }
-            7 => {
-                let r = u8::from_str_radix(&hex[1..3], 16).map_err(|e| e.to_string())?;
-                let g = u8::from_str_radix(&hex[3..5], 16).map_err(|e| e.to_string())?;
-                let b = u8::from_str_radix(&hex[5..7], 16).map_err(|e| e.to_string())?;
-                Ok(Color { r, g, b, a: 255 })
-            }
-            9 => {
-                let r = u8::from_str_radix(&hex[1..3], 16).map_err(|e| e.to_string())?;
-                let g = u8::from_str_radix(&hex[3..5], 16).map_err(|e| e.to_string())?;
-                let b = u8::from_str_radix(&hex[5..7], 16).map_err(|e| e.to_string())?;
-                let a = u8::from_str_radix(&hex[7..9], 16).map_err(|e| e.to_string())?;
-                Ok(Color { r, g, b, a })
-            }
-            _ => Err(format!("Invalid hex color: {}", hex)),
-        }
+    /// An opaque color.
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b, a: 255 }
     }
 
+    /// A color with an alpha of 0 (transparent) to 255 (opaque).
+    pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
+        Self { r, g, b, a }
+    }
+
+    /// Reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, like CSS.
+    pub fn from_hex(hex: &str) -> Result<Self, GenerateError> {
+        let parse = || {
+            let digits = hex
+                .strip_prefix('#')?
+                .chars()
+                .map(|digit| digit.to_digit(16).map(|digit| digit as u8))
+                .collect::<Option<Vec<_>>>()?;
+            Some(match digits[..] {
+                [r, g, b] => Self::rgb(r * 17, g * 17, b * 17),
+                [r, g, b, a] => Self::rgba(r * 17, g * 17, b * 17, a * 17),
+                [r1, r0, g1, g0, b1, b0] => Self::rgb(r1 * 16 + r0, g1 * 16 + g0, b1 * 16 + b0),
+                [r1, r0, g1, g0, b1, b0, a1, a0] => {
+                    Self::rgba(r1 * 16 + r0, g1 * 16 + g0, b1 * 16 + b0, a1 * 16 + a0)
+                }
+                _ => return None,
+            })
+        };
+        parse().ok_or_else(|| GenerateError::InvalidOption(format!("Invalid hex color: {hex}")))
+    }
+
+    /// The color as `#rrggbb`, or `#rrggbbaa` when it is not opaque.
     pub fn to_hex(&self) -> String {
         self.to_string()
     }
@@ -78,14 +90,22 @@ impl Display for Color {
     }
 }
 
-impl Into<String> for Color {
-    fn into(self) -> String {
-        self.to_hex()
+impl From<Color> for String {
+    fn from(color: Color) -> Self {
+        color.to_hex()
+    }
+}
+
+impl FromStr for Color {
+    type Err = GenerateError;
+
+    fn from_str(hex: &str) -> Result<Self, Self::Err> {
+        Self::from_hex(hex)
     }
 }
 
 impl TryFrom<String> for Color {
-    type Error = String;
+    type Error = GenerateError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::from_hex(&value)
@@ -144,7 +164,17 @@ mod tests {
 
     #[test]
     fn test_short_hex_color() {
-        let color = Color::from_hex("#000").unwrap();
-        assert_eq!(color.to_hex(), "#000000");
+        assert_eq!(Color::from_hex("#000").unwrap().to_hex(), "#000000");
+        assert_eq!(Color::from_hex("#f0a").unwrap().to_hex(), "#ff00aa");
+        assert_eq!(Color::from_hex("#f0a8").unwrap().to_hex(), "#ff00aa88");
+    }
+
+    #[test]
+    fn anything_but_a_hex_color_is_an_error() {
+        for text in [
+            "", "#", "red", "000000", "#12345", "#gggggg", "#+1+1+1", "#é00",
+        ] {
+            assert!(Color::from_hex(text).is_err(), "{text}");
+        }
     }
 }

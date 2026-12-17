@@ -3,6 +3,7 @@ mod capacity;
 mod codewords;
 mod encoded_bits;
 mod finder_pattern;
+use crate::generate::GenerateError;
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use strum_macros::EnumIter;
 use strum_macros::VariantArray;
@@ -77,7 +78,7 @@ pub enum Version {
 }
 
 impl TryFrom<u8> for Version {
-    type Error = String;
+    type Error = GenerateError;
 
     fn try_from(number: u8) -> Result<Self, Self::Error> {
         match number {
@@ -121,16 +122,16 @@ impl TryFrom<u8> for Version {
             38 => Ok(Version::V38),
             39 => Ok(Version::V39),
             40 => Ok(Version::V40),
-            _ => Err(format!(
-                "Invalid version: {number}. Must be between 1 and 40",
-            )),
+            _ => Err(GenerateError::InvalidOption(format!(
+                "The version must be 1 to 40, not {number}"
+            ))),
         }
     }
 }
 
-impl Into<u8> for Version {
-    fn into(self) -> u8 {
-        self as u8
+impl From<Version> for u8 {
+    fn from(version: Version) -> Self {
+        version as u8
     }
 }
 

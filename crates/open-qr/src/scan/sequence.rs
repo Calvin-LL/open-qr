@@ -1,8 +1,9 @@
 //! Putting a message that was split over several symbols with Structured
 //! Append back together.
 
-use crate::scan::{Code, decoder::StructuredAppend};
+use crate::{scan::Code, symbol::StructuredAppend};
 
+#[derive(Debug, Clone)]
 struct Part {
     text: String,
     bytes: Vec<u8>,
@@ -14,12 +15,12 @@ struct Part {
 ///
 /// ```no_run
 /// # fn frames() -> Vec<(Vec<u8>, usize, usize)> { Vec::new() }
-/// use open_qr::scan::{ScanOptions, ScannedSequence, Scanner};
+/// use open_qr::scan::{RgbaImage, ScannedSequence, Scanner};
 ///
 /// let scanner = Scanner::load()?;
 /// let mut sequence = ScannedSequence::new();
 /// for (rgba, width, height) in frames() {
-///     for code in scanner.scan_rgba(&rgba, width, height, &ScanOptions::default())? {
+///     for code in scanner.scan(RgbaImage::new(&rgba, width, height)?)? {
 ///         sequence.add(&code);
 ///     }
 ///     if let Some(message) = sequence.text() {
@@ -27,9 +28,9 @@ struct Part {
 ///         break;
 ///     }
 /// }
-/// # Ok::<(), String>(())
+/// # Ok::<(), open_qr::scan::ScanError>(())
 /// ```
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ScannedSequence {
     parity: u8,
     /// One slot per code of the sequence, empty until the first part arrives.
@@ -46,7 +47,7 @@ impl ScannedSequence {
     /// part of another message than the one the first part belonged to.
     /// A part that was already added is kept as it was.
     pub fn add(&mut self, code: &Code) -> bool {
-        match code.decoded.structured_append {
+        match code.structured_append() {
             Some(header) => self.insert(header, || Part {
                 text: code.text(),
                 bytes: code.bytes().to_vec(),

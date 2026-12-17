@@ -1,79 +1,76 @@
 use crate::generate::{
+    CenterImage, GenerateError, QrCodeBuilder,
     bit_buffer::{BitBufferLike, FixedSizeBitBuffer},
-    bit_matrix::BitMatrix,
     canvas::{
         ColoringStyle, CornerRadius, Direction2, DirectionMask, GridPolygonBuilder, Pixel,
         PixelCanvas, Rectangle, ShapeCanvas, ShapeType, Vertex, color::Color,
     },
     data_mode::CharacterCountIndicatorBitLengthVersionRange,
     eci::CHARSETS,
-    error_correction::ErrorCorrectionLevel,
     format_info::{format_info_coordinates, format_info_encoded_bits},
-    image_data::{BlockedPixelsScratch, ImageData},
-    input::{
-        EncodingOptions, Fnc1, GenerateQrCodeInput, InputData, KanjiMode, Segmentation,
-        StructuredAppend,
-    },
+    image_data::BlockedPixelsScratch,
+    input::{EncodingOptions, KanjiMode, QrData, Segmentation},
     mask::{MASK_PATTERN_TABLE, MaskPattern},
-    segment::{ByteCharset, DATA_TOO_LARGE, HumanReadableSegment, Segments, TextEncoding},
+    segment::{ByteCharset, EncodedSegment, Segments, TextEncoding},
     source::{SourceExternal, SourceInternal},
+    style::{ModuleNeighborStyle, RotatingShapeStyle, ShapeStyle},
     url::with_uppercase_host,
     utils::{RowCol, XY, to_precision::ToPrecision},
     version::Version,
 };
-use serde::{Deserialize, Serialize};
-use std::{cell::LazyCell, hash::Hash};
+use crate::symbol::{BitMatrix, ErrorCorrectionLevel, Fnc1, StructuredAppend};
+use serde::Serialize;
+use std::cell::LazyCell;
 use strum::{IntoEnumIterator, VariantArray};
-use strum_macros::VariantArray;
 #[cfg(feature = "wasm")]
 use tsify::Tsify;
 
-#[derive(Debug, Serialize, Deserialize)]
+/// A generated code, ready to draw.
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QrCode {
     version: Version,
     error_correction_level: ErrorCorrectionLevel,
     mask_pattern: MaskPattern,
-    segments: Vec<HumanReadableSegment>,
-    // pixels_canvas: PixelCanvas,
+    structured_append: Option<StructuredAppend>,
+    segments: Vec<EncodedSegment>,
     svg: String,
-    /// number of modules in the qr code
-    qr_size: u8,
-    /// size of the svg in pixels
     svg_size: f32,
     statistics: Vec<(String, u16)>,
 
-    rects: ResultRects,
+    rects: Rects,
 
     /// The symbol itself, before any module makes way for an image.
     #[serde(skip)]
-    modules: BitMatrix,
+    matrix: BitMatrix,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Where everything in a code is drawn, in modules from its top left corner.
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub struct ResultRects {
-    qr_code_size: u8,
-    svg_size: f32,
+pub struct Rects {
+    pub qr_code_size: u8,
+    pub svg_size: f32,
     #[cfg_attr(feature = "wasm", tsify(optional))]
-    background: Option<ResultSquare>,
-    finder_inner: Vec<ResultSquare>,
-    finder_outer: Vec<ResultSquare>,
-    alignment_inner: Vec<ResultSquare>,
-    alignment_outer: Vec<ResultSquare>,
+    pub background: Option<Square>,
+    pub finder_inner: Vec<Square>,
+    pub finder_outer: Vec<Square>,
+    pub alignment_inner: Vec<Square>,
+    pub alignment_outer: Vec<Square>,
     #[cfg_attr(feature = "wasm", tsify(optional))]
-    alignment_center_inner: Option<ResultSquare>,
+    pub alignment_center_inner: Option<Square>,
     #[cfg_attr(feature = "wasm", tsify(optional))]
-    alignment_center_outer: Option<ResultSquare>,
-    modules: Vec<ResultSquare>,
+    pub alignment_center_outer: Option<Square>,
+    pub modules: Vec<Square>,
     #[cfg_attr(feature = "wasm", tsify(optional))]
-    fillets: Option<Vec<ResultFillet>>,
+    pub fillets: Option<Vec<Fillet>>,
     #[cfg_attr(feature = "wasm", tsify(optional))]
-    image: Option<ResultImage>,
+    pub image: Option<ImageRect>,
 }
-impl ResultRects {
+
+impl Rects {
     pub(crate) fn new(qr_code_size: u8, svg_size: f32) -> Self {
         Self {
             qr_code_size,
@@ -92,17 +89,19 @@ impl ResultRects {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Where the center image is drawn.
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub struct ResultImage {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
+pub struct ImageRect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
-impl ResultImage {
+
+impl ImageRect {
     pub(crate) fn new(x: f32, y: f32, width: f32, height: f32) -> Self {
         Self {
             x,
@@ -113,20 +112,22 @@ impl ResultImage {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// A module, or a ring or center of a finder or an alignment pattern.
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub struct ResultSquare {
-    x: f32,
-    y: f32,
-    size: f32,
-    corner_radius: CornerRadius,
-    color: Color,
-    coloring_style: ColoringStyle,
-    rotation: i8,
+pub struct Square {
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub corner_radius: CornerRadius,
+    pub color: Color,
+    pub coloring_style: ColoringStyle,
+    pub rotation: i8,
 }
-impl ResultSquare {
+
+impl Square {
     pub(crate) fn new(
         x: f32,
         y: f32,
@@ -148,240 +149,38 @@ impl ResultSquare {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub enum ResultFilletCorner {
+pub enum FilletCorner {
     TopLeft,
     TopRight,
     BottomRight,
     BottomLeft,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+
+/// The rounded inside corner between modules that touch.
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
+#[cfg_attr(feature = "wasm", tsify(into_wasm_abi))]
 #[serde(rename_all = "camelCase")]
-pub struct ResultFillet {
-    x: f32,
-    y: f32,
-    corner: ResultFilletCorner,
-    radius: f32,
-    color: Color,
+pub struct Fillet {
+    pub x: f32,
+    pub y: f32,
+    pub corner: FilletCorner,
+    pub radius: f32,
+    pub color: Color,
 }
-impl ResultFillet {
-    pub(crate) fn new(
-        x: f32,
-        y: f32,
-        corner: ResultFilletCorner,
-        radius: f32,
-        color: Color,
-    ) -> Self {
+
+impl Fillet {
+    pub(crate) fn new(x: f32, y: f32, corner: FilletCorner, radius: f32, color: Color) -> Self {
         Self {
             x,
             y,
             corner,
             radius,
             color,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "camelCase")]
-pub struct ShapeStylingInput {
-    color: Color,
-    top_left_radius: f32,
-    top_right_radius: f32,
-    bottom_right_radius: f32,
-    bottom_left_radius: f32,
-}
-impl ShapeStylingInput {
-    pub fn new(
-        color: Color,
-        top_left_radius: f32,
-        top_right_radius: f32,
-        bottom_right_radius: f32,
-        bottom_left_radius: f32,
-    ) -> Self {
-        Self {
-            color,
-            top_left_radius: top_left_radius.to_precision(6),
-            top_right_radius: top_right_radius.to_precision(6),
-            bottom_right_radius: bottom_right_radius.to_precision(6),
-            bottom_left_radius: bottom_left_radius.to_precision(6),
-        }
-    }
-
-    pub(crate) fn corner_radius(&self) -> CornerRadius {
-        CornerRadius::new(
-            self.top_left_radius,
-            self.top_right_radius,
-            self.bottom_right_radius,
-            self.bottom_left_radius,
-        )
-    }
-
-    pub(crate) fn is_all_zero(&self) -> bool {
-        self.top_left_radius == 0.0
-            && self.top_right_radius == 0.0
-            && self.bottom_right_radius == 0.0
-            && self.bottom_left_radius == 0.0
-    }
-}
-
-/// The fields of a `ShapeStylingInput` to change. A field left out keeps
-/// the value of the style being changed.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[serde(rename_all = "camelCase", default)]
-pub struct ShapeStylingOverrides {
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub color: Option<Color>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub top_left_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub top_right_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub bottom_right_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub bottom_left_radius: Option<f32>,
-}
-
-impl ShapeStylingInput {
-    /// This styling with the fields `overrides` names replaced.
-    pub(crate) fn with(&self, overrides: &ShapeStylingOverrides) -> Self {
-        Self::new(
-            overrides
-                .color
-                .clone()
-                .unwrap_or_else(|| self.color.clone()),
-            overrides.top_left_radius.unwrap_or(self.top_left_radius),
-            overrides.top_right_radius.unwrap_or(self.top_right_radius),
-            overrides
-                .bottom_right_radius
-                .unwrap_or(self.bottom_right_radius),
-            overrides
-                .bottom_left_radius
-                .unwrap_or(self.bottom_left_radius),
-        )
-    }
-}
-
-/// The fields of a `ShapeStylingInputWithRotation` to change. A field left
-/// out keeps the value of the style being changed.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[serde(rename_all = "camelCase", default)]
-pub struct ShapeStylingWithRotationOverrides {
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub color: Option<Color>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub top_left_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub top_right_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub bottom_right_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub bottom_left_radius: Option<f32>,
-    #[cfg_attr(feature = "wasm", tsify(optional))]
-    pub rotate: Option<bool>,
-}
-
-impl ShapeStylingInputWithRotation {
-    /// This styling with the fields `overrides` names replaced.
-    pub(crate) fn with(&self, overrides: &ShapeStylingWithRotationOverrides) -> Self {
-        Self::new(
-            overrides
-                .color
-                .clone()
-                .unwrap_or_else(|| self.color.clone()),
-            overrides.top_left_radius.unwrap_or(self.top_left_radius),
-            overrides.top_right_radius.unwrap_or(self.top_right_radius),
-            overrides
-                .bottom_right_radius
-                .unwrap_or(self.bottom_right_radius),
-            overrides
-                .bottom_left_radius
-                .unwrap_or(self.bottom_left_radius),
-            overrides.rotate.unwrap_or(self.rotate),
-        )
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "camelCase")]
-pub struct ShapeStylingInputWithRotation {
-    color: Color,
-    top_left_radius: f32,
-    top_right_radius: f32,
-    bottom_right_radius: f32,
-    bottom_left_radius: f32,
-    // whether to rotate the shape according to their position
-    rotate: bool,
-}
-impl ShapeStylingInputWithRotation {
-    pub fn new(
-        color: Color,
-        top_left_radius: f32,
-        top_right_radius: f32,
-        bottom_right_radius: f32,
-        bottom_left_radius: f32,
-        rotate: bool,
-    ) -> Self {
-        Self {
-            color,
-            top_left_radius: top_left_radius.to_precision(6),
-            top_right_radius: top_right_radius.to_precision(6),
-            bottom_right_radius: bottom_right_radius.to_precision(6),
-            bottom_left_radius: bottom_left_radius.to_precision(6),
-            rotate,
-        }
-    }
-
-    pub(crate) fn corner_radius(&self, rotation_quarter: i8) -> CornerRadius {
-        CornerRadius::new(
-            self.top_left_radius,
-            self.top_right_radius,
-            self.bottom_right_radius,
-            self.bottom_left_radius,
-        )
-        .to_rotated(rotation_quarter)
-    }
-
-    pub(crate) fn is_all_zero(&self) -> bool {
-        self.top_left_radius == 0.0
-            && self.top_right_radius == 0.0
-            && self.bottom_right_radius == 0.0
-            && self.bottom_left_radius == 0.0
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "camelCase")]
-pub struct ImageConfig {
-    /// the percentage of the qr code size (without background)
-    /// e.g. 0.5 means 50% of the qr code size
-    max_image_size: f32,
-    /// the percentage of the qr code size (without background) to add as margin to the image
-    /// e.g. 0.1 means 10% of the qr code size
-    image_margin: f32,
-}
-
-impl ImageConfig {
-    /// Room for an image at most `max_image_size` wide with `image_margin`
-    /// of clear space around it, both as fractions of the code's width
-    /// without its background padding.
-    pub fn new(max_image_size: f32, image_margin: f32) -> Self {
-        Self {
-            max_image_size,
-            image_margin,
         }
     }
 }
@@ -393,28 +192,34 @@ struct ImageSearchResult {
     mask_pattern: Option<MaskPattern>,
 }
 
-#[derive(Debug, Clone, Copy, VariantArray, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[cfg_attr(feature = "wasm", derive(Tsify))]
-#[cfg_attr(feature = "wasm", tsify(into_wasm_abi, from_wasm_abi))]
-#[serde(rename_all = "kebab-case")]
-pub enum ModuleRectNeighborStyle {
-    /// show the modules individually
-    Individual,
-    /// show the modules as a single shape, with the inside corners rounded
-    /// i.e. the rounded corners only show on the outside corners
-    CombinedCurved,
-    /// show the modules as a single shape, with the inside corners not rounded
-    /// i.e. the rounded corners show on all corners
-    CombinedFlat,
-}
-
 impl QrCode {
-    /// Encodes and draws one symbol. `image_data` is only used when the
-    /// input asks for an image.
-    pub fn new(
-        input: &GenerateQrCodeInput,
-        image_data: Option<&ImageData>,
-    ) -> Result<Self, String> {
+    /// The smallest code for `data`, in the default rounded style. Pass text,
+    /// bytes or segments.
+    ///
+    /// ```
+    /// let qr_code = open_qr::generate::QrCode::new("https://example.com")?;
+    /// std::fs::write(
+    ///     std::env::temp_dir().join("menu.png"),
+    ///     qr_code.to_png(512)?,
+    /// )?;
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn new(data: impl Into<QrData>) -> Result<Self, GenerateError> {
+        Self::builder(data).build()
+    }
+
+    /// The message with the options to encode and draw it with.
+    pub fn builder(data: impl Into<QrData>) -> QrCodeBuilder {
+        QrCodeBuilder::new(data.into())
+    }
+
+    /// Encodes and draws one code.
+    pub(crate) fn generate(input: &QrCodeBuilder) -> Result<Self, GenerateError> {
+        input.style.validate()?;
+        if let Some(image) = &input.image {
+            image.validate()?;
+        }
+        let image_data = input.image.as_ref().map(|image| &image.data);
         let style = &input.style;
         let background_padding = style.background_padding.to_precision(6);
 
@@ -429,7 +234,7 @@ impl QrCode {
         let mut pixels_canvas = encoding.unmasked_modules();
 
         let mut shape_canvas = ShapeCanvas::new();
-        let mut result_rects = ResultRects::new(
+        let mut result_rects = Rects::new(
             version.pixel_size(),
             version.pixel_size() as f32 + background_padding * 2.0,
         );
@@ -458,9 +263,8 @@ impl QrCode {
         let mut image_margin_pixels = 0.0f32;
         let mut image_alpha_threshold = 0u8;
 
-        if let Some(image_config) = &input.image
-            && let Some(image_data) = image_data
-        {
+        if let Some(image) = &input.image {
+            let image_data = &image.data;
             let search_result = Self::search_max_image_width(
                 &style.finder_outer,
                 style.round_bottom_right,
@@ -468,8 +272,7 @@ impl QrCode {
                 &version,
                 &pixels_canvas,
                 &mask_patterns,
-                image_config,
-                image_data,
+                image,
             );
             image_width = search_result.image_width;
             image_margin_pixels = search_result.image_margin_pixels;
@@ -494,7 +297,7 @@ impl QrCode {
         }
 
         pixels_canvas.apply_mask_and_format(error_correction_level, mask_pattern);
-        let modules = BitMatrix::new(&pixels_canvas);
+        let matrix = pixels_canvas.to_bit_matrix();
         if let Some(image_data) = image_data
             && image_width > 0.0
         {
@@ -509,12 +312,9 @@ impl QrCode {
                 image_data.height() as f32 * (image_width / image_data.width() as f32);
             let image_x = (version.pixel_size() as f32 - image_width) / 2.0;
             let image_y = (version.pixel_size() as f32 - image_height) / 2.0;
-            result_rects.image.replace(ResultImage::new(
-                image_x,
-                image_y,
-                image_width,
-                image_height,
-            ));
+            result_rects
+                .image
+                .replace(ImageRect::new(image_x, image_y, image_width, image_height));
         }
         if style.round_bottom_right {
             pixels_canvas.round_bottom_right_if_needed(&style.modules, &style.finder_outer);
@@ -531,7 +331,7 @@ impl QrCode {
             style.modules_neighbor_style,
             module_corner_radius.is_all_zero(),
         ) {
-            (ModuleRectNeighborStyle::Individual, false) => {
+            (ModuleNeighborStyle::Individual, false) => {
                 shape_canvas.reserve_rectangles(estimated_dark_modules);
                 for (coords, pixel) in pixels_canvas.iter() {
                     if let Some(pixel) = pixel
@@ -572,7 +372,7 @@ impl QrCode {
                                     ShapeType::Module,
                                 );
 
-                                result_rects.modules.push(ResultSquare::new(
+                                result_rects.modules.push(Square::new(
                                     coords.x() as f32,
                                     coords.y() as f32,
                                     1.0,
@@ -587,9 +387,9 @@ impl QrCode {
                     }
                 }
             }
-            (ModuleRectNeighborStyle::Individual, true)
-            | (ModuleRectNeighborStyle::CombinedCurved, _)
-            | (ModuleRectNeighborStyle::CombinedFlat, _) => {
+            (ModuleNeighborStyle::Individual, true)
+            | (ModuleNeighborStyle::CombinedCurved, _)
+            | (ModuleNeighborStyle::CombinedFlat, _) => {
                 let mut include_alignment_outer = false;
                 let mut include_alignment_center_outer = false;
 
@@ -605,7 +405,7 @@ impl QrCode {
                 }
 
                 let keep_concave_rounded =
-                    style.modules_neighbor_style == ModuleRectNeighborStyle::CombinedCurved;
+                    style.modules_neighbor_style == ModuleNeighborStyle::CombinedCurved;
                 let canvas_size = pixels_canvas.size();
                 let finder_bottom_right_radius = if style.finder_outer.rotate {
                     style.finder_outer.top_left_radius
@@ -642,7 +442,7 @@ impl QrCode {
                                 cell_corner_radius = cell_corner_radius.with_bottom_right(ov_r);
                             }
                             component_cells.push((coords.x(), coords.y()));
-                            result_rects.modules.push(ResultSquare::new(
+                            result_rects.modules.push(Square::new(
                                 coords.x() as f32,
                                 coords.y() as f32,
                                 1.0,
@@ -668,7 +468,7 @@ impl QrCode {
                     },
                 );
 
-                if style.modules_neighbor_style == ModuleRectNeighborStyle::CombinedCurved {
+                if style.modules_neighbor_style == ModuleNeighborStyle::CombinedCurved {
                     let mut fillets = Vec::new();
                     let r_tl = module_corner_radius.top_left();
                     let r_tr = module_corner_radius.top_right();
@@ -695,10 +495,10 @@ impl QrCode {
                                 // [ T T ]
                                 [false, true, true, true] => {
                                     if r_br > 0.0 {
-                                        fillets.push(ResultFillet::new(
+                                        fillets.push(Fillet::new(
                                             col as f32,
                                             row as f32,
-                                            ResultFilletCorner::BottomRight,
+                                            FilletCorner::BottomRight,
                                             r_br,
                                             style.modules.color,
                                         ));
@@ -708,10 +508,10 @@ impl QrCode {
                                 // [ T T ]
                                 [true, false, true, true] => {
                                     if r_bl > 0.0 {
-                                        fillets.push(ResultFillet::new(
+                                        fillets.push(Fillet::new(
                                             (col + 1) as f32,
                                             row as f32,
-                                            ResultFilletCorner::BottomLeft,
+                                            FilletCorner::BottomLeft,
                                             r_bl,
                                             style.modules.color,
                                         ));
@@ -721,10 +521,10 @@ impl QrCode {
                                 // [ F T ]
                                 [true, true, false, true] => {
                                     if r_tr > 0.0 {
-                                        fillets.push(ResultFillet::new(
+                                        fillets.push(Fillet::new(
                                             col as f32,
                                             (row + 1) as f32,
-                                            ResultFilletCorner::TopRight,
+                                            FilletCorner::TopRight,
                                             r_tr,
                                             style.modules.color,
                                         ));
@@ -734,10 +534,10 @@ impl QrCode {
                                 // [ T F ]
                                 [true, true, true, false] => {
                                     if r_tl > 0.0 {
-                                        fillets.push(ResultFillet::new(
+                                        fillets.push(Fillet::new(
                                             (col + 1) as f32,
                                             (row + 1) as f32,
-                                            ResultFilletCorner::TopLeft,
+                                            FilletCorner::TopLeft,
                                             r_tl,
                                             style.modules.color,
                                         ));
@@ -777,7 +577,7 @@ impl QrCode {
                 Some(style.background.color),
                 ColoringStyle::Fill,
             ));
-            result_rects.background.replace(ResultSquare::new(
+            result_rects.background.replace(Square::new(
                 -background_padding,
                 -background_padding,
                 version.pixel_size() as f32 + 2.0 * background_padding,
@@ -865,14 +665,13 @@ impl QrCode {
             version,
             error_correction_level,
             mask_pattern,
-            segments: encoding.segments.to_human_readable(),
-            // pixels_canvas,
+            structured_append: input.structured_append,
+            segments: encoding.segments.to_encoded(),
             svg: svg_string,
             svg_size: shape_canvas.max_dimension_size(),
-            qr_size: version.pixel_size(),
             statistics,
             rects: result_rects,
-            modules,
+            matrix,
         })
     }
 }
@@ -888,16 +687,16 @@ impl QrEncoding {
     /// out better: a web address with its host in upper case,
     /// Byte segments in a charset an ECI declares, or both.
     pub(crate) fn new(
-        data: &InputData,
+        data: &QrData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
-    ) -> Result<Self, String> {
-        let encode = |data: &InputData, byte_charset| {
+    ) -> Result<Self, GenerateError> {
+        let encode = |data: &QrData, byte_charset| {
             Self::encode(data, fnc1, structured_append, options, byte_charset)
         };
         let mut best = encode(data, ByteCharset::Utf8);
-        let InputData::Text(text) = data else {
+        let QrData::Text(text) = data else {
             return best;
         };
 
@@ -905,7 +704,7 @@ impl QrEncoding {
             .auto_capitalize_domain
             .then(|| with_uppercase_host(text))
             .flatten()
-            .map(InputData::Text);
+            .map(QrData::Text);
         // a charset is worth an ECI only if it holds some character that
         // UTF-8 needs more than one byte for
         let charsets = CHARSETS.iter().filter(|charset| {
@@ -939,17 +738,17 @@ impl QrEncoding {
     }
 
     fn encode(
-        data: &InputData,
+        data: &QrData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
         byte_charset: ByteCharset,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, GenerateError> {
         let (version, segments) =
             Self::pick_version_and_segments(data, fnc1, structured_append, options, byte_charset)?;
         let error_correction_level = Self::upgrade_error_correction_level(
             &version,
-            options.error_correction_level,
+            options.min_error_correction_level,
             options.auto_upgrade_error_correction_level,
             &segments,
         );
@@ -996,13 +795,13 @@ impl QrEncoding {
     /// Pick the smallest version at or above the minimum version that fits
     /// the data at the given error correction level, along with its segments.
     fn pick_version_and_segments(
-        data: &InputData,
+        data: &QrData,
         fnc1: Option<Fnc1>,
         structured_append: Option<StructuredAppend>,
         options: &EncodingOptions,
         byte_charset: ByteCharset,
-    ) -> Result<(Version, Segments), String> {
-        let error_correction_level = &options.error_correction_level;
+    ) -> Result<(Version, Segments), GenerateError> {
+        let error_correction_level = &options.min_error_correction_level;
         let min_possible_bits = Segments::min_bit_len(data);
 
         // segments are laid out once per range of versions that share
@@ -1038,7 +837,7 @@ impl QrEncoding {
             }
         }
 
-        Err(DATA_TOO_LARGE.to_string())
+        Err(GenerateError::DataTooLarge { codes: 1 })
     }
 
     /// Upgrade the error correction level as far as the version's capacity
@@ -1128,14 +927,13 @@ impl QrCode {
     /// Find the largest scannable image width on an already prepared pixel
     /// canvas by binary searching the width and trying each mask pattern.
     fn search_max_image_width(
-        finder_outer_styling: &ShapeStylingInputWithRotation,
+        finder_outer_styling: &RotatingShapeStyle,
         round_bottom_right: bool,
         error_correction_level: ErrorCorrectionLevel,
         version: &Version,
         pixels_canvas: &PixelCanvas,
         mask_patterns: &[MaskPattern],
-        image_config: &ImageConfig,
-        image_data: &ImageData,
+        image: &CenterImage,
     ) -> ImageSearchResult {
         // the largest image width that can be scanned with the current mask and image margin
         // how close the search gets, as a fraction of the qr code size
@@ -1154,15 +952,14 @@ impl QrCode {
         // try image sizes to find the largest scannable image size
         // using binary search
         // and try each mask pattern
-        let image_margin = image_config.image_margin.clamp(0.0, 0.5); // max 50% of the qr code size
+        let image_margin = image.margin; // max 50% of the qr code size
         let image_margin_pixels =
             ((image_margin * 200.0).floor() / 200.0) * version.pixel_size() as f32;
         let image_alpha_threshold = (255.0
             * (1.0 - ((image_margin * 200.0) - (image_margin * 200.0).floor())))
         .floor() as u8;
 
-        let max_search_image_width =
-            pixels_canvas.size() as f32 * image_config.max_image_size.clamp(0.0, 1.0);
+        let max_search_image_width = pixels_canvas.size() as f32 * image.max_size;
         let image_width_lo = 1.0 as f32;
         // the image and its margins have to fit between the finder patterns,
         // but the requested cap applies to the image alone, so the margins
@@ -1173,8 +970,11 @@ impl QrCode {
         // generations reuse the resized alpha data)
         // shared by every width check below, but only computed when one runs:
         // a degenerate search range can reject probing entirely
-        let search_runs =
-            LazyCell::new(|| image_data.search_dims_and_opaque_runs(image_alpha_threshold));
+        let search_runs = LazyCell::new(|| {
+            image
+                .data
+                .search_dims_and_opaque_runs(image_alpha_threshold)
+        });
         let mut blocked_scratch = BlockedPixelsScratch::new();
         let mut blocked_pixels_buf = Vec::<XY<u8>>::new();
 
@@ -1258,7 +1058,7 @@ impl QrCode {
         }
     }
 
-    /// Number of modules along one side of the code, without any padding
+    /// The version, which says how large the code is.
     pub fn version(&self) -> Version {
         self.version
     }
@@ -1273,11 +1073,18 @@ impl QrCode {
         self.mask_pattern
     }
 
+    /// Where the code sits in its message, when it is one part of a message
+    /// split over several codes.
+    pub fn structured_append(&self) -> Option<StructuredAppend> {
+        self.structured_append
+    }
+
     /// The segments the message was encoded as, in order.
-    pub fn segments(&self) -> &[HumanReadableSegment] {
+    pub fn segments(&self) -> &[EncodedSegment] {
         &self.segments
     }
 
+    /// The code as an SVG document.
     pub fn svg(&self) -> &str {
         &self.svg
     }
@@ -1287,14 +1094,15 @@ impl QrCode {
         self.svg_size
     }
 
+    /// Number of modules along one side of the code, without any padding.
     pub fn module_count(&self) -> u8 {
-        self.qr_size
+        self.matrix.size()
     }
 
-    /// The symbol as plain modules, dark or light, without the styling, the
+    /// The code as plain modules, dark or light, without the styling, the
     /// padding or the image.
-    pub fn modules(&self) -> &BitMatrix {
-        &self.modules
+    pub fn matrix(&self) -> &BitMatrix {
+        &self.matrix
     }
 
     /// How many modules each part of the symbol takes: the function
@@ -1305,42 +1113,65 @@ impl QrCode {
 
     /// Where every finder, alignment pattern, module and image sits in the
     /// SVG, for drawing over or around them.
-    pub fn rects(&self) -> &ResultRects {
+    pub fn rects(&self) -> &Rects {
         &self.rects
     }
 
-    pub fn to_pixmap(&self, image_size: Option<u32>) -> tiny_skia::Pixmap {
-        render_svg(&self.svg, image_size)
+    /// The code as a PNG file, `size` pixels wide and high, 1 to
+    /// [`QrCode::MAX_IMAGE_SIZE`].
+    pub fn to_png(&self, size: u32) -> Result<Vec<u8>, GenerateError> {
+        svg_to_png(&self.svg, size)
     }
 
-    pub fn to_png(&self, image_size: Option<u32>) -> Vec<u8> {
-        let pixmap = self.to_pixmap(image_size);
-        pixmap.encode_png().unwrap()
+    /// The code as `size` by `size` pixels of 4 bytes each: red, green, blue,
+    /// then alpha. `size` is 1 to [`QrCode::MAX_IMAGE_SIZE`].
+    pub fn to_rgba(&self, size: u32) -> Result<Vec<u8>, GenerateError> {
+        let pixmap = render_svg(&self.svg, size)?;
+        Ok(pixmap
+            .pixels()
+            .iter()
+            .flat_map(|pixel| {
+                let color = pixel.demultiply();
+                [color.red(), color.green(), color.blue(), color.alpha()]
+            })
+            .collect())
     }
+
+    /// The widest image [`QrCode::to_png`] and [`QrCode::to_rgba`] make.
+    pub const MAX_IMAGE_SIZE: u32 = 16_384;
 }
 
-fn render_svg(svg: &str, image_size: Option<u32>) -> tiny_skia::Pixmap {
-    let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).unwrap();
-    let svg_size = tree.size().width();
-
-    let image_size = image_size.unwrap_or(svg_size as u32);
-    let mut pixmap = tiny_skia::Pixmap::new(image_size, image_size).unwrap();
-    let scale = image_size as f32 / svg_size as f32;
+fn render_svg(svg: &str, size: u32) -> Result<tiny_skia::Pixmap, GenerateError> {
+    let max = QrCode::MAX_IMAGE_SIZE;
+    if !(1..=max).contains(&size) {
+        return Err(GenerateError::InvalidOption(format!(
+            "The image size must be 1 to {max} pixels, not {size}"
+        )));
+    }
+    let tree =
+        usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).map_err(|error| {
+            GenerateError::InvalidImage(format!("The SVG cannot be drawn: {error}"))
+        })?;
+    let mut pixmap = tiny_skia::Pixmap::new(size, size).ok_or_else(|| {
+        GenerateError::InvalidOption(format!("{size} pixels do not fit in memory"))
+    })?;
+    let scale = size as f32 / tree.size().width();
     resvg::render(
         &tree,
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
-    pixmap
+    Ok(pixmap)
 }
 
-/// A PNG of the SVG of a code (`QrCode::svg`), `image_size` pixels wide, or
-/// at the SVG's own size when left out. Not part of the API: it is public
-/// only for the JavaScript binding, whose codes cross into JavaScript as
-/// plain data and so cannot call `QrCode::to_png`.
+/// A PNG of the SVG of a code (`QrCode::svg`), `size` pixels wide. Not part
+/// of the API: it is public only for the bindings, whose codes are plain
+/// values and so cannot call `QrCode::to_png`.
 #[doc(hidden)]
-pub fn svg_to_png(svg: &str, image_size: Option<u32>) -> Vec<u8> {
-    render_svg(svg, image_size).encode_png().unwrap()
+pub fn svg_to_png(svg: &str, size: u32) -> Result<Vec<u8>, GenerateError> {
+    render_svg(svg, size)?.encode_png().map_err(|error| {
+        GenerateError::InvalidOption(format!("The PNG cannot be written: {error}"))
+    })
 }
 
 impl QrCode {
@@ -1502,10 +1333,10 @@ impl QrCode {
 impl QrCode {
     fn add_finder_shapes(
         shape_canvas: &mut ShapeCanvas,
-        result_rects: &mut ResultRects,
+        result_rects: &mut Rects,
         version: &Version,
-        finder_outer_styling: &ShapeStylingInputWithRotation,
-        finder_inner_styling: &ShapeStylingInputWithRotation,
+        finder_outer_styling: &RotatingShapeStyle,
+        finder_inner_styling: &RotatingShapeStyle,
     ) {
         let finder_pattern_positions = version.finder_pattern_positions();
         for finder_pattern_position in finder_pattern_positions {
@@ -1549,7 +1380,7 @@ impl QrCode {
                 ShapeType::FinderInner,
             );
 
-            result_rects.finder_outer.push(ResultSquare::new(
+            result_rects.finder_outer.push(Square::new(
                 finder_origin_x as f32,
                 finder_origin_y as f32,
                 7.0,
@@ -1558,7 +1389,7 @@ impl QrCode {
                 ColoringStyle::StrokeInside(1.0),
                 0,
             ));
-            result_rects.finder_inner.push(ResultSquare::new(
+            result_rects.finder_inner.push(Square::new(
                 finder_origin_x as f32 + 2.0,
                 finder_origin_y as f32 + 2.0,
                 3.0,
@@ -1572,12 +1403,12 @@ impl QrCode {
 
     fn add_alignment_shapes(
         shape_canvas: &mut ShapeCanvas,
-        result_rects: &mut ResultRects,
+        result_rects: &mut Rects,
         version: &Version,
-        alignment_outer_styling: &ShapeStylingInputWithRotation,
-        alignment_inner_styling: &ShapeStylingInputWithRotation,
-        alignment_center_outer_styling: &ShapeStylingInput,
-        alignment_center_inner_styling: &ShapeStylingInput,
+        alignment_outer_styling: &RotatingShapeStyle,
+        alignment_inner_styling: &RotatingShapeStyle,
+        alignment_center_outer_styling: &ShapeStyle,
+        alignment_center_inner_styling: &ShapeStyle,
     ) {
         let alignment_pattern_positions = version.alignment_pattern_positions();
         for alignment_pattern_position in alignment_pattern_positions {
@@ -1608,28 +1439,24 @@ impl QrCode {
                     ShapeType::AlignmentCenterInner,
                 );
 
-                result_rects
-                    .alignment_center_outer
-                    .replace(ResultSquare::new(
-                        (alignment_center_x - 2) as f32,
-                        (alignment_center_y - 2) as f32,
-                        5.0,
-                        alignment_center_outer_styling.corner_radius(),
-                        alignment_center_outer_styling.color,
-                        ColoringStyle::StrokeInside(1.0),
-                        0,
-                    ));
-                result_rects
-                    .alignment_center_inner
-                    .replace(ResultSquare::new(
-                        alignment_center_x as f32,
-                        alignment_center_y as f32,
-                        1.0,
-                        alignment_center_inner_styling.corner_radius(),
-                        alignment_center_inner_styling.color,
-                        ColoringStyle::Fill,
-                        0,
-                    ));
+                result_rects.alignment_center_outer.replace(Square::new(
+                    (alignment_center_x - 2) as f32,
+                    (alignment_center_y - 2) as f32,
+                    5.0,
+                    alignment_center_outer_styling.corner_radius(),
+                    alignment_center_outer_styling.color,
+                    ColoringStyle::StrokeInside(1.0),
+                    0,
+                ));
+                result_rects.alignment_center_inner.replace(Square::new(
+                    alignment_center_x as f32,
+                    alignment_center_y as f32,
+                    1.0,
+                    alignment_center_inner_styling.corner_radius(),
+                    alignment_center_inner_styling.color,
+                    ColoringStyle::Fill,
+                    0,
+                ));
             } else {
                 let rotate_octant = match direction {
                     Direction2::TopLeft => 0,
@@ -1686,7 +1513,7 @@ impl QrCode {
                     ShapeType::AlignmentInner,
                 );
 
-                result_rects.alignment_outer.push(ResultSquare::new(
+                result_rects.alignment_outer.push(Square::new(
                     (alignment_center_x - 2) as f32,
                     (alignment_center_y - 2) as f32,
                     5.0,
@@ -1703,7 +1530,7 @@ impl QrCode {
                         0
                     },
                 ));
-                result_rects.alignment_inner.push(ResultSquare::new(
+                result_rects.alignment_inner.push(Square::new(
                     alignment_center_x as f32,
                     alignment_center_y as f32,
                     1.0,
@@ -1813,7 +1640,7 @@ impl MaskDamageChecker {
         version: &Version,
         error_correction_level: ErrorCorrectionLevel,
         round_bottom_right: bool,
-        finder_outer_styling: &ShapeStylingInputWithRotation,
+        finder_outer_styling: &RotatingShapeStyle,
     ) -> Self {
         let size = pixels_canvas.size();
         let size_usize = size as usize;
@@ -2353,8 +2180,8 @@ impl PixelCanvas {
     /// remove the bottom right modules according to the border radius of the finders
     fn round_bottom_right_if_needed(
         &mut self,
-        modules_styling: &ShapeStylingInput,
-        finder_outer_styling: &ShapeStylingInputWithRotation,
+        modules_styling: &ShapeStyle,
+        finder_outer_styling: &RotatingShapeStyle,
     ) {
         let finder_bottom_right_radius = if finder_outer_styling.rotate {
             finder_outer_styling.top_left_radius
@@ -2375,7 +2202,7 @@ impl PixelCanvas {
     /// The pixels `round_bottom_right` paints white.
     fn rounded_bottom_right_coords(
         size: u8,
-        finder_outer_styling: &ShapeStylingInputWithRotation,
+        finder_outer_styling: &RotatingShapeStyle,
     ) -> Vec<RowCol<u8>> {
         let mut coords = vec![RowCol(size - 1, size - 1)];
 
@@ -2404,7 +2231,7 @@ impl PixelCanvas {
         coords
     }
 
-    fn round_bottom_right(&mut self, finder_outer_styling: &ShapeStylingInputWithRotation) {
+    fn round_bottom_right(&mut self, finder_outer_styling: &RotatingShapeStyle) {
         for coords in Self::rounded_bottom_right_coords(self.size(), finder_outer_styling) {
             self.set_pixel_value(coords, false);
         }
@@ -2413,25 +2240,24 @@ impl PixelCanvas {
 
 #[cfg(test)]
 mod tests {
-    use crate::generate::input::{InputSegment, Segmentation, Style, SvgOptions};
-
     use super::*;
+    use crate::generate::{InputSegment, MaskPattern, Style, SvgOptions};
     use insta::assert_snapshot;
 
     impl QrCode {
         /// rxing uses luma (grayscale) images to decode qr codes, so we need to convert the svg to a luma image
         pub fn to_luma(&self, image_size_multiplier: u8) -> (Vec<u8>, u16, u16) {
-            let image_size = self.svg_size as u32 * image_size_multiplier as u32;
-            let pixmap = self.to_pixmap(Some(image_size));
-            let pixels = pixmap
-                .pixels()
-                .iter()
-                .map(|p| {
-                    (((p.red() as f32 + p.green() as f32 + p.blue() as f32) / 3.0)
-                        * (p.alpha() as f32 / 255.0)) as u8
+            let size = self.svg_size as u32 * image_size_multiplier as u32;
+            let pixels = self
+                .to_rgba(size)
+                .unwrap()
+                .chunks_exact(4)
+                .map(|pixel| {
+                    let sum: f32 = pixel[..3].iter().map(|&channel| f32::from(channel)).sum();
+                    ((sum / 3.0) * (f32::from(pixel[3]) / 255.0)) as u8
                 })
                 .collect();
-            (pixels, pixmap.width() as u16, pixmap.height() as u16)
+            (pixels, size as u16, size as u16)
         }
     }
 
@@ -2441,12 +2267,12 @@ mod tests {
         error_correction_level: ErrorCorrectionLevel,
     ) -> (PixelCanvas, Vec<RowCol<u8>>, Vec<u8>) {
         let encoding = QrEncoding::new(
-            &InputData::text(data),
+            &QrData::from(data),
             None,
             None,
             &EncodingOptions {
                 min_version: version,
-                error_correction_level,
+                min_error_correction_level: error_correction_level,
                 auto_upgrade_error_correction_level: false,
                 ..EncodingOptions::default()
             },
@@ -2468,7 +2294,7 @@ mod tests {
     #[test]
     fn mask_penalty_scorer_matches_canvas_scoring() {
         let version = Version::V5;
-        let error_correction_level = ErrorCorrectionLevel::Q;
+        let error_correction_level = ErrorCorrectionLevel::Quartile;
         let (pixels_canvas, _, _) = test_pixel_canvas(
             "https://calvin.sh/tools/qr",
             version,
@@ -2491,15 +2317,14 @@ mod tests {
     fn correctability_check_honors_reed_solomon_block_limits() {
         let data = "https://calvin.sh/tools/qr";
         let version = Version::V5;
-        let error_correction_level = ErrorCorrectionLevel::Q;
+        let error_correction_level = ErrorCorrectionLevel::Quartile;
         let (pixels_canvas, data_bit_coordinates, interleaved_codeword_blocks) =
             test_pixel_canvas(data, version, error_correction_level);
         let block_count = error_correction_level.ec_blocks_count(&version) as usize;
         let max_errors_per_block =
             error_correction_level.ec_codewords_count(&version) / block_count as u16 / 2;
 
-        let styling_with_rotation =
-            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, true);
+        let styling_with_rotation = RotatingShapeStyle::new(Color::BLACK, 0.0, true);
         let mut mask_damage_checker = MaskDamageChecker::new(
             &pixels_canvas,
             &version,
@@ -2588,16 +2413,9 @@ mod tests {
 
         fn wechat_scan(&self, qr_code: &QrCode, image_size_multiplier: u8) -> Option<String> {
             let (luma, width, height) = qr_code.to_luma(image_size_multiplier);
-            let codes = self
-                .wechat
-                .scan_gray(
-                    &luma,
-                    width as usize,
-                    height as usize,
-                    width as usize,
-                    &Default::default(),
-                )
-                .unwrap();
+            let image =
+                crate::scan::GrayImage::new(&luma, width as usize, height as usize).unwrap();
+            let codes = self.wechat.scan(image).unwrap();
             codes.first().map(|code| code.text())
         }
 
@@ -2657,64 +2475,28 @@ mod tests {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">{logo_body}</svg>"#
             ),
         ];
-        let alpha_data = vec![255u8; 40 * 40];
-        let styling_with_rotation =
-            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, true);
-        let styling = ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
+        let alpha = [255; 40 * 40];
 
-        let pixmaps = variants
+        let drawn = variants
             .iter()
             .map(|logo_svg| {
-                let image_data = Some(ImageData::new_svg(logo_svg, &alpha_data, 40, 40));
-                let qr_code = QrCode::new(
-                    &GenerateQrCodeInput {
-                        data: InputData::Text("https://calvin.sh/tools/qr".to_string()),
-                        fnc1: None,
-                        structured_append: None,
-                        encoding: EncodingOptions {
-                            min_version: Version::V1,
-                            error_correction_level: ErrorCorrectionLevel::M,
-                            auto_upgrade_error_correction_level: true,
-                            mask_pattern: None,
-                            segmentation: Segmentation::Optimal,
-                            auto_capitalize_domain: false,
-                            auto_eci: false,
-                            kanji_mode: crate::generate::input::KanjiMode::Auto,
-                        },
-                        style: Style {
-                            finder_outer: styling_with_rotation.clone(),
-                            finder_inner: styling_with_rotation.clone(),
-                            alignment_outer: styling_with_rotation.clone(),
-                            alignment_inner: styling_with_rotation.clone(),
-                            alignment_center_outer: styling.clone(),
-                            alignment_center_inner: styling.clone(),
-                            modules: styling.clone(),
-                            modules_neighbor_style: ModuleRectNeighborStyle::Individual,
-                            background: ShapeStylingInput::new(Color::WHITE, 0.0, 0.0, 0.0, 0.0),
-                            background_padding: 1.0,
-                            round_bottom_right: false,
-                        },
-                        svg: SvgOptions {
-                            with_overlay: false,
-                            minify: false,
-                            assume_default_colors: false,
-                        },
-                        image: Some(ImageConfig {
-                            max_image_size: 0.6,
-                            image_margin: 0.05,
-                        }),
-                    },
-                    image_data.as_ref(),
-                )
-                .unwrap();
+                let image = CenterImage::from_svg_with_alpha(logo_svg, &alpha, 40, 40)
+                    .unwrap()
+                    .max_size(0.6);
+                let qr_code = QrCode::builder("https://calvin.sh/tools/qr")
+                    .min_error_correction_level(ErrorCorrectionLevel::Medium)
+                    .style(Style::square())
+                    .image(image)
+                    .build()
+                    .unwrap();
                 (
                     serde_json::to_string(&qr_code.rects.image).unwrap(),
-                    qr_code.to_pixmap(Some(400)),
+                    qr_code.to_rgba(400).unwrap(),
                 )
             })
             .collect::<Vec<_>>();
 
-        let (image_rect, reference_pixmap) = &pixmaps[0];
+        let (image_rect, reference_pixels) = &drawn[0];
         assert_ne!(
             image_rect, "null",
             "the logo must actually be embedded for this test to mean anything",
@@ -2724,82 +2506,56 @@ mod tests {
         // middle of the code; a root without scaling draws the circle at
         // 40 units instead, leaving this pixel white
         let center_offset = (200 * 400 + 200) * 4;
-        let center_pixel = &reference_pixmap.data()[center_offset..center_offset + 4];
+        let center_pixel = &reference_pixels[center_offset..center_offset + 4];
         assert_eq!(center_pixel, [255, 0, 0, 255], "logo must fill its box");
 
-        for (variant_index, (variant_image_rect, variant_pixmap)) in
-            pixmaps.iter().enumerate().skip(1)
+        for (variant_index, (variant_image_rect, variant_pixels)) in
+            drawn.iter().enumerate().skip(1)
         {
             assert_eq!(
                 variant_image_rect, image_rect,
                 "variant {variant_index} placed the logo differently",
             );
             assert_eq!(
-                variant_pixmap.data(),
-                reference_pixmap.data(),
+                variant_pixels, reference_pixels,
                 "variant {variant_index} rendered differently",
             );
         }
     }
 
+    /// Plain black patterns with slightly rounded modules that join up.
+    fn joined_style() -> Style {
+        Style {
+            modules: ShapeStyle::new(Color::BLACK, 0.2),
+            modules_neighbor_style: ModuleNeighborStyle::CombinedCurved,
+            finder_outer: RotatingShapeStyle::new(Color::BLACK, 0.0, true),
+            finder_inner: RotatingShapeStyle::new(Color::BLACK, 0.0, true),
+            alignment_outer: RotatingShapeStyle::new(Color::BLACK, 0.0, true),
+            alignment_inner: RotatingShapeStyle::new(Color::BLACK, 0.0, true),
+            background_padding: 1.0,
+            ..Style::square()
+        }
+    }
+
+    fn wifi_image() -> CenterImage {
+        CenterImage::from_svg_with_alpha(
+            include_str!("./fixtures/wifi-svg-url.svg"),
+            include_bytes!("./fixtures/wifi-svg-alpha.bin"),
+            193,
+            150,
+        )
+        .unwrap()
+        .margin(0.0)
+    }
+
     #[test]
     fn test_basic_generate_qr_code() {
-        let black_styling_with_rotation: ShapeStylingInputWithRotation =
-            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, true);
-        let black_styling: ShapeStylingInput =
-            ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
-        let white_styling: ShapeStylingInput =
-            ShapeStylingInput::new(Color::WHITE, 0.0, 0.0, 0.0, 0.0);
-
         let data = "🌀";
-        let start_time = std::time::Instant::now();
-        let result = QrCode::new(
-            &GenerateQrCodeInput {
-                data: InputData::Text(data.to_string()),
-                fnc1: None,
-                structured_append: None,
-                encoding: EncodingOptions {
-                    min_version: Version::V1,
-                    error_correction_level: ErrorCorrectionLevel::L,
-                    auto_upgrade_error_correction_level: true,
-                    mask_pattern: None,
-                    segmentation: Segmentation::Optimal,
-                    auto_capitalize_domain: false,
-                    auto_eci: false,
-                    kanji_mode: crate::generate::input::KanjiMode::Auto,
-                },
-                style: Style {
-                    finder_outer: black_styling_with_rotation.clone(),
-                    finder_inner: black_styling_with_rotation.clone(),
-                    alignment_outer: black_styling_with_rotation.clone(),
-                    alignment_inner: black_styling_with_rotation.clone(),
-                    alignment_center_outer: black_styling.clone(),
-                    alignment_center_inner: black_styling.clone(),
-                    modules: ShapeStylingInput::new(Color::BLACK, 0.2, 0.2, 0.2, 0.2),
-                    modules_neighbor_style: ModuleRectNeighborStyle::CombinedCurved,
-                    background: white_styling.clone(),
-                    background_padding: 1.0,
-                    round_bottom_right: false,
-                },
-                svg: SvgOptions {
-                    with_overlay: false,
-                    minify: false,
-                    assume_default_colors: false,
-                },
-                image: Some(ImageConfig {
-                    max_image_size: 1.0,
-                    image_margin: 0.0,
-                }),
-            },
-            Some(&ImageData::new_svg(
-                include_str!("./fixtures/wifi-svg-url.svg"),
-                &include_bytes!("./fixtures/wifi-svg-alpha.bin")[..],
-                193,
-                150,
-            )),
-        );
-        println!("Time taken: {:?} ms", start_time.elapsed().as_millis());
-        let result = result.unwrap();
+        let result = QrCode::builder(data)
+            .style(joined_style())
+            .image(wifi_image())
+            .build()
+            .unwrap();
         assert_snapshot!(result.svg, @r##"
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 23 23"><rect x="-1" y="-1" width="23" height="23" fill="#ffffff" stroke="none"/><g ><rect x="2" y="2" width="3" height="3" fill="#000000" stroke="none"/><rect x="16" y="2" width="3" height="3" fill="#000000" stroke="none"/><rect x="2" y="16" width="3" height="3" fill="#000000" stroke="none"/></g><g ><rect x="0.5" y="0.5" width="6" height="6" fill="none" stroke="#000000" stroke-width="1"/><rect x="14.5" y="0.5" width="6" height="6" fill="none" stroke="#000000" stroke-width="1"/><rect x="0.5" y="14.5" width="6" height="6" fill="none" stroke="#000000" stroke-width="1"/></g><g ><path d="M8.2,5A0.2,0.2,0,0,1,8,4.8L8,4.2A0.2,0.2,0,0,1,8.2,4L8.8,4A0.2,0.2,0,0,0,9,3.8L9,1.2A0.2,0.2,0,0,1,9.2,1L9.8,1A0.2,0.2,0,0,0,10,0.8L10,0.2A0.2,0.2,0,0,1,10.2,0L10.8,0A0.2,0.2,0,0,1,11,0.2L11,0.8A0.2,0.2,0,0,0,11.2,1L12.8,1A0.2,0.2,0,0,1,13,1.2L13,6.8A0.2,0.2,0,0,1,12.8,7L12.2,7A0.2,0.2,0,0,1,12,6.8L12,5.2A0.2,0.2,0,0,0,11.8,5L10.2,5A0.2,0.2,0,0,0,10,5.2L10,5.8A0.2,0.2,0,0,1,9.8,6L9.2,6A0.2,0.2,0,0,1,9,5.8L9,5.2A0.2,0.2,0,0,0,8.8,5zM10.2,2A0.2,0.2,0,0,0,10,2.2L10,2.8A0.2,0.2,0,0,0,10.2,3L11.8,3A0.2,0.2,0,0,0,12,2.8L12,2.2A0.2,0.2,0,0,0,11.8,2z" fill="#000000" stroke="none"/><path d="M8,6.2A0.2,0.2,0,0,1,8.2,6L8.8,6A0.2,0.2,0,0,1,9,6.2L9,7.8A0.2,0.2,0,0,1,8.8,8L8.2,8A0.2,0.2,0,0,1,8,7.8z" fill="#000000" stroke="none"/><path d="M10.2,7A0.2,0.2,0,0,1,10,6.8L10,6.2A0.2,0.2,0,0,1,10.2,6L10.8,6A0.2,0.2,0,0,1,11,6.2L11,6.8A0.2,0.2,0,0,1,10.8,7z" fill="#000000" stroke="none"/><path d="M1.2,10A0.2,0.2,0,0,1,1,9.8L1,9.2A0.2,0.2,0,0,1,1.2,9L1.8,9A0.2,0.2,0,0,0,2,8.8L2,8.2A0.2,0.2,0,0,1,2.2,8L3.8,8A0.2,0.2,0,0,1,4,8.2L4,8.8A0.2,0.2,0,0,1,3.8,9L3.2,9A0.2,0.2,0,0,0,3,9.2L3,9.8A0.2,0.2,0,0,1,2.8,10z" fill="#000000" stroke="none"/><path d="M6.2,9A0.2,0.2,0,0,1,6,8.8L6,8.2A0.2,0.2,0,0,1,6.2,8L6.8,8A0.2,0.2,0,0,1,7,8.2L7,8.8A0.2,0.2,0,0,1,6.8,9z" fill="#000000" stroke="none"/><path d="M14.2,9A0.2,0.2,0,0,1,14,8.8L14,8.2A0.2,0.2,0,0,1,14.2,8L14.8,8A0.2,0.2,0,0,1,15,8.2L15,8.8A0.2,0.2,0,0,1,14.8,9z" fill="#000000" stroke="none"/><path d="M16.2,9A0.2,0.2,0,0,1,16,8.8L16,8.2A0.2,0.2,0,0,1,16.2,8L16.8,8A0.2,0.2,0,0,1,17,8.2L17,8.8A0.2,0.2,0,0,1,16.8,9z" fill="#000000" stroke="none"/><path d="M15,9.2A0.2,0.2,0,0,1,15.2,9L15.8,9A0.2,0.2,0,0,1,16,9.2L16,9.8A0.2,0.2,0,0,0,16.2,10L16.8,10A0.2,0.2,0,0,1,17,10.2L17,10.8A0.2,0.2,0,0,1,16.8,11L15.2,11A0.2,0.2,0,0,1,15,10.8z" fill="#000000" stroke="none"/><path d="M17.2,10A0.2,0.2,0,0,1,17,9.8L17,9.2A0.2,0.2,0,0,1,17.2,9L17.8,9A0.2,0.2,0,0,1,18,9.2L18,9.8A0.2,0.2,0,0,1,17.8,10z" fill="#000000" stroke="none"/><path d="M19.2,10A0.2,0.2,0,0,1,19,9.8L19,9.2A0.2,0.2,0,0,1,19.2,9L19.8,9A0.2,0.2,0,0,1,20,9.2L20,9.8A0.2,0.2,0,0,1,19.8,10z" fill="#000000" stroke="none"/><path d="M0.2,11A0.2,0.2,0,0,1,0,10.8L0,10.2A0.2,0.2,0,0,1,0.2,10L0.8,10A0.2,0.2,0,0,1,1,10.2L1,10.8A0.2,0.2,0,0,1,0.8,11z" fill="#000000" stroke="none"/><path d="M2.2,12A0.2,0.2,0,0,1,2,11.8L2,11.2A0.2,0.2,0,0,1,2.2,11L3.8,11A0.2,0.2,0,0,0,4,10.8L4,10.2A0.2,0.2,0,0,1,4.2,10L6.8,10A0.2,0.2,0,0,1,7,10.2L7,10.8A0.2,0.2,0,0,1,6.8,11L6.2,11A0.2,0.2,0,0,0,6,11.2L6,11.8A0.2,0.2,0,0,1,5.8,12L5.2,12A0.2,0.2,0,0,0,5,12.2L5,12.8A0.2,0.2,0,0,1,4.8,13L3.2,13A0.2,0.2,0,0,1,3,12.8L3,12.2A0.2,0.2,0,0,0,2.8,12z" fill="#000000" stroke="none"/><path d="M18,10.2A0.2,0.2,0,0,1,18.2,10L18.8,10A0.2,0.2,0,0,1,19,10.2L19,10.8A0.2,0.2,0,0,0,19.2,11L19.8,11A0.2,0.2,0,0,1,20,11.2L20,11.8A0.2,0.2,0,0,1,19.8,12L19.2,12A0.2,0.2,0,0,0,19,12.2L19,12.8A0.2,0.2,0,0,0,19.2,13L19.8,13A0.2,0.2,0,0,1,20,13.2L20,13.8A0.2,0.2,0,0,1,19.8,14L18.2,14A0.2,0.2,0,0,1,18,13.8z" fill="#000000" stroke="none"/><path d="M6.2,13A0.2,0.2,0,0,1,6,12.8L6,12.2A0.2,0.2,0,0,1,6.2,12L6.8,12A0.2,0.2,0,0,0,7,11.8L7,11.2A0.2,0.2,0,0,1,7.2,11L7.8,11A0.2,0.2,0,0,1,8,11.2L8,11.8A0.2,0.2,0,0,0,8.2,12L8.8,12A0.2,0.2,0,0,1,9,12.2L9,13.8A0.2,0.2,0,0,0,9.2,14L9.8,14A0.2,0.2,0,0,1,10,14.2L10,14.8A0.2,0.2,0,0,1,9.8,15L8.2,15A0.2,0.2,0,0,1,8,14.8L8,13.2A0.2,0.2,0,0,0,7.8,13z" fill="#000000" stroke="none"/><path d="M14,11.2A0.2,0.2,0,0,1,14.2,11L14.8,11A0.2,0.2,0,0,1,15,11.2L15,12.8A0.2,0.2,0,0,1,14.8,13L14.2,13A0.2,0.2,0,0,1,14,12.8z" fill="#000000" stroke="none"/><path d="M0.2,13A0.2,0.2,0,0,1,0,12.8L0,12.2A0.2,0.2,0,0,1,0.2,12L1.8,12A0.2,0.2,0,0,1,2,12.2L2,12.8A0.2,0.2,0,0,1,1.8,13z" fill="#000000" stroke="none"/><path d="M12.2,13A0.2,0.2,0,0,1,12,12.8L12,12.2A0.2,0.2,0,0,1,12.2,12L12.8,12A0.2,0.2,0,0,1,13,12.2L13,12.8A0.2,0.2,0,0,1,12.8,13z" fill="#000000" stroke="none"/><path d="M16.2,13A0.2,0.2,0,0,1,16,12.8L16,12.2A0.2,0.2,0,0,1,16.2,12L16.8,12A0.2,0.2,0,0,1,17,12.2L17,12.8A0.2,0.2,0,0,1,16.8,13z" fill="#000000" stroke="none"/><path d="M9.2,17A0.2,0.2,0,0,1,9,16.8L9,16.2A0.2,0.2,0,0,1,9.2,16L9.8,16A0.2,0.2,0,0,0,10,15.8L10,15.2A0.2,0.2,0,0,1,10.2,15L10.8,15A0.2,0.2,0,0,0,11,14.8L11,13.2A0.2,0.2,0,0,1,11.2,13L11.8,13A0.2,0.2,0,0,1,12,13.2L12,13.8A0.2,0.2,0,0,0,12.2,14L14.8,14A0.2,0.2,0,0,1,15,14.2L15,14.8A0.2,0.2,0,0,1,14.8,15L14.2,15A0.2,0.2,0,0,0,14,15.2L14,16.8A0.2,0.2,0,0,1,13.8,17L13.2,17A0.2,0.2,0,0,1,13,16.8L13,15.2A0.2,0.2,0,0,0,12.8,15L12.2,15A0.2,0.2,0,0,0,12,15.2L12,15.8A0.2,0.2,0,0,1,11.8,16L11.2,16A0.2,0.2,0,0,0,11,16.2L11,16.8A0.2,0.2,0,0,0,11.2,17L12.8,17A0.2,0.2,0,0,1,13,17.2L13,18.8A0.2,0.2,0,0,1,12.8,19L12.2,19A0.2,0.2,0,0,1,12,18.8L12,18.2A0.2,0.2,0,0,0,11.8,18L11.2,18A0.2,0.2,0,0,0,11,18.2L11,18.8A0.2,0.2,0,0,0,11.2,19L11.8,19A0.2,0.2,0,0,1,12,19.2L12,19.8A0.2,0.2,0,0,0,12.2,20L13.8,20A0.2,0.2,0,0,0,14,19.8L14,17.2A0.2,0.2,0,0,1,14.2,17L14.8,17A0.2,0.2,0,0,1,15,17.2L15,19.8A0.2,0.2,0,0,0,15.2,20L15.8,20A0.2,0.2,0,0,1,16,20.2L16,20.8A0.2,0.2,0,0,1,15.8,21L11.2,21A0.2,0.2,0,0,1,11,20.8L11,20.2A0.2,0.2,0,0,0,10.8,20L10.2,20A0.2,0.2,0,0,0,10,20.2L10,20.8A0.2,0.2,0,0,1,9.8,21L9.2,21A0.2,0.2,0,0,1,9,20.8L9,19.2A0.2,0.2,0,0,1,9.2,19L9.8,19A0.2,0.2,0,0,0,10,18.8L10,17.2A0.2,0.2,0,0,0,9.8,17z" fill="#000000" stroke="none"/><path d="M15.2,14A0.2,0.2,0,0,1,15,13.8L15,13.2A0.2,0.2,0,0,1,15.2,13L15.8,13A0.2,0.2,0,0,1,16,13.2L16,13.8A0.2,0.2,0,0,1,15.8,14z" fill="#000000" stroke="none"/><path d="M16.2,15A0.2,0.2,0,0,1,16,14.8L16,14.2A0.2,0.2,0,0,1,16.2,14L16.8,14A0.2,0.2,0,0,1,17,14.2L17,14.8A0.2,0.2,0,0,1,16.8,15z" fill="#000000" stroke="none"/><path d="M20.2,15A0.2,0.2,0,0,1,20,14.8L20,14.2A0.2,0.2,0,0,1,20.2,14L20.8,14A0.2,0.2,0,0,1,21,14.2L21,14.8A0.2,0.2,0,0,1,20.8,15z" fill="#000000" stroke="none"/><path d="M17.2,17A0.2,0.2,0,0,1,17,16.8L17,16.2A0.2,0.2,0,0,1,17.2,16L17.8,16A0.2,0.2,0,0,1,18,16.2L18,16.8A0.2,0.2,0,0,1,17.8,17z" fill="#000000" stroke="none"/><path d="M19,16.2A0.2,0.2,0,0,1,19.2,16L20.8,16A0.2,0.2,0,0,1,21,16.2L21,16.8A0.2,0.2,0,0,1,20.8,17L20.2,17A0.2,0.2,0,0,0,20,17.2L20,17.8A0.2,0.2,0,0,1,19.8,18L19.2,18A0.2,0.2,0,0,1,19,17.8z" fill="#000000" stroke="none"/><path d="M8,17.2A0.2,0.2,0,0,1,8.2,17L8.8,17A0.2,0.2,0,0,1,9,17.2L9,18.8A0.2,0.2,0,0,1,8.8,19L8.2,19A0.2,0.2,0,0,1,8,18.8z" fill="#000000" stroke="none"/><path d="M16,17.2A0.2,0.2,0,0,1,16.2,17L16.8,17A0.2,0.2,0,0,1,17,17.2L17,18.8A0.2,0.2,0,0,0,17.2,19L17.8,19A0.2,0.2,0,0,1,18,19.2L18,19.8A0.2,0.2,0,0,1,17.8,20L16.2,20A0.2,0.2,0,0,1,16,19.8z" fill="#000000" stroke="none"/><path d="M18.2,19A0.2,0.2,0,0,1,18,18.8L18,18.2A0.2,0.2,0,0,1,18.2,18L18.8,18A0.2,0.2,0,0,1,19,18.2L19,18.8A0.2,0.2,0,0,1,18.8,19z" fill="#000000" stroke="none"/><path d="M20.2,20A0.2,0.2,0,0,1,20,19.8L20,19.2A0.2,0.2,0,0,1,20.2,19L20.8,19A0.2,0.2,0,0,1,21,19.2L21,19.8A0.2,0.2,0,0,1,20.8,20z" fill="#000000" stroke="none"/></g><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 446 347" fill="none" x="7" y="7.779793" width="7" height="5.4404144"><path
             d="M133.297 206.249c63.16-41.611 115.947-41.611 179.107 0m-271.977-92.87c111.831-96.698 253.123-96.606 364.847 0"
@@ -2807,7 +2563,6 @@ mod tests {
             d="M222.85 346.278c22.091 0 40-17.908 40-40 0-22.091-17.909-40-40-40s-40 17.909-40 40c0 22.092 17.909 40 40 40Z"
             fill="black" /></svg></svg>
         "##);
-        println!("{}", result.svg);
 
         let scanner = Scanner::new();
         assert_eq!(scanner.scan_hard(&result).unwrap(), data);
@@ -2815,67 +2570,15 @@ mod tests {
 
     #[test]
     fn test_segments_generate_qr_code() {
-        let black_styling_with_rotation: ShapeStylingInputWithRotation =
-            ShapeStylingInputWithRotation::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0, true);
-        let black_styling: ShapeStylingInput =
-            ShapeStylingInput::new(Color::BLACK, 0.0, 0.0, 0.0, 0.0);
-        let white_styling: ShapeStylingInput =
-            ShapeStylingInput::new(Color::WHITE, 0.0, 0.0, 0.0, 0.0);
-
-        let start_time = std::time::Instant::now();
-        let result = QrCode::new(
-            &GenerateQrCodeInput {
-                data: InputData::Segments(vec![
-                    InputSegment::Byte(
-                        b"https://www.instagram.com/instagram?utm_source=qr".to_vec(),
-                    ),
-                    InputSegment::Alphanumeric("TEST".to_string()),
-                    InputSegment::Numeric("1234567890".to_string()),
-                ]),
-                fnc1: None,
-                structured_append: None,
-                encoding: EncodingOptions {
-                    min_version: Version::V1,
-                    error_correction_level: ErrorCorrectionLevel::L,
-                    auto_upgrade_error_correction_level: true,
-                    mask_pattern: None,
-                    segmentation: Segmentation::Optimal,
-                    auto_capitalize_domain: false,
-                    auto_eci: false,
-                    kanji_mode: crate::generate::input::KanjiMode::Auto,
-                },
-                style: Style {
-                    finder_outer: black_styling_with_rotation.clone(),
-                    finder_inner: black_styling_with_rotation.clone(),
-                    alignment_outer: black_styling_with_rotation.clone(),
-                    alignment_inner: black_styling_with_rotation.clone(),
-                    alignment_center_outer: black_styling.clone(),
-                    alignment_center_inner: black_styling.clone(),
-                    modules: ShapeStylingInput::new(Color::BLACK, 0.2, 0.2, 0.2, 0.2),
-                    modules_neighbor_style: ModuleRectNeighborStyle::CombinedCurved,
-                    background: white_styling.clone(),
-                    background_padding: 1.0,
-                    round_bottom_right: false,
-                },
-                svg: SvgOptions {
-                    with_overlay: false,
-                    minify: false,
-                    assume_default_colors: false,
-                },
-                image: Some(ImageConfig {
-                    max_image_size: 1.0,
-                    image_margin: 0.0,
-                }),
-            },
-            Some(&ImageData::new_svg(
-                include_str!("./fixtures/wifi-svg-url.svg"),
-                &include_bytes!("./fixtures/wifi-svg-alpha.bin")[..],
-                193,
-                150,
-            )),
-        );
-        println!("Time taken: {:?} ms", start_time.elapsed().as_millis());
-        let result = result.unwrap();
+        let result = QrCode::builder(vec![
+            InputSegment::Byte(b"https://www.instagram.com/instagram?utm_source=qr".to_vec()),
+            InputSegment::Alphanumeric("TEST".to_string()),
+            InputSegment::Numeric("1234567890".to_string()),
+        ])
+        .style(joined_style())
+        .image(wifi_image())
+        .build()
+        .unwrap();
         let scanner = Scanner::new();
         assert_eq!(
             scanner.scan_hard(&result).unwrap(),
@@ -2885,6 +2588,49 @@ mod tests {
 
     use proptest::prelude::*;
 
+    fn radii(max: f32) -> impl Strategy<Value = CornerRadius> {
+        [0.0..=max, 0.0..=max, 0.0..=max, 0.0..=max].prop_map(
+            |[top_left, top_right, bottom_right, bottom_left]| {
+                CornerRadius::new(top_left, top_right, bottom_right, bottom_left)
+            },
+        )
+    }
+
+    prop_compose! {
+        fn styles()(
+            finder_outer in radii(3.5),
+            finder_inner in radii(1.5),
+            alignment_outer in radii(2.5),
+            alignment_inner in radii(1.0),
+            alignment_center_outer in radii(2.5),
+            alignment_center_inner in radii(1.0),
+            modules in radii(1.0),
+            background in radii(10.0),
+            rotate: [bool; 4],
+            modules_neighbor_style in prop::sample::select(ModuleNeighborStyle::VARIANTS),
+            background_padding in 1.0f32..=10.0,
+            round_bottom_right: bool,
+        ) -> Style {
+            let shape = |radius| ShapeStyle::new(Color::BLACK, radius);
+            let rotating = |radius, index: usize| {
+                RotatingShapeStyle::new(Color::BLACK, radius, rotate[index])
+            };
+            Style {
+                finder_outer: rotating(finder_outer, 0),
+                finder_inner: rotating(finder_inner, 1),
+                alignment_outer: rotating(alignment_outer, 2),
+                alignment_inner: rotating(alignment_inner, 3),
+                alignment_center_outer: shape(alignment_center_outer),
+                alignment_center_inner: shape(alignment_center_inner),
+                modules: shape(modules),
+                modules_neighbor_style,
+                background: ShapeStyle::new(Color::WHITE, background),
+                background_padding,
+                round_bottom_right,
+            }
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig {
             timeout: 60000,
@@ -2893,155 +2639,34 @@ mod tests {
         #[test]
         #[ignore]
         fn fuzz_generate_qr_code(
-            finder_outer_top_left_radius in 0.0f32..=3.5,
-            finder_outer_top_right_radius in 0.0f32..=3.5,
-            finder_outer_bottom_right_radius in 0.0f32..=3.5,
-            finder_outer_bottom_left_radius in 0.0f32..=3.5,
-            finder_outer_rotate: bool,
-            finder_inner_top_left_radius in 0.0f32..=1.5,
-            finder_inner_top_right_radius in 0.0f32..=1.5,
-            finder_inner_bottom_right_radius in 0.0f32..=1.5,
-            finder_inner_bottom_left_radius in 0.0f32..=1.5,
-            finder_inner_rotate: bool,
-            alignment_outer_top_left_radius in 0.0f32..=2.5,
-            alignment_outer_top_right_radius in 0.0f32..=2.5,
-            alignment_outer_bottom_right_radius in 0.0f32..=2.5,
-            alignment_outer_bottom_left_radius in 0.0f32..=2.5,
-            alignment_outer_rotate: bool,
-            alignment_inner_top_left_radius in 0.0f32..=1.0,
-            alignment_inner_top_right_radius in 0.0f32..=1.0,
-            alignment_inner_bottom_right_radius in 0.0f32..=1.0,
-            alignment_inner_bottom_left_radius in 0.0f32..=1.0,
-            alignment_inner_rotate: bool,
-            alignment_center_outer_top_left_radius in 0.0f32..=2.5,
-            alignment_center_outer_top_right_radius in 0.0f32..=2.5,
-            alignment_center_outer_bottom_right_radius in 0.0f32..=2.5,
-            alignment_center_outer_bottom_left_radius in 0.0f32..=2.5,
-            alignment_center_inner_top_left_radius in 0.0f32..=1.0,
-            alignment_center_inner_top_right_radius in 0.0f32..=1.0,
-            alignment_center_inner_bottom_right_radius in 0.0f32..=1.0,
-            alignment_center_inner_bottom_left_radius in 0.0f32..=1.0,
-            modules_styling_top_left_radius in 0.0f32..=1.0,
-            modules_styling_top_right_radius in 0.0f32..=1.0,
-            modules_styling_bottom_right_radius in 0.0f32..=1.0,
-            modules_styling_bottom_left_radius in 0.0f32..=1.0,
-            background_styling_top_left_radius in 0.0f32..=10.0,
-            background_styling_top_right_radius in 0.0f32..=10.0,
-            background_styling_bottom_right_radius in 0.0f32..=10.0,
-            background_styling_bottom_left_radius in 0.0f32..=10.0,
-            version_number in 1u8..=40,
-            error_correction_level_number in 0usize..4,
-            auto_upgrade_error_correction_level: bool,
-            mask_pattern_number in 0usize..8,
-            mix_encoding: bool,
-            modules_neighbor_style_number in 0usize..3,
-            background_padding in 1.0f32..=10.0,
-            svg_with_overlay: bool,
-            svg_minify: bool,
-            svg_assume_default_colors: bool,
-            round_bottom_right: bool,
+            style in styles(),
+            min_version in 1u8..=40,
+            level in prop::sample::select(ErrorCorrectionLevel::VARIANTS),
+            auto_upgrade: bool,
+            mask_pattern in prop::option::of(prop::sample::select(MaskPattern::VARIANTS)),
+            optimal: bool,
+            svg: [bool; 3],
             image_size in 0.0f32..=1.0,
-            image_margin in 0.0f32..=10.0,
+            image_margin in 0.0f32..=0.5,
             data in "\\PC*",
         ) {
-            let result = QrCode::new(&GenerateQrCodeInput {
-        data: InputData::Text(data.to_string()),
-        fnc1: None,
-        structured_append: None,
-        encoding: EncodingOptions {
-            auto_capitalize_domain: false,
-            auto_eci: false,
-            kanji_mode: crate::generate::input::KanjiMode::Auto,
-            min_version: Version::try_from(version_number).unwrap(),
-            error_correction_level: ErrorCorrectionLevel::VARIANTS[error_correction_level_number],
-            auto_upgrade_error_correction_level: auto_upgrade_error_correction_level,
-            mask_pattern: if mask_pattern_number == 8 {
-                    None
-                } else {
-                    Some(MaskPattern::VARIANTS[mask_pattern_number])
-                },
-            segmentation: if mix_encoding { Segmentation::Optimal } else { Segmentation::Uniform },
-        },
-        style: Style {
-            finder_outer: ShapeStylingInputWithRotation::new(
-                    Color::BLACK,
-                    finder_outer_top_left_radius,
-                    finder_outer_top_right_radius,
-                    finder_outer_bottom_right_radius,
-                    finder_outer_bottom_left_radius,
-                    finder_outer_rotate,
-                ),
-            finder_inner: ShapeStylingInputWithRotation::new(
-                    Color::BLACK,
-                    finder_inner_top_left_radius,
-                    finder_inner_top_right_radius,
-                    finder_inner_bottom_right_radius,
-                    finder_inner_bottom_left_radius,
-                    finder_inner_rotate,
-                ),
-            alignment_outer: ShapeStylingInputWithRotation::new(
-                    Color::BLACK,
-                    alignment_outer_top_left_radius,
-                    alignment_outer_top_right_radius,
-                    alignment_outer_bottom_right_radius,
-                    alignment_outer_bottom_left_radius,
-                    alignment_outer_rotate,
-                ),
-            alignment_inner: ShapeStylingInputWithRotation::new(
-                    Color::BLACK,
-                    alignment_inner_top_left_radius,
-                    alignment_inner_top_right_radius,
-                    alignment_inner_bottom_right_radius,
-                    alignment_inner_bottom_left_radius,
-                    alignment_inner_rotate,
-                ),
-            alignment_center_outer: ShapeStylingInput::new(
-                    Color::BLACK,
-                    alignment_center_outer_top_left_radius,
-                    alignment_center_outer_top_right_radius,
-                    alignment_center_outer_bottom_right_radius,
-                    alignment_center_outer_bottom_left_radius,
-                ),
-            alignment_center_inner: ShapeStylingInput::new(
-                    Color::BLACK,
-                    alignment_center_inner_top_left_radius,
-                    alignment_center_inner_top_right_radius,
-                    alignment_center_inner_bottom_right_radius,
-                    alignment_center_inner_bottom_left_radius,
-                ),
-            modules: ShapeStylingInput::new(
-                    Color::BLACK,
-                    modules_styling_top_left_radius,
-                    modules_styling_top_right_radius,
-                    modules_styling_bottom_right_radius,
-                    modules_styling_bottom_left_radius,
-                ),
-            modules_neighbor_style: ModuleRectNeighborStyle::VARIANTS[modules_neighbor_style_number],
-            background: ShapeStylingInput::new(
-                    Color::WHITE,
-                    background_styling_top_left_radius,
-                    background_styling_top_right_radius,
-                    background_styling_bottom_right_radius,
-                    background_styling_bottom_left_radius,
-                ),
-            background_padding: background_padding,
-            round_bottom_right: round_bottom_right,
-        },
-        svg: SvgOptions {
-            with_overlay: svg_with_overlay,
-            minify: svg_minify,
-            assume_default_colors: svg_assume_default_colors,
-        },
-        image: Some(ImageConfig {
-                    max_image_size: image_size,
-                    image_margin: image_margin,
-                }),
-    }, Some(&ImageData::new_svg(
-                    include_str!("./fixtures/wifi-svg-url.svg"),
-                    &include_bytes!("./fixtures/wifi-svg-alpha.bin")[..],
-                    193,
-                    150,
-                )));
+            let mut builder = QrCode::builder(data.as_str())
+                .min_version(Version::try_from(min_version).unwrap())
+                .min_error_correction_level(level)
+                .auto_upgrade_error_correction_level(auto_upgrade)
+                .auto_capitalize_domain(false)
+                .segmentation(if optimal { Segmentation::Optimal } else { Segmentation::Uniform })
+                .style(style)
+                .svg_options(SvgOptions {
+                    with_overlay: svg[0],
+                    minify: svg[1],
+                    assume_default_colors: svg[2],
+                })
+                .image(wifi_image().max_size(image_size).margin(image_margin));
+            if let Some(mask_pattern) = mask_pattern {
+                builder = builder.mask_pattern(mask_pattern);
+            }
+            let result = builder.build();
 
             if data.is_empty() {
                 prop_assert!(result.is_err());

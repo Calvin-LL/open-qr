@@ -1,6 +1,6 @@
 use crate::generate::{
     canvas::PixelCanvas,
-    utils::{RowCol, XY, round_up_to_odd::RoundUpToOdd},
+    utils::{XY, round_up_to_odd::RoundUpToOdd},
 };
 use fast_image_resize::{
     ResizeOptions, Resizer,
@@ -76,85 +76,11 @@ impl ImageData {
         }
     }
 
-    pub(crate) fn get_alpha_at(&self, coordinates: XY<u16>) -> u8 {
-        match self {
-            Self::NoAlpha { .. } => 255,
-            Self::Svg { alpha_data, .. } | Self::WithAlpha { alpha_data, .. } => {
-                alpha_data.get_alpha_at(coordinates)
-            }
-        }
-    }
-
-    pub(crate) fn get_average_alpha_at_square(&self, coordinates: XY<i32>, size: u16) -> u8 {
-        match self {
-            Self::NoAlpha { .. } => 255,
-            Self::Svg { alpha_data, .. } | Self::WithAlpha { alpha_data, .. } => {
-                alpha_data.get_average_alpha_at_square(coordinates, size)
-            }
-        }
-    }
-
     pub(crate) fn file_url(&self) -> &str {
         match self {
             Self::NoAlpha { file_url, .. } => file_url,
             Self::Svg { .. } => panic!("SVG images do not have a file URL"),
             Self::WithAlpha { file_url, .. } => file_url,
-        }
-    }
-
-    pub(crate) fn resized(&self, width: u16) -> Self {
-        match self {
-            Self::NoAlpha { .. } => {
-                let height =
-                    (self.height() as f32 * (width as f32 / self.width() as f32)).round() as u16;
-
-                Self::NoAlpha {
-                    file_url: Box::from(self.file_url()),
-                    width,
-                    height,
-                }
-            }
-            Self::Svg {
-                svg, alpha_data, ..
-            } => {
-                let resized_alpha_data = alpha_data.resized(width);
-                let width = resized_alpha_data.width;
-                let height = resized_alpha_data.height;
-
-                Self::Svg {
-                    svg: svg.clone(),
-                    alpha_data: resized_alpha_data,
-                    width,
-                    height,
-                }
-            }
-            Self::WithAlpha { alpha_data, .. } => {
-                let resized_alpha_data = alpha_data.resized(width);
-                let width = resized_alpha_data.width;
-                let height = resized_alpha_data.height;
-
-                Self::WithAlpha {
-                    file_url: Box::from(self.file_url()),
-                    alpha_data: resized_alpha_data,
-                    width,
-                    height,
-                }
-            }
-        }
-    }
-
-    pub(crate) fn iter<'a>(&'a self) -> Box<dyn Iterator<Item = (XY<u16>, u8)> + 'a> {
-        match self {
-            Self::NoAlpha { .. } => Box::new(
-                (0..self.width() as usize * self.height() as usize).map(|index| {
-                    let y = index / self.width() as usize;
-                    let x = index % self.width() as usize;
-                    (XY(x as u16, y as u16), 255)
-                }),
-            ),
-            Self::Svg { alpha_data, .. } | Self::WithAlpha { alpha_data, .. } => {
-                Box::new(alpha_data.iter())
-            }
         }
     }
 
@@ -235,16 +161,6 @@ pub struct ImageAlphaData {
     cached_runs: Arc<OnceLock<(u8, Box<[(i64, i64, i64)]>)>>,
 }
 impl ImageAlphaData {
-    pub fn new(data: Vec<u8>, width: u16, height: u16) -> Self {
-        Self {
-            data: data.into_boxed_slice(),
-            width,
-            height,
-            resized_100: Arc::new(OnceLock::new()),
-            cached_runs: Arc::new(OnceLock::new()),
-        }
-    }
-
     pub fn new_from_slice(data: &[u8], width: u16, height: u16) -> Self {
         Self {
             data: Box::from(data),
@@ -325,32 +241,6 @@ impl ImageAlphaData {
         runs
     }
 
-    pub fn get_alpha_at(&self, coordinates: XY<u16>) -> u8 {
-        let index = coordinates.y() * self.width + coordinates.x();
-        // if the index is out of bounds, return 0 for transparent
-        if index >= self.data.len() as u16 {
-            return 0;
-        }
-        self.data[index as usize]
-    }
-
-    fn get_average_alpha_at_square(&self, coordinates: XY<i32>, size: u16) -> u8 {
-        let mut alpha_sum = 0u64;
-        for y2 in coordinates.y()..coordinates.y() + size as i32 {
-            for x2 in coordinates.x()..coordinates.x() + size as i32 {
-                if x2 < 0 || x2 >= self.width as i32 || y2 < 0 || y2 >= self.height as i32 {
-                    continue;
-                }
-
-                alpha_sum += self.get_alpha_at(XY(x2 as u16, y2 as u16)) as u64;
-            }
-        }
-
-        let pixel_count = size as u64 * size as u64;
-
-        (alpha_sum / pixel_count) as u8
-    }
-
     fn resized_data(&self, width: u16, height: u16) -> Vec<u8> {
         let src_image = ImageRef::new(
             self.width as u32,
@@ -393,14 +283,6 @@ impl ImageAlphaData {
             resized_100: Arc::new(OnceLock::new()),
             cached_runs: Arc::new(OnceLock::new()),
         }
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = (XY<u16>, u8)> {
-        self.data.iter().enumerate().map(|(index, alpha)| {
-            let y = index / self.width as usize;
-            let x = index % self.width as usize;
-            (XY(x as u16, y as u16), *alpha)
-        })
     }
 }
 
@@ -581,40 +463,6 @@ fn linear_partition_le(centers: &[i64], target: i64, base: f32, inv_step: f32) -
 }
 
 impl PixelCanvas {
-    /// draw a low resolution image to the canvas
-    /// for every module that has half or more of its image pixels being opaque, set the module to black
-    pub fn draw_image(&mut self, image_data: &ImageData, resized_width: f32) {
-        let resized_height =
-            image_data.height() as f32 * (resized_width / image_data.width() as f32);
-        let draw_module_width = resized_width.round_up_to_odd() as u8;
-        let draw_module_height = resized_height.round_up_to_odd() as u8;
-        let draw_module_x = (self.size() - draw_module_width) / 2;
-        let draw_module_y = (self.size() - draw_module_height) / 2;
-
-        let image_offset_x = (self.size() as f32 - resized_width) / 2.0;
-        let image_offset_y = (self.size() as f32 - resized_height) / 2.0;
-
-        // the multiplier is the ratio of the image width to the resized width
-        // so we can multiply the qr code pixel coordinates by the multiplier to get the image pixel coordinates
-        let multiplier = image_data.width() as f32 / resized_width;
-
-        let image_square_size = 1 * multiplier as u16;
-
-        for y in draw_module_y..draw_module_y + draw_module_height {
-            for x in draw_module_x..draw_module_x + draw_module_width {
-                let image_x = (x as f32 - image_offset_x) * multiplier;
-                let image_y = (y as f32 - image_offset_y) * multiplier;
-                if image_data.get_average_alpha_at_square(
-                    XY(image_x as i32, image_y as i32),
-                    image_square_size,
-                ) > 64
-                {
-                    self.set_pixel_value(RowCol(y, x), true);
-                }
-            }
-        }
-    }
-
     /// returns the pixels on canvas that are blocked by the image, sorted by
     /// row then column
     pub fn get_pixels_blocked_by_image(
@@ -863,6 +711,15 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
+    fn alpha_at(image_data: &ImageData, x: u16, y: u16) -> u8 {
+        match image_data {
+            ImageData::NoAlpha { .. } => 255,
+            ImageData::Svg { alpha_data, .. } | ImageData::WithAlpha { alpha_data, .. } => {
+                alpha_data.data[usize::from(y) * usize::from(alpha_data.width) + usize::from(x)]
+            }
+        }
+    }
+
     fn get_pixels_blocked_by_image_reference(
         canvas: &PixelCanvas,
         image_data: &ImageData,
@@ -889,8 +746,10 @@ mod tests {
         // half pixel units: the pixel at index (image_x, image_y) covers the box
         // [2 * image_x, 2 * image_x + 2] x [2 * image_y, 2 * image_y + 2], and
         // the module center rounds to an integer on the same grid
-        for (XY(image_x, image_y), alpha) in image_data.iter() {
-            if alpha < alpha_threshold {
+        let pixels = (0..image_data.height())
+            .flat_map(|image_y| (0..image_data.width()).map(move |image_x| (image_x, image_y)));
+        for (image_x, image_y) in pixels {
+            if alpha_at(image_data, image_x, image_y) < alpha_threshold {
                 continue;
             }
             for module_y in check_module_y..check_module_y + check_module_height {
@@ -939,8 +798,7 @@ mod tests {
                 if distance >= radius * 2.0 {
                     continue;
                 }
-                let alpha = image_data.get_alpha_at(XY(check_x, check_y));
-                if alpha >= alpha_threshold {
+                if alpha_at(image_data, check_x, check_y) >= alpha_threshold {
                     return true;
                 }
             }

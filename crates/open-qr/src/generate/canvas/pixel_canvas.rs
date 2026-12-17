@@ -1,4 +1,7 @@
-use crate::generate::{canvas::Vertex, source::SourceInternal, utils::RowCol};
+use crate::{
+    generate::{canvas::Vertex, source::SourceInternal, utils::RowCol},
+    symbol::BitMatrix,
+};
 #[cfg(test)]
 use rqrr::SimpleGrid;
 use std::fmt::Display;
@@ -38,6 +41,18 @@ pub struct PixelCanvas {
 }
 
 impl PixelCanvas {
+    /// The modules without their sources.
+    pub(crate) fn to_bit_matrix(&self) -> BitMatrix {
+        let size = self.size();
+        let mut packed_bits = vec![0; (usize::from(size) * usize::from(size)).div_ceil(8)];
+        for (index, (_, module)) in self.iter().enumerate() {
+            if module.as_ref().is_some_and(|module| module.value) {
+                packed_bits[index / 8] |= 1 << (index % 8);
+            }
+        }
+        BitMatrix::from_packed_bits(size, packed_bits)
+    }
+
     pub fn new(size: u8) -> Self {
         Self {
             pixels: vec![None; size as usize * size as usize],
