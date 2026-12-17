@@ -1,10 +1,12 @@
 package sh.calvin.openqr
 
 import java.io.ByteArrayInputStream
+import java.nio.ByteBuffer
 import javax.imageio.ImageIO
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -39,13 +41,16 @@ class RoundTripTest {
 
     @Test
     fun defaults() {
-        QrCode("hi").use { qrCode ->
-            assertTrue(qrCode.svg.startsWith("<svg"))
-            assertEquals(1, qrCode.version)
-            assertEquals(21, qrCode.matrix.size)
-            assertTrue(qrCode.maskPattern in 0..7)
-            assertTrue(qrCode.toString().startsWith("QrCode(version=1, "))
-        }
+        val qrCode = QrCode("hi")
+        assertTrue(qrCode.svg.startsWith("<svg"))
+        assertEquals(1, qrCode.version)
+        assertEquals(21, qrCode.matrix.size)
+        assertTrue(qrCode.maskPattern in 0..7)
+        assertTrue(qrCode.toString().startsWith("QrCode(version=1, "))
+        assertEquals(512, rgba(qrCode.png()).width)
+        assertEquals(QrCode("hi"), qrCode)
+        assertEquals(QrCode("hi").hashCode(), qrCode.hashCode())
+        assertNotEquals(QrCode("ho"), qrCode)
     }
 
     @Test
@@ -89,7 +94,9 @@ class RoundTripTest {
         val code = codes[0]
         assertEquals("hello from kotlin", code.text)
         assertArrayEquals("hello from kotlin".toByteArray(), code.bytes)
-        assertEquals(4, code.corners.size)
+        val (topLeft, topRight, bottomRight) = code.corners
+        assertTrue(0 < topLeft.x && topLeft.x < topRight.x && topRight.x < image.width)
+        assertTrue(0 < topRight.y && topRight.y < bottomRight.y && bottomRight.y < image.height)
         assertEquals(qrCode.version, code.version)
         assertEquals(qrCode.maskPattern, code.maskPattern)
         assertEquals(qrCode.errorCorrectionLevel, code.errorCorrectionLevel)
@@ -101,17 +108,14 @@ class RoundTripTest {
     @Test
     fun options() {
         val qrCode =
-            QrCode(
-                "https://example.com/menu",
-                QrOptions(
-                    errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
-                    autoUpgradeErrorCorrectionLevel = false,
-                    minVersion = 5,
-                    maskPattern = 3,
-                    autoCapitalizeDomain = false,
-                    style = Style(backgroundPadding = 4f),
-                ),
-            )
+            QrCode("https://example.com/menu") {
+                minErrorCorrectionLevel = ErrorCorrectionLevel.HIGH
+                autoUpgradeErrorCorrectionLevel = false
+                minVersion = 5
+                maskPattern = 3
+                autoCapitalizeDomain = false
+                style { backgroundPadding = 4f }
+            }
         assertEquals(5, qrCode.version)
         assertEquals(ErrorCorrectionLevel.HIGH, qrCode.errorCorrectionLevel)
         assertEquals(3, qrCode.maskPattern)
@@ -120,7 +124,7 @@ class RoundTripTest {
         for (effort in Effort.entries) {
             assertEquals(
                 "https://example.com/menu",
-                scan(qrCode, 600, ScanOptions(effort = effort)).text,
+                scan(qrCode, 600, ScanOptions { this.effort = effort }).text,
             )
         }
     }
@@ -139,53 +143,85 @@ class RoundTripTest {
 
         val codes = scanner.scanGray(gray, image.width, image.height, rowStride)
         assertArrayEquals(message, codes[0].bytes)
+
+        // A camera plane is a direct buffer, read from its position
+        val buffer = ByteBuffer.allocateDirect(gray.size + 7)
+        buffer.position(7)
+        buffer.put(gray)
+        buffer.position(7)
+        val fromBuffer = scanner.scanGray(buffer, image.width, image.height, rowStride)
+        assertArrayEquals(message, fromBuffer[0].bytes)
+        assertEquals(7, buffer.position())
     }
 
     @Test
     fun everyOption() {
-        val blue =
-            Style(
-                base = StyleBase.SQUARE,
-                backgroundPadding = 2f,
-                modules = ShapeStyle(color = "#1d4ed8", topLeftRadius = 0.5f),
-                finderOuter = RotatingShapeStyle(topLeftRadius = 2f, rotate = true),
-                modulesNeighborStyle = ModuleNeighborStyle.COMBINED_CURVED,
-            )
+        val options = QrOptions {
+            minErrorCorrectionLevel = ErrorCorrectionLevel.QUARTILE
+            autoUpgradeErrorCorrectionLevel = false
+            style(StyleBase.SQUARE) {
+                backgroundPadding = 2f
+                modules {
+                    color = "#1d4ed8"
+                    topLeftRadius = 0.5f
+                }
+                finderOuter {
+                    topLeftRadius = 2f
+                    rotate = true
+                }
+                modulesNeighborStyle = ModuleNeighborStyle.COMBINED_CURVED
+            }
+        }
         val qrCode =
             QrCode(
                 listOf(InputSegment.Numeric("0123456789"), InputSegment.Byte("hi".toByteArray())),
-                QrOptions(
-                    errorCorrectionLevel = ErrorCorrectionLevel.QUARTILE,
-                    autoUpgradeErrorCorrectionLevel = false,
-                    style = blue,
-                ),
+                options,
             )
         assertEquals(ErrorCorrectionLevel.QUARTILE, qrCode.errorCorrectionLevel)
         assertEquals(
-            listOf(EncodedSegmentMode.NUMERIC, EncodedSegmentMode.BYTE),
-            qrCode.details.segments.map { it.mode },
+            listOf(SegmentMode.NUMERIC, SegmentMode.BYTE),
+            qrCode.segments.map { it.mode },
         )
-        assertEquals(25f, qrCode.details.svgSize)
+        assertEquals(25f, qrCode.svgSize)
         assertTrue(qrCode.svg.contains("1d4ed8"))
 
-        val part = QrCode("hello", QrOptions(structuredAppend = StructuredAppend(1, 3, 9)))
-        assertEquals(EncodedSegmentMode.STRUCTURED_APPEND, part.details.segments[0].mode)
-        val uniform = QrCode("0123456789 hello", QrOptions(segmentation = Segmentation.UNIFORM))
-        assertEquals(1, uniform.details.segments.size)
+        val part = QrCode("hello") { structuredAppend = StructuredAppend(1, 3, 9) }
+        assertEquals(SegmentMode.STRUCTURED_APPEND, part.segments[0].mode)
+        val uniform = QrCode("0123456789 hello") { segmentation = Segmentation.UNIFORM }
+        assertEquals(1, uniform.segments.size)
         val korean = "안녕하세요세계서울부산대구인천광주대전울산"
-        val eci = QrCode(korean, QrOptions(autoEci = true))
-        assertEquals(EncodedSegmentMode.ECI, eci.details.segments[0].mode)
+        val eci = QrCode(korean) { autoEci = true }
+        assertEquals(SegmentMode.ECI, eci.segments[0].mode)
         assertTrue(eci.version < QrCode(korean).version)
         val kana = "コンニチハ"
-        assertEquals(EncodedSegmentMode.KANJI, QrCode(kana).details.segments[0].mode)
-        val never = QrCode(kana, QrOptions(kanjiMode = KanjiMode.NEVER))
-        assertEquals(EncodedSegmentMode.BYTE, never.details.segments[0].mode)
-        val overlaid = QrCode("hello", QrOptions(svg = SvgOptions(withOverlay = true)))
+        assertEquals(SegmentMode.KANJI, QrCode(kana).segments[0].mode)
+        val never = QrCode(kana) { kanjiMode = KanjiMode.NEVER }
+        assertEquals(SegmentMode.BYTE, never.segments[0].mode)
+        val overlaid = QrCode("hello") { svg { withOverlay = true } }
         assertTrue(overlaid.svg.length > QrCode("hello").svg.length)
 
         assertThrows(IllegalArgumentException::class.java) {
-            QrCode("hello", QrOptions(style = Style(modules = ShapeStyle(color = "blue"))))
+            QrCode("hello") { style { modules { color = "blue" } } }
         }
+    }
+
+    @Test
+    fun oneRadiusRoundsEveryCorner() {
+        fun rounded(configure: ShapeStyle.() -> Unit) =
+            QrCode("hello") { style = Style { modules(configure) } }.svg
+        val all = rounded { radius = 0.3f }
+        val each = rounded {
+            topLeftRadius = 0.3f
+            topRightRadius = 0.3f
+            bottomRightRadius = 0.3f
+            bottomLeftRadius = 0.3f
+        }
+        assertEquals(each, all)
+        val oneSquare = rounded {
+            radius = 0.3f
+            topLeftRadius = 0f
+        }
+        assertNotEquals(all, oneSquare)
     }
 
     @Test
@@ -238,32 +274,31 @@ class RoundTripTest {
     }
 
     @Test
-    fun generatedDetails() {
+    fun segments() {
         val qrCode = QrCode("0123456789012345 hello")
-        val details = qrCode.details
         assertEquals(
-            listOf(EncodedSegmentMode.NUMERIC, EncodedSegmentMode.BYTE),
-            details.segments.map { it.mode },
+            listOf(SegmentMode.NUMERIC, SegmentMode.BYTE),
+            qrCode.segments.map { it.mode },
         )
         assertEquals(
-            EncodedSegment(EncodedSegmentMode.NUMERIC, "0123456789012345", 68),
-            details.segments[0],
+            EncodedSegment(SegmentMode.NUMERIC, "0123456789012345", 68),
+            qrCode.segments[0],
         )
-        assertEquals(qrCode.matrix.size + 3f, details.svgSize)
+        assertEquals(qrCode.matrix.size + 3f, qrCode.svgSize)
     }
 
     @Test
     fun scanDetails() {
         val qrCode =
-            QrCode(
-                listOf(InputSegment.Numeric("0109506000134352"), InputSegment.Auto("hello")),
-                QrOptions(fnc1 = Fnc1.Gs1, style = Style(base = StyleBase.SQUARE)),
-            )
-        val code = scan(qrCode, 400, ScanOptions(details = true))
+            QrCode(listOf(InputSegment.Numeric("0109506000134352"), InputSegment.Auto("hello"))) {
+                fnc1 = Fnc1.Gs1
+                style(StyleBase.SQUARE)
+            }
+        val code = scan(qrCode, 400, ScanOptions { details = true })
         assertEquals(Fnc1.Gs1, code.fnc1)
         val details = code.details!!
         assertEquals(
-            listOf(SegmentMode.FNC1_FIRST_POSITION, SegmentMode.NUMERIC, SegmentMode.BYTE),
+            listOf(SegmentMode.FNC1, SegmentMode.NUMERIC, SegmentMode.BYTE),
             details.segments.map { it.mode },
         )
         assertEquals("0109506000134352", details.segments[1].text)
@@ -276,7 +311,7 @@ class RoundTripTest {
         assertEquals(ModuleRole.Segment(0), details.roleAt(last, last))
         assertThrows(IndexOutOfBoundsException::class.java) { details.roleAt(last + 1, 0) }
 
-        val aim = QrCode("hello", QrOptions(fnc1 = Fnc1.Aim(37)))
+        val aim = QrCode("hello") { fnc1 = Fnc1.Aim(37) }
         assertEquals(Fnc1.Aim(37), scan(aim, 400).fnc1)
     }
 
@@ -284,33 +319,44 @@ class RoundTripTest {
     fun centerImage() {
         val logoSvg =
             """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#1d4ed8"/></svg>"""
-        val logo = CenterImage.fromSvg(logoSvg, ByteArray(1600) { 255.toByte() }, 40, 40)
         val text = "https://example.com/a-menu-with-a-logo-in-the-middle"
-        val qrCode =
-            QrCode(
-                text,
-                QrOptions(
-                    errorCorrectionLevel = ErrorCorrectionLevel.HIGH,
-                    autoCapitalizeDomain = false,
-                    image = logo,
-                ),
-            )
-        assertTrue(qrCode.svg.contains("1d4ed8"))
-        assertEquals(text, scan(qrCode, 600).text)
+        fun svgWith(logo: CenterImage): String {
+            val qrCode =
+                QrCode(text) {
+                    minErrorCorrectionLevel = ErrorCorrectionLevel.HIGH
+                    autoCapitalizeDomain = false
+                    image = logo
+                }
+            assertEquals(text, scan(qrCode, 600).text)
+            return qrCode.svg
+        }
+        fun opaque(size: Int) = ByteArray(size) { 0xff.toByte() }
 
+        assertTrue(svgWith(CenterImage.fromSvg(logoSvg)).contains("1d4ed8"))
+        val withAlpha = CenterImage.fromSvg(logoSvg, opaque(1600), 40, 40)
+        assertTrue(svgWith(withAlpha).contains("1d4ed8"))
+        val fromPixels = CenterImage.fromRgba(opaque(6400), 40, 40, maxSize = 0.2f)
+        assertTrue(svgWith(fromPixels).contains("data:image/png;base64,"))
         val linked = CenterImage.fromUrl("https://example.com/logo.png", 40, 40)
-        val withLink =
-            QrCode(text, QrOptions(errorCorrectionLevel = ErrorCorrectionLevel.HIGH, image = linked))
-        assertTrue(withLink.svg.contains("https://example.com/logo.png"))
-        assertThrows(IllegalArgumentException::class.java) {
-            CenterImage.fromSvg(logoSvg, ByteArray(10), 40, 40)
+        assertTrue(svgWith(linked).contains("https://example.com/logo.png"))
+
+        for (
+            bad in
+                listOf(
+                    CenterImage.fromSvg("not an svg"),
+                    CenterImage.fromSvg(logoSvg, opaque(10), 40, 40),
+                    CenterImage.fromRgba(opaque(10), 40, 40),
+                    CenterImage.fromSvg(logoSvg, margin = 2f),
+                )
+        ) {
+            assertThrows(IllegalArgumentException::class.java) { svgWith(bad) }
         }
     }
 
     @Test
     fun errors() {
         assertThrows(IllegalArgumentException::class.java) {
-            QrCode("hi", QrOptions(minVersion = 41))
+            QrCode("hi") { minVersion = 41 }
         }
         assertThrows(IllegalArgumentException::class.java) { QrCode("hi").png(-1) }
         assertThrows(GenerateException::class.java) { QrCode(ByteArray(3000)) }

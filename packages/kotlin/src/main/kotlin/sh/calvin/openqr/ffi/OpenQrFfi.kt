@@ -733,45 +733,15 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_details(
+    external fun uniffi_open_qr_ffi_checksum_func_generate_qr_code(
     ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_error_correction_level(
+    external fun uniffi_open_qr_ffi_checksum_func_generate_qr_code_sequence(
     ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_mask_pattern(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_module_count(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_modules(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_png(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_svg(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcode_version(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcodesequence_parity(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_method_qrcodesequence_symbols(
+    external fun uniffi_open_qr_ffi_checksum_func_svg_to_png(
     ): Int
     external fun uniffi_open_qr_ffi_checksum_method_scanner_scan_gray(
     ): Int
     external fun uniffi_open_qr_ffi_checksum_method_scanner_scan_rgba(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_centerimage_from_svg(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_centerimage_from_url(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcode_from_bytes(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcode_from_segments(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcode_new(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_bytes(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_segments(
-    ): Int
-    external fun uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_new(
     ): Int
     external fun uniffi_open_qr_ffi_checksum_constructor_scanner_new(
     ): Int
@@ -796,54 +766,6 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_open_qr_ffi_fn_clone_centerimage(`handle`: Long,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_free_centerimage(`handle`: Long,uniffi_out_err: Pointer,
-    ): Unit
-    external fun uniffi_open_qr_ffi_fn_constructor_centerimage_from_svg(`svg`: RustBuffer.ByValue,`alpha`: RustBuffer.ByValue,`width`: Short,`height`: Short,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_constructor_centerimage_from_url(`url`: RustBuffer.ByValue,`width`: Short,`height`: Short,`alpha`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_clone_qrcode(`handle`: Long,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_free_qrcode(`handle`: Long,uniffi_out_err: Pointer,
-    ): Unit
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcode_from_bytes(`bytes`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcode_from_segments(`segments`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcode_new(`text`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_details(`ptr`: Long,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_error_correction_level(`ptr`: Long,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_mask_pattern(`ptr`: Long,uniffi_out_err: Pointer,
-    ): Int
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_module_count(`ptr`: Long,uniffi_out_err: Pointer,
-    ): Int
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_modules(`ptr`: Long,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_png(`ptr`: Long,`size`: Int,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_svg(`ptr`: Long,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_open_qr_ffi_fn_method_qrcode_version(`ptr`: Long,uniffi_out_err: Pointer,
-    ): Int
-    external fun uniffi_open_qr_ffi_fn_clone_qrcodesequence(`handle`: Long,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_free_qrcodesequence(`handle`: Long,uniffi_out_err: Pointer,
-    ): Unit
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_bytes(`bytes`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_segments(`segments`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_constructor_qrcodesequence_new(`text`: RustBuffer.ByValue,`symbolCount`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
-    ): Long
-    external fun uniffi_open_qr_ffi_fn_method_qrcodesequence_parity(`ptr`: Long,uniffi_out_err: Pointer,
-    ): Int
-    external fun uniffi_open_qr_ffi_fn_method_qrcodesequence_symbols(`ptr`: Long,uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
     external fun uniffi_open_qr_ffi_fn_clone_scanner(`handle`: Long,uniffi_out_err: Pointer,
     ): Long
     external fun uniffi_open_qr_ffi_fn_free_scanner(`handle`: Long,uniffi_out_err: Pointer,
@@ -853,6 +775,12 @@ internal object UniffiLib {
     external fun uniffi_open_qr_ffi_fn_method_scanner_scan_gray(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`rowStride`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
     ): RustBuffer.ByValue
     external fun uniffi_open_qr_ffi_fn_method_scanner_scan_rgba(`ptr`: Long,`pixels`: RustBuffer.ByValue,`width`: Int,`height`: Int,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_open_qr_ffi_fn_func_generate_qr_code(`data`: RustBuffer.ByValue,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_open_qr_ffi_fn_func_generate_qr_code_sequence(`data`: RustBuffer.ByValue,`count`: Byte,`options`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_open_qr_ffi_fn_func_svg_to_png(`svg`: RustBuffer.ByValue,`size`: Int,uniffi_out_err: Pointer,
     ): RustBuffer.ByValue
     external fun ffi_open_qr_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer,
     ): RustBuffer.ByValue
@@ -973,67 +901,22 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_details() and 0xFFFF) != 46292) {
+    if ((lib.uniffi_open_qr_ffi_checksum_func_generate_qr_code() and 0xFFFF) != 28979) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_error_correction_level() and 0xFFFF) != 15308) {
+    if ((lib.uniffi_open_qr_ffi_checksum_func_generate_qr_code_sequence() and 0xFFFF) != 53568) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_mask_pattern() and 0xFFFF) != 5920) {
+    if ((lib.uniffi_open_qr_ffi_checksum_func_svg_to_png() and 0xFFFF) != 8811) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_module_count() and 0xFFFF) != 54979) {
+    if ((lib.uniffi_open_qr_ffi_checksum_method_scanner_scan_gray() and 0xFFFF) != 53427) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_modules() and 0xFFFF) != 14930) {
+    if ((lib.uniffi_open_qr_ffi_checksum_method_scanner_scan_rgba() and 0xFFFF) != 5972) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_png() and 0xFFFF) != 7103) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_svg() and 0xFFFF) != 53686) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcode_version() and 0xFFFF) != 54480) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcodesequence_parity() and 0xFFFF) != 52802) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_qrcodesequence_symbols() and 0xFFFF) != 58457) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_scanner_scan_gray() and 0xFFFF) != 46820) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_method_scanner_scan_rgba() and 0xFFFF) != 60444) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_centerimage_from_svg() and 0xFFFF) != 21989) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_centerimage_from_url() and 0xFFFF) != 53579) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcode_from_bytes() and 0xFFFF) != 40336) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcode_from_segments() and 0xFFFF) != 36020) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcode_new() and 0xFFFF) != 38562) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_bytes() and 0xFFFF) != 39887) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_from_segments() and 0xFFFF) != 58135) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_qrcodesequence_new() and 0xFFFF) != 28472) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_open_qr_ffi_checksum_constructor_scanner_new() and 0xFFFF) != 37268) {
+    if ((lib.uniffi_open_qr_ffi_checksum_constructor_scanner_new() and 0xFFFF) != 31196) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1489,1151 +1372,28 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
 
 
 /**
- * An image for the middle of a code, such as a logo. The modules it covers
- * are left out, and it is drawn only as large as the code can take and
- * still scan.
- */
-public interface CenterImageInterface {
-    
-    companion object
-}
-
-/**
- * An image for the middle of a code, such as a logo. The modules it covers
- * are left out, and it is drawn only as large as the code can take and
- * still scan.
- */
-open class CenterImage: Disposable, AutoCloseable, CenterImageInterface
-{
-
-    @Suppress("UNUSED_PARAMETER")
-    /**
-     * @suppress
-     */
-    constructor(withHandle: UniffiWithHandle, handle: Long) {
-        this.handle = handle
-        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
-    }
-
-    /**
-     * @suppress
-     *
-     * This constructor can be used to instantiate a fake object. Only used for tests. Any
-     * attempt to actually use an object constructed this way will fail as there is no
-     * connected Rust object.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(noHandle: NoHandle) {
-        this.handle = 0
-        this.cleanable = null
-    }
-
-    protected val handle: Long
-    protected val cleanable: UniffiCleaner.Cleanable?
-
-    private val wasDestroyed = AtomicBoolean(false)
-    private val callCounter = AtomicLong(1)
-
-    /**
-     * Whether the current object has been destroyed and its reference is gone in the Rust side.
-     */
-    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
-
-    override fun destroy() {
-        // Only allow a single call to this method.
-        // TODO: maybe we should log a warning if called more than once?
-        if (this.wasDestroyed.compareAndSet(false, true)) {
-            // This decrement always matches the initial count of 1 given at creation time.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    @Synchronized
-    override fun close() {
-        this.destroy()
-    }
-
-    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
-        // Check and increment the call counter, to keep the object alive.
-        // This needs a compare-and-set retry loop in case of concurrent updates.
-        do {
-            val c = this.callCounter.get()
-            if (c == 0L) {
-                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
-            }
-            if (c == Long.MAX_VALUE) {
-                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
-            }
-        } while (! this.callCounter.compareAndSet(c, c + 1L))
-        // Now we can safely do the method call without the handle being freed concurrently.
-        try {
-            return block(this.uniffiCloneHandle())
-        } finally {
-            // This decrement always matches the increment we performed above.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    // Use a static inner class instead of a closure so as not to accidentally
-    // capture `this` as part of the cleanable's action.
-    private class UniffiCleanAction(private val handle: Long) : Runnable {
-        override fun run() {
-            if (handle == 0.toLong()) {
-                // Fake object created with `NoHandle`, don't try to free.
-                return;
-            }
-            uniffiRustCall { status ->
-                UniffiLib.uniffi_open_qr_ffi_fn_free_centerimage(handle, status)
-            }
-        }
-    }
-
-    /**
-     * @suppress
-     */
-    fun uniffiCloneHandle(): Long {
-        if (handle == 0.toLong()) {
-            throw InternalException("uniffiCloneHandle() called on NoHandle object");
-        }
-        return uniffiRustCall() { status ->
-            UniffiLib.uniffi_open_qr_ffi_fn_clone_centerimage(handle, status).also {
-                // Use a reachability fence to ensure this object isn't finalized while `handle` is
-                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
-                // finalize this object and free the handle before Rust can clone it.
-                java.lang.ref.Reference.reachabilityFence(this)
-            }
-        }
-    }
-
-    
-
-    
-
-
-    
-    companion object {
-        
-    /**
-     * An image given as SVG markup, which is copied into the code's SVG, so
-     * `QrCode.png` draws it too. `alpha` is the image's alpha channel at
-     * `width` by `height` pixels, one byte a pixel, rows packed one after
-     * another. It decides which modules the image hides: those under its
-     * opaque pixels.
-     */
-    @Throws(OpenQrException::class) fun `fromSvg`(`svg`: kotlin.String, `alpha`: kotlin.ByteArray, `width`: kotlin.UShort, `height`: kotlin.UShort): CenterImage {
-            return FfiConverterTypeCenterImage.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_centerimage_from_svg(
-    
-        
-        FfiConverterString.lower(`svg`),
-        FfiConverterByteArray.lower(`alpha`),
-        FfiConverterUShort.lower(`width`),
-        FfiConverterUShort.lower(`height`),_status)
-}
-    )
-    }
-    
-
-        
-    /**
-     * An image the code's SVG links to by URL, `width` by `height` pixels.
-     * Without `alpha` the whole rectangle hides the modules under it.
-     */
-    @Throws(OpenQrException::class) fun `fromUrl`(`url`: kotlin.String, `width`: kotlin.UShort, `height`: kotlin.UShort, `alpha`: kotlin.ByteArray? = null): CenterImage {
-            return FfiConverterTypeCenterImage.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_centerimage_from_url(
-    
-        
-        FfiConverterString.lower(`url`),
-        FfiConverterUShort.lower(`width`),
-        FfiConverterUShort.lower(`height`),
-        FfiConverterOptionalByteArray.lower(`alpha`),_status)
-}
-    )
-    }
-    
-
-        
-    }
-    
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeCenterImage: FfiConverter<CenterImage, Long> {
-    override fun lower(value: CenterImage): Long {
-        return value.uniffiCloneHandle()
-    }
-
-    override fun lift(value: Long): CenterImage {
-        return CenterImage(UniffiWithHandle, value)
-    }
-
-    override fun read(buf: ByteBuffer): CenterImage {
-        return lift(buf.getLong())
-    }
-
-    override fun allocationSize(value: CenterImage) = 8UL
-
-    override fun write(value: CenterImage, buf: ByteBuffer) {
-        buf.putLong(lower(value))
-    }
-}
-
-
-// This template implements a class for working with a Rust struct via a handle
-// to the live Rust struct on the other side of the FFI.
-//
-// There's some subtlety here, because we have to be careful not to operate on a Rust
-// struct after it has been dropped, and because we must expose a public API for freeing
-// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
-//
-//   * Each instance holds an opaque handle to the underlying Rust struct.
-//     Method calls need to read this handle from the object's state and pass it in to
-//     the Rust FFI.
-//
-//   * When an instance is no longer needed, its handle should be passed to a
-//     special destructor function provided by the Rust FFI, which will drop the
-//     underlying Rust struct.
-//
-//   * Given an instance, calling code is expected to call the special
-//     `destroy` method in order to free it after use, either by calling it explicitly
-//     or by using a higher-level helper like the `use` method. Failing to do so risks
-//     leaking the underlying Rust struct.
-//
-//   * We can't assume that calling code will do the right thing, and must be prepared
-//     to handle Kotlin method calls executing concurrently with or even after a call to
-//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
-//
-//   * We must never allow Rust code to operate on the underlying Rust struct after
-//     the destructor has been called, and must never call the destructor more than once.
-//     Doing so may trigger memory unsafety.
-//
-//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
-//     is implemented to call the destructor when the Kotlin object becomes unreachable.
-//     This is done in a background thread. This is not a panacea, and client code should be aware that
-//      1. the thread may starve if some there are objects that have poorly performing
-//     `drop` methods or do significant work in their `drop` methods.
-//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
-//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
-//
-// If we try to implement this with mutual exclusion on access to the handle, there is the
-// possibility of a race between a method call and a concurrent call to `destroy`:
-//
-//    * Thread A starts a method call, reads the value of the handle, but is interrupted
-//      before it can pass the handle over the FFI to Rust.
-//    * Thread B calls `destroy` and frees the underlying Rust struct.
-//    * Thread A resumes, passing the already-read handle value to Rust and triggering
-//      a use-after-free.
-//
-// One possible solution would be to use a `ReadWriteLock`, with each method call taking
-// a read lock (and thus allowed to run concurrently) and the special `destroy` method
-// taking a write lock (and thus blocking on live method calls). However, we aim not to
-// generate methods with any hidden blocking semantics, and a `destroy` method that might
-// block if called incorrectly seems to meet that bar.
-//
-// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
-// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
-// has been called. These are updated according to the following rules:
-//
-//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
-//      The initial value for the flag is false.
-//
-//    * At the start of each method call, we atomically check the counter.
-//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
-//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
-//
-//    * At the end of each method call, we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-//    * When `destroy` is called, we atomically flip the flag from false to true.
-//      If the flag was already true we silently fail.
-//      Otherwise we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
-// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
-//
-// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
-// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
-// of the underlying Rust code.
-//
-// This makes a cleaner a better alternative to _not_ calling `destroy()` as
-// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
-// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
-// thread may be starved, and the app will leak memory.
-//
-// In this case, `destroy`ing manually may be a better solution.
-//
-// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
-// with Rust peers are reclaimed:
-//
-// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
-// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
-// 3. The memory is reclaimed when the process terminates.
-//
-// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
-//
-
-
-/**
- * One generated QR code.
- */
-public interface QrCodeInterface {
-    
-    /**
-     * How the message was encoded, for callers that want to show or check
-     * it.
-     */
-    fun `details`(): QrCodeDetails
-    
-    /**
-     * The level the code ended up with, which is higher than the one asked
-     * for when the version had room to spare.
-     */
-    fun `errorCorrectionLevel`(): ErrorCorrectionLevel
-    
-    /**
-     * The mask pattern, 0 to 7.
-     */
-    fun `maskPattern`(): kotlin.UByte
-    
-    /**
-     * Number of modules along one side of the code, without the quiet zone.
-     */
-    fun `moduleCount`(): kotlin.UByte
-    
-    /**
-     * The code as plain modules, dark or light, without the styling, the
-     * padding or the image: what to draw it from when neither the SVG nor
-     * the PNG fits.
-     */
-    fun `modules`(): BitMatrix
-    
-    /**
-     * The code as a PNG of `size` by `size` pixels, 1 to 16384.
-     */
-    fun `png`(`size`: kotlin.UInt): kotlin.ByteArray
-    
-    /**
-     * The code as an SVG document in which one module is one unit.
-     */
-    fun `svg`(): kotlin.String
-    
-    /**
-     * The symbol version, 1 to 40.
-     */
-    fun `version`(): kotlin.UByte
-    
-    companion object
-}
-
-/**
- * One generated QR code.
- */
-open class QrCode: Disposable, AutoCloseable, QrCodeInterface
-{
-
-    @Suppress("UNUSED_PARAMETER")
-    /**
-     * @suppress
-     */
-    constructor(withHandle: UniffiWithHandle, handle: Long) {
-        this.handle = handle
-        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
-    }
-
-    /**
-     * @suppress
-     *
-     * This constructor can be used to instantiate a fake object. Only used for tests. Any
-     * attempt to actually use an object constructed this way will fail as there is no
-     * connected Rust object.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(noHandle: NoHandle) {
-        this.handle = 0
-        this.cleanable = null
-    }
-    /**
-     * Encodes `text` in the smallest code that holds it.
-     */
-    constructor(`text`: kotlin.String, `options`: QrOptions = QrOptions()) :
-        this(UniffiWithHandle, 
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcode_new(
-    
-        
-        FfiConverterString.lower(`text`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-
-    protected val handle: Long
-    protected val cleanable: UniffiCleaner.Cleanable?
-
-    private val wasDestroyed = AtomicBoolean(false)
-    private val callCounter = AtomicLong(1)
-
-    /**
-     * Whether the current object has been destroyed and its reference is gone in the Rust side.
-     */
-    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
-
-    override fun destroy() {
-        // Only allow a single call to this method.
-        // TODO: maybe we should log a warning if called more than once?
-        if (this.wasDestroyed.compareAndSet(false, true)) {
-            // This decrement always matches the initial count of 1 given at creation time.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    @Synchronized
-    override fun close() {
-        this.destroy()
-    }
-
-    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
-        // Check and increment the call counter, to keep the object alive.
-        // This needs a compare-and-set retry loop in case of concurrent updates.
-        do {
-            val c = this.callCounter.get()
-            if (c == 0L) {
-                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
-            }
-            if (c == Long.MAX_VALUE) {
-                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
-            }
-        } while (! this.callCounter.compareAndSet(c, c + 1L))
-        // Now we can safely do the method call without the handle being freed concurrently.
-        try {
-            return block(this.uniffiCloneHandle())
-        } finally {
-            // This decrement always matches the increment we performed above.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    // Use a static inner class instead of a closure so as not to accidentally
-    // capture `this` as part of the cleanable's action.
-    private class UniffiCleanAction(private val handle: Long) : Runnable {
-        override fun run() {
-            if (handle == 0.toLong()) {
-                // Fake object created with `NoHandle`, don't try to free.
-                return;
-            }
-            uniffiRustCall { status ->
-                UniffiLib.uniffi_open_qr_ffi_fn_free_qrcode(handle, status)
-            }
-        }
-    }
-
-    /**
-     * @suppress
-     */
-    fun uniffiCloneHandle(): Long {
-        if (handle == 0.toLong()) {
-            throw InternalException("uniffiCloneHandle() called on NoHandle object");
-        }
-        return uniffiRustCall() { status ->
-            UniffiLib.uniffi_open_qr_ffi_fn_clone_qrcode(handle, status).also {
-                // Use a reachability fence to ensure this object isn't finalized while `handle` is
-                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
-                // finalize this object and free the handle before Rust can clone it.
-                java.lang.ref.Reference.reachabilityFence(this)
-            }
-        }
-    }
-
-    
-    /**
-     * How the message was encoded, for callers that want to show or check
-     * it.
-     */override fun `details`(): QrCodeDetails {
-            return FfiConverterTypeQrCodeDetails.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_details(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The level the code ended up with, which is higher than the one asked
-     * for when the version had room to spare.
-     */override fun `errorCorrectionLevel`(): ErrorCorrectionLevel {
-            return FfiConverterTypeErrorCorrectionLevel.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_error_correction_level(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The mask pattern, 0 to 7.
-     */override fun `maskPattern`(): kotlin.UByte {
-            return FfiConverterUByte.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_mask_pattern(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Number of modules along one side of the code, without the quiet zone.
-     */override fun `moduleCount`(): kotlin.UByte {
-            return FfiConverterUByte.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_module_count(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The code as plain modules, dark or light, without the styling, the
-     * padding or the image: what to draw it from when neither the SVG nor
-     * the PNG fits.
-     */override fun `modules`(): BitMatrix {
-            return FfiConverterTypeBitMatrix.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_modules(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The code as a PNG of `size` by `size` pixels, 1 to 16384.
-     */
-    @Throws(OpenQrException::class)override fun `png`(`size`: kotlin.UInt): kotlin.ByteArray {
-            return FfiConverterByteArray.lift(
-    callWithHandle {
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_png(
-        it,
-        
-        FfiConverterUInt.lower(`size`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The code as an SVG document in which one module is one unit.
-     */override fun `svg`(): kotlin.String {
-            return FfiConverterString.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_svg(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The symbol version, 1 to 40.
-     */override fun `version`(): kotlin.UByte {
-            return FfiConverterUByte.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcode_version(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-
-    
-
-
-    
-    companion object {
-        
-    /**
-     * Encodes arbitrary bytes.
-     */
-    @Throws(OpenQrException::class) fun `fromBytes`(`bytes`: kotlin.ByteArray, `options`: QrOptions = QrOptions()): QrCode {
-            return FfiConverterTypeQrCode.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcode_from_bytes(
-    
-        
-        FfiConverterByteArray.lower(`bytes`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-    }
-    
-
-        
-    /**
-     * Encodes hand-picked segments in the order given.
-     */
-    @Throws(OpenQrException::class) fun `fromSegments`(`segments`: List<InputSegment>, `options`: QrOptions = QrOptions()): QrCode {
-            return FfiConverterTypeQrCode.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcode_from_segments(
-    
-        
-        FfiConverterSequenceTypeInputSegment.lower(`segments`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-    }
-    
-
-        
-    }
-    
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeQrCode: FfiConverter<QrCode, Long> {
-    override fun lower(value: QrCode): Long {
-        return value.uniffiCloneHandle()
-    }
-
-    override fun lift(value: Long): QrCode {
-        return QrCode(UniffiWithHandle, value)
-    }
-
-    override fun read(buf: ByteBuffer): QrCode {
-        return lift(buf.getLong())
-    }
-
-    override fun allocationSize(value: QrCode) = 8UL
-
-    override fun write(value: QrCode, buf: ByteBuffer) {
-        buf.putLong(lower(value))
-    }
-}
-
-
-// This template implements a class for working with a Rust struct via a handle
-// to the live Rust struct on the other side of the FFI.
-//
-// There's some subtlety here, because we have to be careful not to operate on a Rust
-// struct after it has been dropped, and because we must expose a public API for freeing
-// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
-//
-//   * Each instance holds an opaque handle to the underlying Rust struct.
-//     Method calls need to read this handle from the object's state and pass it in to
-//     the Rust FFI.
-//
-//   * When an instance is no longer needed, its handle should be passed to a
-//     special destructor function provided by the Rust FFI, which will drop the
-//     underlying Rust struct.
-//
-//   * Given an instance, calling code is expected to call the special
-//     `destroy` method in order to free it after use, either by calling it explicitly
-//     or by using a higher-level helper like the `use` method. Failing to do so risks
-//     leaking the underlying Rust struct.
-//
-//   * We can't assume that calling code will do the right thing, and must be prepared
-//     to handle Kotlin method calls executing concurrently with or even after a call to
-//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
-//
-//   * We must never allow Rust code to operate on the underlying Rust struct after
-//     the destructor has been called, and must never call the destructor more than once.
-//     Doing so may trigger memory unsafety.
-//
-//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
-//     is implemented to call the destructor when the Kotlin object becomes unreachable.
-//     This is done in a background thread. This is not a panacea, and client code should be aware that
-//      1. the thread may starve if some there are objects that have poorly performing
-//     `drop` methods or do significant work in their `drop` methods.
-//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
-//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
-//
-// If we try to implement this with mutual exclusion on access to the handle, there is the
-// possibility of a race between a method call and a concurrent call to `destroy`:
-//
-//    * Thread A starts a method call, reads the value of the handle, but is interrupted
-//      before it can pass the handle over the FFI to Rust.
-//    * Thread B calls `destroy` and frees the underlying Rust struct.
-//    * Thread A resumes, passing the already-read handle value to Rust and triggering
-//      a use-after-free.
-//
-// One possible solution would be to use a `ReadWriteLock`, with each method call taking
-// a read lock (and thus allowed to run concurrently) and the special `destroy` method
-// taking a write lock (and thus blocking on live method calls). However, we aim not to
-// generate methods with any hidden blocking semantics, and a `destroy` method that might
-// block if called incorrectly seems to meet that bar.
-//
-// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
-// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
-// has been called. These are updated according to the following rules:
-//
-//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
-//      The initial value for the flag is false.
-//
-//    * At the start of each method call, we atomically check the counter.
-//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
-//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
-//
-//    * At the end of each method call, we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-//    * When `destroy` is called, we atomically flip the flag from false to true.
-//      If the flag was already true we silently fail.
-//      Otherwise we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
-// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
-//
-// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
-// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
-// of the underlying Rust code.
-//
-// This makes a cleaner a better alternative to _not_ calling `destroy()` as
-// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
-// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
-// thread may be starved, and the app will leak memory.
-//
-// In this case, `destroy`ing manually may be a better solution.
-//
-// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
-// with Rust peers are reclaimed:
-//
-// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
-// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
-// 3. The memory is reclaimed when the process terminates.
-//
-// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
-//
-
-
-/**
- * One message spread over up to 16 QR codes of the same version with
- * Structured Append. Scanners that support it put the message back
- * together; the others read each code's own part.
- */
-public interface QrCodeSequenceInterface {
-    
-    /**
-     * The parity byte every code carries, which identifies the message:
-     * every byte of it XORed together.
-     */
-    fun `parity`(): kotlin.UByte
-    
-    /**
-     * The codes in the order scanners put them back together.
-     */
-    fun `symbols`(): List<QrCode>
-    
-    companion object
-}
-
-/**
- * One message spread over up to 16 QR codes of the same version with
- * Structured Append. Scanners that support it put the message back
- * together; the others read each code's own part.
- */
-open class QrCodeSequence: Disposable, AutoCloseable, QrCodeSequenceInterface
-{
-
-    @Suppress("UNUSED_PARAMETER")
-    /**
-     * @suppress
-     */
-    constructor(withHandle: UniffiWithHandle, handle: Long) {
-        this.handle = handle
-        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
-    }
-
-    /**
-     * @suppress
-     *
-     * This constructor can be used to instantiate a fake object. Only used for tests. Any
-     * attempt to actually use an object constructed this way will fail as there is no
-     * connected Rust object.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    constructor(noHandle: NoHandle) {
-        this.handle = 0
-        this.cleanable = null
-    }
-    /**
-     * Splits `text` over `symbol_count` codes, 1 to 16. Scanners decode
-     * each code by itself, so the text is only cut between characters.
-     */
-    constructor(`text`: kotlin.String, `symbolCount`: kotlin.UByte, `options`: QrOptions = QrOptions()) :
-        this(UniffiWithHandle, 
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcodesequence_new(
-    
-        
-        FfiConverterString.lower(`text`),
-        FfiConverterUByte.lower(`symbolCount`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-
-    protected val handle: Long
-    protected val cleanable: UniffiCleaner.Cleanable?
-
-    private val wasDestroyed = AtomicBoolean(false)
-    private val callCounter = AtomicLong(1)
-
-    /**
-     * Whether the current object has been destroyed and its reference is gone in the Rust side.
-     */
-    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
-
-    override fun destroy() {
-        // Only allow a single call to this method.
-        // TODO: maybe we should log a warning if called more than once?
-        if (this.wasDestroyed.compareAndSet(false, true)) {
-            // This decrement always matches the initial count of 1 given at creation time.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    @Synchronized
-    override fun close() {
-        this.destroy()
-    }
-
-    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
-        // Check and increment the call counter, to keep the object alive.
-        // This needs a compare-and-set retry loop in case of concurrent updates.
-        do {
-            val c = this.callCounter.get()
-            if (c == 0L) {
-                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
-            }
-            if (c == Long.MAX_VALUE) {
-                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
-            }
-        } while (! this.callCounter.compareAndSet(c, c + 1L))
-        // Now we can safely do the method call without the handle being freed concurrently.
-        try {
-            return block(this.uniffiCloneHandle())
-        } finally {
-            // This decrement always matches the increment we performed above.
-            if (this.callCounter.decrementAndGet() == 0L) {
-                cleanable?.clean()
-            }
-        }
-    }
-
-    // Use a static inner class instead of a closure so as not to accidentally
-    // capture `this` as part of the cleanable's action.
-    private class UniffiCleanAction(private val handle: Long) : Runnable {
-        override fun run() {
-            if (handle == 0.toLong()) {
-                // Fake object created with `NoHandle`, don't try to free.
-                return;
-            }
-            uniffiRustCall { status ->
-                UniffiLib.uniffi_open_qr_ffi_fn_free_qrcodesequence(handle, status)
-            }
-        }
-    }
-
-    /**
-     * @suppress
-     */
-    fun uniffiCloneHandle(): Long {
-        if (handle == 0.toLong()) {
-            throw InternalException("uniffiCloneHandle() called on NoHandle object");
-        }
-        return uniffiRustCall() { status ->
-            UniffiLib.uniffi_open_qr_ffi_fn_clone_qrcodesequence(handle, status).also {
-                // Use a reachability fence to ensure this object isn't finalized while `handle` is
-                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
-                // finalize this object and free the handle before Rust can clone it.
-                java.lang.ref.Reference.reachabilityFence(this)
-            }
-        }
-    }
-
-    
-    /**
-     * The parity byte every code carries, which identifies the message:
-     * every byte of it XORed together.
-     */override fun `parity`(): kotlin.UByte {
-            return FfiConverterUByte.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcodesequence_parity(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The codes in the order scanners put them back together.
-     */override fun `symbols`(): List<QrCode> {
-            return FfiConverterSequenceTypeQrCode.lift(
-    callWithHandle {
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_method_qrcodesequence_symbols(
-        it,
-        _status)
-}
-    }
-    )
-    }
-    
-
-    
-
-    
-
-
-    
-    companion object {
-        
-    /**
-     * Splits arbitrary bytes over `symbol_count` codes, 1 to 16.
-     */
-    @Throws(OpenQrException::class) fun `fromBytes`(`bytes`: kotlin.ByteArray, `symbolCount`: kotlin.UByte, `options`: QrOptions = QrOptions()): QrCodeSequence {
-            return FfiConverterTypeQrCodeSequence.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_bytes(
-    
-        
-        FfiConverterByteArray.lower(`bytes`),
-        FfiConverterUByte.lower(`symbolCount`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-    }
-    
-
-        
-    /**
-     * Splits hand-picked segments over `symbol_count` codes, 1 to 16.
-     */
-    @Throws(OpenQrException::class) fun `fromSegments`(`segments`: List<InputSegment>, `symbolCount`: kotlin.UByte, `options`: QrOptions = QrOptions()): QrCodeSequence {
-            return FfiConverterTypeQrCodeSequence.lift(
-    uniffiRustCallWithError(OpenQrException) { _status ->
-    UniffiLib.uniffi_open_qr_ffi_fn_constructor_qrcodesequence_from_segments(
-    
-        
-        FfiConverterSequenceTypeInputSegment.lower(`segments`),
-        FfiConverterUByte.lower(`symbolCount`),
-        FfiConverterTypeQrOptions.lower(`options`),_status)
-}
-    )
-    }
-    
-
-        
-    }
-    
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeQrCodeSequence: FfiConverter<QrCodeSequence, Long> {
-    override fun lower(value: QrCodeSequence): Long {
-        return value.uniffiCloneHandle()
-    }
-
-    override fun lift(value: Long): QrCodeSequence {
-        return QrCodeSequence(UniffiWithHandle, value)
-    }
-
-    override fun read(buf: ByteBuffer): QrCodeSequence {
-        return lift(buf.getLong())
-    }
-
-    override fun allocationSize(value: QrCodeSequence) = 8UL
-
-    override fun write(value: QrCodeSequence, buf: ByteBuffer) {
-        buf.putLong(lower(value))
-    }
-}
-
-
-// This template implements a class for working with a Rust struct via a handle
-// to the live Rust struct on the other side of the FFI.
-//
-// There's some subtlety here, because we have to be careful not to operate on a Rust
-// struct after it has been dropped, and because we must expose a public API for freeing
-// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
-//
-//   * Each instance holds an opaque handle to the underlying Rust struct.
-//     Method calls need to read this handle from the object's state and pass it in to
-//     the Rust FFI.
-//
-//   * When an instance is no longer needed, its handle should be passed to a
-//     special destructor function provided by the Rust FFI, which will drop the
-//     underlying Rust struct.
-//
-//   * Given an instance, calling code is expected to call the special
-//     `destroy` method in order to free it after use, either by calling it explicitly
-//     or by using a higher-level helper like the `use` method. Failing to do so risks
-//     leaking the underlying Rust struct.
-//
-//   * We can't assume that calling code will do the right thing, and must be prepared
-//     to handle Kotlin method calls executing concurrently with or even after a call to
-//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
-//
-//   * We must never allow Rust code to operate on the underlying Rust struct after
-//     the destructor has been called, and must never call the destructor more than once.
-//     Doing so may trigger memory unsafety.
-//
-//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
-//     is implemented to call the destructor when the Kotlin object becomes unreachable.
-//     This is done in a background thread. This is not a panacea, and client code should be aware that
-//      1. the thread may starve if some there are objects that have poorly performing
-//     `drop` methods or do significant work in their `drop` methods.
-//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
-//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
-//
-// If we try to implement this with mutual exclusion on access to the handle, there is the
-// possibility of a race between a method call and a concurrent call to `destroy`:
-//
-//    * Thread A starts a method call, reads the value of the handle, but is interrupted
-//      before it can pass the handle over the FFI to Rust.
-//    * Thread B calls `destroy` and frees the underlying Rust struct.
-//    * Thread A resumes, passing the already-read handle value to Rust and triggering
-//      a use-after-free.
-//
-// One possible solution would be to use a `ReadWriteLock`, with each method call taking
-// a read lock (and thus allowed to run concurrently) and the special `destroy` method
-// taking a write lock (and thus blocking on live method calls). However, we aim not to
-// generate methods with any hidden blocking semantics, and a `destroy` method that might
-// block if called incorrectly seems to meet that bar.
-//
-// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
-// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
-// has been called. These are updated according to the following rules:
-//
-//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
-//      The initial value for the flag is false.
-//
-//    * At the start of each method call, we atomically check the counter.
-//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
-//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
-//
-//    * At the end of each method call, we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-//    * When `destroy` is called, we atomically flip the flag from false to true.
-//      If the flag was already true we silently fail.
-//      Otherwise we atomically decrement and check the counter.
-//      If it has reached zero then we destroy the underlying Rust struct.
-//
-// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
-// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
-//
-// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
-// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
-// of the underlying Rust code.
-//
-// This makes a cleaner a better alternative to _not_ calling `destroy()` as
-// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
-// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
-// thread may be starved, and the app will leak memory.
-//
-// In this case, `destroy`ing manually may be a better solution.
-//
-// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
-// with Rust peers are reclaimed:
-//
-// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
-// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
-// 3. The memory is reclaimed when the process terminates.
-//
-// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
-//
-
-
-/**
- * Finds and reads the QR codes in images. Loading the networks takes a
- * moment, so make one scanner and reuse it for every frame. It can be
- * shared between threads.
+ * Finds and reads the QR codes in images.
  */
 public interface ScannerInterface {
     
     /**
-     * Scans an image of 1 byte a pixel, such as the Y plane of a camera
-     * frame. Each row starts `row_stride` bytes after the one before it,
-     * which is `width` when rows have no padding. The last row may stop
-     * after its `width` pixels.
+     * Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
+     * after the one before it, and the last row may stop after its `width`
+     * pixels.
      */
-    fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt, `options`: ScanOptions = ScanOptions()): List<ScannedCode>
+    fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt, `options`: ScanOptions): List<ScannedCode>
     
     /**
      * Scans an image of 4 bytes a pixel, red, green, blue then alpha, with
      * rows packed one after another. Alpha is ignored.
      */
-    fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `options`: ScanOptions = ScanOptions()): List<ScannedCode>
+    fun `scanRgba`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `options`: ScanOptions): List<ScannedCode>
     
     companion object
 }
 
 /**
- * Finds and reads the QR codes in images. Loading the networks takes a
- * moment, so make one scanner and reuse it for every frame. It can be
- * shared between threads.
+ * Finds and reads the QR codes in images.
  */
 open class Scanner: Disposable, AutoCloseable, ScannerInterface
 {
@@ -2659,6 +1419,9 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
         this.handle = 0
         this.cleanable = null
     }
+    /**
+     * Loads the networks.
+     */
     constructor() :
         this(UniffiWithHandle, 
     uniffiRustCallWithError(OpenQrException) { _status ->
@@ -2751,10 +1514,9 @@ open class Scanner: Disposable, AutoCloseable, ScannerInterface
 
     
     /**
-     * Scans an image of 1 byte a pixel, such as the Y plane of a camera
-     * frame. Each row starts `row_stride` bytes after the one before it,
-     * which is `width` when rows have no padding. The last row may stop
-     * after its `width` pixels.
+     * Scans an image of 1 byte a pixel. Each row starts `row_stride` bytes
+     * after the one before it, and the last row may stop after its `width`
+     * pixels.
      */
     @Throws(OpenQrException::class)override fun `scanGray`(`pixels`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt, `rowStride`: kotlin.UInt, `options`: ScanOptions): List<ScannedCode> {
             return FfiConverterSequenceTypeScannedCode.lift(
@@ -2837,6 +1599,52 @@ public object FfiConverterTypeScanner: FfiConverter<Scanner, Long> {
 
 
 /**
+ * The alpha channel of an image, one byte a pixel, row by row.
+ */
+data class AlphaChannel (
+    var `alpha`: kotlin.ByteArray
+    , 
+    var `width`: kotlin.UShort
+    , 
+    var `height`: kotlin.UShort
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAlphaChannel: FfiConverterRustBuffer<AlphaChannel> {
+    override fun read(buf: ByteBuffer): AlphaChannel {
+        return AlphaChannel(
+            FfiConverterByteArray.read(buf),
+            FfiConverterUShort.read(buf),
+            FfiConverterUShort.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AlphaChannel) = (
+            FfiConverterByteArray.allocationSize(value.`alpha`) +
+            FfiConverterUShort.allocationSize(value.`width`) +
+            FfiConverterUShort.allocationSize(value.`height`)
+    )
+
+    override fun write(value: AlphaChannel, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`alpha`, buf)
+            FfiConverterUShort.write(value.`width`, buf)
+            FfiConverterUShort.write(value.`height`, buf)
+    }
+}
+
+
+
+/**
  * The modules of a code, dark or light.
  */
 data class BitMatrix (
@@ -2885,10 +1693,116 @@ public object FfiConverterTypeBitMatrix: FfiConverterRustBuffer<BitMatrix> {
 
 
 /**
+ * An image for the middle of a code, such as a logo.
+ */
+data class CenterImage (
+    var `source`: ImageSource
+    , 
+    /**
+     * The widest the image may be, as a fraction of the code's width
+     * without its padding, 0 to 1.
+     */
+    var `maxSize`: kotlin.Float
+    , 
+    /**
+     * Clear space on every side of the image, as a fraction of the code's
+     * width without its padding, 0 to 0.5.
+     */
+    var `margin`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCenterImage: FfiConverterRustBuffer<CenterImage> {
+    override fun read(buf: ByteBuffer): CenterImage {
+        return CenterImage(
+            FfiConverterTypeImageSource.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CenterImage) = (
+            FfiConverterTypeImageSource.allocationSize(value.`source`) +
+            FfiConverterFloat.allocationSize(value.`maxSize`) +
+            FfiConverterFloat.allocationSize(value.`margin`)
+    )
+
+    override fun write(value: CenterImage, buf: ByteBuffer) {
+            FfiConverterTypeImageSource.write(value.`source`, buf)
+            FfiConverterFloat.write(value.`maxSize`, buf)
+            FfiConverterFloat.write(value.`margin`, buf)
+    }
+}
+
+
+
+/**
+ * The corners of a code in the scanned image, as the code itself is
+ * oriented.
+ */
+data class Corners (
+    var `topLeft`: Point
+    , 
+    var `topRight`: Point
+    , 
+    var `bottomRight`: Point
+    , 
+    var `bottomLeft`: Point
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCorners: FfiConverterRustBuffer<Corners> {
+    override fun read(buf: ByteBuffer): Corners {
+        return Corners(
+            FfiConverterTypePoint.read(buf),
+            FfiConverterTypePoint.read(buf),
+            FfiConverterTypePoint.read(buf),
+            FfiConverterTypePoint.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Corners) = (
+            FfiConverterTypePoint.allocationSize(value.`topLeft`) +
+            FfiConverterTypePoint.allocationSize(value.`topRight`) +
+            FfiConverterTypePoint.allocationSize(value.`bottomRight`) +
+            FfiConverterTypePoint.allocationSize(value.`bottomLeft`)
+    )
+
+    override fun write(value: Corners, buf: ByteBuffer) {
+            FfiConverterTypePoint.write(value.`topLeft`, buf)
+            FfiConverterTypePoint.write(value.`topRight`, buf)
+            FfiConverterTypePoint.write(value.`bottomRight`, buf)
+            FfiConverterTypePoint.write(value.`bottomLeft`, buf)
+    }
+}
+
+
+
+/**
  * One segment a message was encoded as.
  */
 data class EncodedSegment (
-    var `mode`: EncodedSegmentMode
+    var `mode`: SegmentMode
     , 
     /**
      * The text of a data segment (bytes that are not UTF-8 show as U+FFFD),
@@ -2918,20 +1832,20 @@ data class EncodedSegment (
 public object FfiConverterTypeEncodedSegment: FfiConverterRustBuffer<EncodedSegment> {
     override fun read(buf: ByteBuffer): EncodedSegment {
         return EncodedSegment(
-            FfiConverterTypeEncodedSegmentMode.read(buf),
+            FfiConverterTypeSegmentMode.read(buf),
             FfiConverterString.read(buf),
             FfiConverterUShort.read(buf),
         )
     }
 
     override fun allocationSize(value: EncodedSegment) = (
-            FfiConverterTypeEncodedSegmentMode.allocationSize(value.`mode`) +
+            FfiConverterTypeSegmentMode.allocationSize(value.`mode`) +
             FfiConverterString.allocationSize(value.`text`) +
             FfiConverterUShort.allocationSize(value.`bitCount`)
     )
 
     override fun write(value: EncodedSegment, buf: ByteBuffer) {
-            FfiConverterTypeEncodedSegmentMode.write(value.`mode`, buf)
+            FfiConverterTypeSegmentMode.write(value.`mode`, buf)
             FfiConverterString.write(value.`text`, buf)
             FfiConverterUShort.write(value.`bitCount`, buf)
     }
@@ -2981,19 +1895,44 @@ public object FfiConverterTypePoint: FfiConverterRustBuffer<Point> {
 
 
 /**
- * What `QrCode.details` reports about a generated code.
+ * One generated QR code.
  */
-data class QrCodeDetails (
+data class QrCode (
+    /**
+     * The code as an SVG document in which one module is one unit.
+     */
+    var `svg`: kotlin.String
+    , 
+    /**
+     * Width and height of the SVG in its own units.
+     */
+    var `svgSize`: kotlin.Float
+    , 
+    /**
+     * The code as plain modules, without the styling, the padding or the
+     * image.
+     */
+    var `matrix`: BitMatrix
+    , 
+    /**
+     * The symbol version, 1 to 40.
+     */
+    var `version`: kotlin.UByte
+    , 
+    /**
+     * The level the code ended up with.
+     */
+    var `errorCorrectionLevel`: ErrorCorrectionLevel
+    , 
+    /**
+     * The mask pattern, 0 to 7.
+     */
+    var `maskPattern`: kotlin.UByte
+    , 
     /**
      * The segments the message was encoded as, in order.
      */
     var `segments`: List<EncodedSegment>
-    , 
-    /**
-     * Width and height of the SVG in its own units, where a module is 1:
-     * the modules plus the padding on both sides.
-     */
-    var `svgSize`: kotlin.Float
     
 ){
     
@@ -3007,150 +1946,135 @@ data class QrCodeDetails (
 /**
  * @suppress
  */
-public object FfiConverterTypeQrCodeDetails: FfiConverterRustBuffer<QrCodeDetails> {
-    override fun read(buf: ByteBuffer): QrCodeDetails {
-        return QrCodeDetails(
-            FfiConverterSequenceTypeEncodedSegment.read(buf),
+public object FfiConverterTypeQrCode: FfiConverterRustBuffer<QrCode> {
+    override fun read(buf: ByteBuffer): QrCode {
+        return QrCode(
+            FfiConverterString.read(buf),
             FfiConverterFloat.read(buf),
+            FfiConverterTypeBitMatrix.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeErrorCorrectionLevel.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterSequenceTypeEncodedSegment.read(buf),
         )
     }
 
-    override fun allocationSize(value: QrCodeDetails) = (
-            FfiConverterSequenceTypeEncodedSegment.allocationSize(value.`segments`) +
-            FfiConverterFloat.allocationSize(value.`svgSize`)
+    override fun allocationSize(value: QrCode) = (
+            FfiConverterString.allocationSize(value.`svg`) +
+            FfiConverterFloat.allocationSize(value.`svgSize`) +
+            FfiConverterTypeBitMatrix.allocationSize(value.`matrix`) +
+            FfiConverterUByte.allocationSize(value.`version`) +
+            FfiConverterTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
+            FfiConverterUByte.allocationSize(value.`maskPattern`) +
+            FfiConverterSequenceTypeEncodedSegment.allocationSize(value.`segments`)
     )
 
-    override fun write(value: QrCodeDetails, buf: ByteBuffer) {
-            FfiConverterSequenceTypeEncodedSegment.write(value.`segments`, buf)
+    override fun write(value: QrCode, buf: ByteBuffer) {
+            FfiConverterString.write(value.`svg`, buf)
             FfiConverterFloat.write(value.`svgSize`, buf)
+            FfiConverterTypeBitMatrix.write(value.`matrix`, buf)
+            FfiConverterUByte.write(value.`version`, buf)
+            FfiConverterTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
+            FfiConverterUByte.write(value.`maskPattern`, buf)
+            FfiConverterSequenceTypeEncodedSegment.write(value.`segments`, buf)
     }
 }
 
 
 
 /**
- * How to encode and draw a code. Every field has a default, so only the
- * ones that differ need to be given.
+ * One message spread over several QR codes with Structured Append.
+ */
+data class QrCodeSequence (
+    /**
+     * The codes in the order scanners put them back together.
+     */
+    var `codes`: List<QrCode>
+    , 
+    /**
+     * Every byte of the message XORed together, which every code carries.
+     */
+    var `parity`: kotlin.UByte
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQrCodeSequence: FfiConverterRustBuffer<QrCodeSequence> {
+    override fun read(buf: ByteBuffer): QrCodeSequence {
+        return QrCodeSequence(
+            FfiConverterSequenceTypeQrCode.read(buf),
+            FfiConverterUByte.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: QrCodeSequence) = (
+            FfiConverterSequenceTypeQrCode.allocationSize(value.`codes`) +
+            FfiConverterUByte.allocationSize(value.`parity`)
+    )
+
+    override fun write(value: QrCodeSequence, buf: ByteBuffer) {
+            FfiConverterSequenceTypeQrCode.write(value.`codes`, buf)
+            FfiConverterUByte.write(value.`parity`, buf)
+    }
+}
+
+
+
+/**
+ * How to encode and draw a code.
  */
 data class QrOptions (
-    /**
-     * The lowest level the code may have. Left out, it is `Low`.
-     */
-    var `errorCorrectionLevel`: ErrorCorrectionLevel? = null 
+    var `minErrorCorrectionLevel`: ErrorCorrectionLevel
+    , 
+    var `autoUpgradeErrorCorrectionLevel`: kotlin.Boolean
     , 
     /**
-     * Raise the error correction level as far as the chosen version has
-     * room for.
+     * The smallest version to use, 1 to 40.
      */
-    var `autoUpgradeErrorCorrectionLevel`: kotlin.Boolean = true 
-    , 
-    /**
-     * The smallest version to use, 1 to 40. Larger ones are used when the
-     * data needs the room.
-     */
-    var `minVersion`: kotlin.UByte = 1u 
+    var `minVersion`: kotlin.UByte
     , 
     /**
      * The mask pattern, 0 to 7. Left out, the one with the lowest penalty
      * score is used.
      */
-    var `maskPattern`: kotlin.UByte? = null 
+    var `maskPattern`: kotlin.UByte?
+    , 
+    var `autoCapitalizeDomain`: kotlin.Boolean
+    , 
+    var `segmentation`: Segmentation
+    , 
+    var `autoEci`: kotlin.Boolean
+    , 
+    var `kanjiMode`: KanjiMode
+    , 
+    var `fnc1`: Fnc1?
     , 
     /**
-     * Write the host of an `http` or `https` URL in upper case when that
-     * makes the code smaller or leaves room for a higher error correction
-     * level. The scheme, path, query and fragment are never changed.
+     * `generate_qr_code_sequence` gives every code its own and ignores
+     * this.
      */
-    var `autoCapitalizeDomain`: kotlin.Boolean = true 
+    var `structuredAppend`: StructuredAppend?
     , 
-    /**
-     * How text is split into segments. Left out, it is `Optimal`.
-     */
-    var `segmentation`: Segmentation? = null 
+    var `style`: Style
     , 
-    /**
-     * Write the bytes of text in another charset than UTF-8 when that
-     * makes the code smaller or leaves room for a higher error correction
-     * level, and declare the charset with an ECI. Off by default, because
-     * many readers ignore ECIs and show such text as garbage. Needs
-     * `Optimal` segmentation.
-     */
-    var `autoEci`: kotlin.Boolean = false 
+    var `svg`: SvgOptions
     , 
-    /**
-     * Whether text may go in Kanji mode. Left out, it is `Auto`.
-     */
-    var `kanjiMode`: KanjiMode? = null 
-    , 
-    /**
-     * Marks the message as GS1 or AIM formatted data. Readers then report
-     * a GS (0x1D) byte wherever the format has a field separator, so put
-     * that byte in the data where one belongs.
-     */
-    var `fnc1`: Fnc1? = null 
-    , 
-    /**
-     * Makes the code one part of a message spread over several codes.
-     * `QrCodeSequence` splits a message and gives every code its own, so
-     * it ignores this.
-     */
-    var `structuredAppend`: StructuredAppend? = null 
-    , 
-    /**
-     * Left out, it is the `Rounded` style unchanged.
-     */
-    var `style`: Style? = null 
-    , 
-    /**
-     * How the SVG is written.
-     */
-    var `svg`: SvgOptions? = null 
-    , 
-    /**
-     * An image for the middle of the code.
-     */
-    var `image`: CenterImage? = null 
-    , 
-    /**
-     * The widest the image may be, as a fraction of the code's width
-     * without its padding, 0 to 1. It is drawn smaller when the code would
-     * not scan otherwise.
-     */
-    var `maxImageSize`: kotlin.Float = 1.0f 
-    , 
-    /**
-     * Clear space on every side of the image, as a fraction of the code's
-     * width without its padding, 0 to 0.5.
-     */
-    var `imageMargin`: kotlin.Float = 0.05f 
+    var `image`: CenterImage?
     
-): Disposable{
+){
     
 
     
 
-    
-    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
-    override fun destroy() {
-        
-    Disposable.destroy(
-        this.`errorCorrectionLevel`,
-        this.`autoUpgradeErrorCorrectionLevel`,
-        this.`minVersion`,
-        this.`maskPattern`,
-        this.`autoCapitalizeDomain`,
-        this.`segmentation`,
-        this.`autoEci`,
-        this.`kanjiMode`,
-        this.`fnc1`,
-        this.`structuredAppend`,
-        this.`style`,
-        this.`svg`,
-        this.`image`,
-        this.`maxImageSize`,
-        this.`imageMargin`
-    )
-    }
     
     companion object
 }
@@ -3161,130 +2085,52 @@ data class QrOptions (
 public object FfiConverterTypeQrOptions: FfiConverterRustBuffer<QrOptions> {
     override fun read(buf: ByteBuffer): QrOptions {
         return QrOptions(
-            FfiConverterOptionalTypeErrorCorrectionLevel.read(buf),
+            FfiConverterTypeErrorCorrectionLevel.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterOptionalUByte.read(buf),
             FfiConverterBoolean.read(buf),
-            FfiConverterOptionalTypeSegmentation.read(buf),
+            FfiConverterTypeSegmentation.read(buf),
             FfiConverterBoolean.read(buf),
-            FfiConverterOptionalTypeKanjiMode.read(buf),
+            FfiConverterTypeKanjiMode.read(buf),
             FfiConverterOptionalTypeFnc1.read(buf),
             FfiConverterOptionalTypeStructuredAppend.read(buf),
-            FfiConverterOptionalTypeStyle.read(buf),
-            FfiConverterOptionalTypeSvgOptions.read(buf),
+            FfiConverterTypeStyle.read(buf),
+            FfiConverterTypeSvgOptions.read(buf),
             FfiConverterOptionalTypeCenterImage.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
         )
     }
 
     override fun allocationSize(value: QrOptions) = (
-            FfiConverterOptionalTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
+            FfiConverterTypeErrorCorrectionLevel.allocationSize(value.`minErrorCorrectionLevel`) +
             FfiConverterBoolean.allocationSize(value.`autoUpgradeErrorCorrectionLevel`) +
             FfiConverterUByte.allocationSize(value.`minVersion`) +
             FfiConverterOptionalUByte.allocationSize(value.`maskPattern`) +
             FfiConverterBoolean.allocationSize(value.`autoCapitalizeDomain`) +
-            FfiConverterOptionalTypeSegmentation.allocationSize(value.`segmentation`) +
+            FfiConverterTypeSegmentation.allocationSize(value.`segmentation`) +
             FfiConverterBoolean.allocationSize(value.`autoEci`) +
-            FfiConverterOptionalTypeKanjiMode.allocationSize(value.`kanjiMode`) +
+            FfiConverterTypeKanjiMode.allocationSize(value.`kanjiMode`) +
             FfiConverterOptionalTypeFnc1.allocationSize(value.`fnc1`) +
             FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`) +
-            FfiConverterOptionalTypeStyle.allocationSize(value.`style`) +
-            FfiConverterOptionalTypeSvgOptions.allocationSize(value.`svg`) +
-            FfiConverterOptionalTypeCenterImage.allocationSize(value.`image`) +
-            FfiConverterFloat.allocationSize(value.`maxImageSize`) +
-            FfiConverterFloat.allocationSize(value.`imageMargin`)
+            FfiConverterTypeStyle.allocationSize(value.`style`) +
+            FfiConverterTypeSvgOptions.allocationSize(value.`svg`) +
+            FfiConverterOptionalTypeCenterImage.allocationSize(value.`image`)
     )
 
     override fun write(value: QrOptions, buf: ByteBuffer) {
-            FfiConverterOptionalTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
+            FfiConverterTypeErrorCorrectionLevel.write(value.`minErrorCorrectionLevel`, buf)
             FfiConverterBoolean.write(value.`autoUpgradeErrorCorrectionLevel`, buf)
             FfiConverterUByte.write(value.`minVersion`, buf)
             FfiConverterOptionalUByte.write(value.`maskPattern`, buf)
             FfiConverterBoolean.write(value.`autoCapitalizeDomain`, buf)
-            FfiConverterOptionalTypeSegmentation.write(value.`segmentation`, buf)
+            FfiConverterTypeSegmentation.write(value.`segmentation`, buf)
             FfiConverterBoolean.write(value.`autoEci`, buf)
-            FfiConverterOptionalTypeKanjiMode.write(value.`kanjiMode`, buf)
+            FfiConverterTypeKanjiMode.write(value.`kanjiMode`, buf)
             FfiConverterOptionalTypeFnc1.write(value.`fnc1`, buf)
             FfiConverterOptionalTypeStructuredAppend.write(value.`structuredAppend`, buf)
-            FfiConverterOptionalTypeStyle.write(value.`style`, buf)
-            FfiConverterOptionalTypeSvgOptions.write(value.`svg`, buf)
+            FfiConverterTypeStyle.write(value.`style`, buf)
+            FfiConverterTypeSvgOptions.write(value.`svg`, buf)
             FfiConverterOptionalTypeCenterImage.write(value.`image`, buf)
-            FfiConverterFloat.write(value.`maxImageSize`, buf)
-            FfiConverterFloat.write(value.`imageMargin`, buf)
-    }
-}
-
-
-
-/**
- * A `ShapeStyle` for the parts that come three to a code, the finders, or
- * sit near them.
- */
-data class RotatingShapeStyle (
-    /**
-     * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
-     */
-    var `color`: kotlin.String? = null 
-    , 
-    /**
-     * The corner radii, in modules.
-     */
-    var `topLeftRadius`: kotlin.Float? = null 
-    , 
-    var `topRightRadius`: kotlin.Float? = null 
-    , 
-    var `bottomRightRadius`: kotlin.Float? = null 
-    , 
-    var `bottomLeftRadius`: kotlin.Float? = null 
-    , 
-    /**
-     * Turn the shape with the corner of the code it is in, so that the
-     * same corner of every finder points outward.
-     */
-    var `rotate`: kotlin.Boolean? = null 
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeRotatingShapeStyle: FfiConverterRustBuffer<RotatingShapeStyle> {
-    override fun read(buf: ByteBuffer): RotatingShapeStyle {
-        return RotatingShapeStyle(
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalFloat.read(buf),
-            FfiConverterOptionalFloat.read(buf),
-            FfiConverterOptionalFloat.read(buf),
-            FfiConverterOptionalFloat.read(buf),
-            FfiConverterOptionalBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: RotatingShapeStyle) = (
-            FfiConverterOptionalString.allocationSize(value.`color`) +
-            FfiConverterOptionalFloat.allocationSize(value.`topLeftRadius`) +
-            FfiConverterOptionalFloat.allocationSize(value.`topRightRadius`) +
-            FfiConverterOptionalFloat.allocationSize(value.`bottomRightRadius`) +
-            FfiConverterOptionalFloat.allocationSize(value.`bottomLeftRadius`) +
-            FfiConverterOptionalBoolean.allocationSize(value.`rotate`)
-    )
-
-    override fun write(value: RotatingShapeStyle, buf: ByteBuffer) {
-            FfiConverterOptionalString.write(value.`color`, buf)
-            FfiConverterOptionalFloat.write(value.`topLeftRadius`, buf)
-            FfiConverterOptionalFloat.write(value.`topRightRadius`, buf)
-            FfiConverterOptionalFloat.write(value.`bottomRightRadius`, buf)
-            FfiConverterOptionalFloat.write(value.`bottomLeftRadius`, buf)
-            FfiConverterOptionalBoolean.write(value.`rotate`, buf)
     }
 }
 
@@ -3302,15 +2148,15 @@ data class ScanDetails (
     /**
      * The modules as they were sampled from the image.
      */
-    var `modules`: BitMatrix
+    var `matrix`: BitMatrix
     , 
     /**
-     * What each module is for, row by row: 0 unset, 1 finder, 2 timing,
-     * 3 alignment, 4 format, 5 version, 6 dark module, 7 terminator,
-     * 8 padding, 9 error correction, 10 remainder, and 1000 plus its index
-     * in `segments` for the data of a segment.
+     * What each module is for, row by row: 1 finder, 2 timing, 3 alignment,
+     * 4 format, 5 version, 6 dark module, 7 terminator, 8 padding, 9 error
+     * correction, 10 remainder, and 1000 plus its index in `segments` for
+     * the data of a segment.
      */
-    var `moduleRoles`: List<kotlin.UShort>
+    var `roles`: List<kotlin.UShort>
     
 ){
     
@@ -3335,35 +2181,29 @@ public object FfiConverterTypeScanDetails: FfiConverterRustBuffer<ScanDetails> {
 
     override fun allocationSize(value: ScanDetails) = (
             FfiConverterSequenceTypeScannedSegment.allocationSize(value.`segments`) +
-            FfiConverterTypeBitMatrix.allocationSize(value.`modules`) +
-            FfiConverterSequenceUShort.allocationSize(value.`moduleRoles`)
+            FfiConverterTypeBitMatrix.allocationSize(value.`matrix`) +
+            FfiConverterSequenceUShort.allocationSize(value.`roles`)
     )
 
     override fun write(value: ScanDetails, buf: ByteBuffer) {
             FfiConverterSequenceTypeScannedSegment.write(value.`segments`, buf)
-            FfiConverterTypeBitMatrix.write(value.`modules`, buf)
-            FfiConverterSequenceUShort.write(value.`moduleRoles`, buf)
+            FfiConverterTypeBitMatrix.write(value.`matrix`, buf)
+            FfiConverterSequenceUShort.write(value.`roles`, buf)
     }
 }
 
 
 
 /**
- * Settings for a single scan call. Every field has a default, so only the
- * ones that differ need to be given.
+ * Settings for a single scan call.
  */
 data class ScanOptions (
-    /**
-     * How hard the scanner works before giving up on a frame. Left out, it
-     * is `High`.
-     */
-    var `effort`: Effort? = null 
+    var `effort`: Effort
     , 
     /**
-     * Also report the segments and the sampled modules of every code,
-     * which most callers never look at.
+     * Also report the segments and the sampled modules of every code.
      */
-    var `details`: kotlin.Boolean = false 
+    var `details`: kotlin.Boolean
     
 ){
     
@@ -3380,18 +2220,18 @@ data class ScanOptions (
 public object FfiConverterTypeScanOptions: FfiConverterRustBuffer<ScanOptions> {
     override fun read(buf: ByteBuffer): ScanOptions {
         return ScanOptions(
-            FfiConverterOptionalTypeEffort.read(buf),
+            FfiConverterTypeEffort.read(buf),
             FfiConverterBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: ScanOptions) = (
-            FfiConverterOptionalTypeEffort.allocationSize(value.`effort`) +
+            FfiConverterTypeEffort.allocationSize(value.`effort`) +
             FfiConverterBoolean.allocationSize(value.`details`)
     )
 
     override fun write(value: ScanOptions, buf: ByteBuffer) {
-            FfiConverterOptionalTypeEffort.write(value.`effort`, buf)
+            FfiConverterTypeEffort.write(value.`effort`, buf)
             FfiConverterBoolean.write(value.`details`, buf)
     }
 }
@@ -3414,11 +2254,7 @@ data class ScannedCode (
      */
     var `bytes`: kotlin.ByteArray
     , 
-    /**
-     * The four corners of the code in the image: top left, top right,
-     * bottom right, bottom left, as the code itself is oriented.
-     */
-    var `corners`: List<Point>
+    var `corners`: Corners
     , 
     /**
      * The symbol version, 1 to 40.
@@ -3428,7 +2264,7 @@ data class ScannedCode (
     /**
      * The mask pattern, 0 to 7.
      */
-    var `mask`: kotlin.UByte
+    var `maskPattern`: kotlin.UByte
     , 
     var `errorCorrectionLevel`: ErrorCorrectionLevel
     , 
@@ -3443,8 +2279,7 @@ data class ScannedCode (
     var `fnc1`: Fnc1?
     , 
     /**
-     * The segments and the sampled modules, when `ScanOptions.details`
-     * asked for them.
+     * Set when `ScanOptions.details` asked for it.
      */
     var `details`: ScanDetails?
     
@@ -3465,7 +2300,7 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
         return ScannedCode(
             FfiConverterString.read(buf),
             FfiConverterByteArray.read(buf),
-            FfiConverterSequenceTypePoint.read(buf),
+            FfiConverterTypeCorners.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterTypeErrorCorrectionLevel.read(buf),
@@ -3478,9 +2313,9 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
     override fun allocationSize(value: ScannedCode) = (
             FfiConverterString.allocationSize(value.`text`) +
             FfiConverterByteArray.allocationSize(value.`bytes`) +
-            FfiConverterSequenceTypePoint.allocationSize(value.`corners`) +
+            FfiConverterTypeCorners.allocationSize(value.`corners`) +
             FfiConverterUByte.allocationSize(value.`version`) +
-            FfiConverterUByte.allocationSize(value.`mask`) +
+            FfiConverterUByte.allocationSize(value.`maskPattern`) +
             FfiConverterTypeErrorCorrectionLevel.allocationSize(value.`errorCorrectionLevel`) +
             FfiConverterOptionalTypeStructuredAppend.allocationSize(value.`structuredAppend`) +
             FfiConverterOptionalTypeFnc1.allocationSize(value.`fnc1`) +
@@ -3490,9 +2325,9 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
     override fun write(value: ScannedCode, buf: ByteBuffer) {
             FfiConverterString.write(value.`text`, buf)
             FfiConverterByteArray.write(value.`bytes`, buf)
-            FfiConverterSequenceTypePoint.write(value.`corners`, buf)
+            FfiConverterTypeCorners.write(value.`corners`, buf)
             FfiConverterUByte.write(value.`version`, buf)
-            FfiConverterUByte.write(value.`mask`, buf)
+            FfiConverterUByte.write(value.`maskPattern`, buf)
             FfiConverterTypeErrorCorrectionLevel.write(value.`errorCorrectionLevel`, buf)
             FfiConverterOptionalTypeStructuredAppend.write(value.`structuredAppend`, buf)
             FfiConverterOptionalTypeFnc1.write(value.`fnc1`, buf)
@@ -3504,9 +2339,7 @@ public object FfiConverterTypeScannedCode: FfiConverterRustBuffer<ScannedCode> {
 
 /**
  * One stretch of a scanned code's data bit stream, from its mode indicator
- * to its last bit. The headers that carry no text (ECI, FNC1 and Structured
- * Append) are segments too, so together the segments cover every bit up to
- * the terminator.
+ * to its last bit.
  */
 data class ScannedSegment (
     var `mode`: SegmentMode
@@ -3590,18 +2423,27 @@ data class ShapeStyle (
     /**
      * A hex color: `#rgb`, `#rrggbb` or `#rrggbbaa`.
      */
-    var `color`: kotlin.String? = null 
+    var `color`: kotlin.String?
     , 
     /**
-     * The corner radii, in modules.
+     * The radius of every corner without one of its own, in modules.
      */
-    var `topLeftRadius`: kotlin.Float? = null 
+    var `radius`: kotlin.Float?
     , 
-    var `topRightRadius`: kotlin.Float? = null 
+    var `topLeftRadius`: kotlin.Float?
     , 
-    var `bottomRightRadius`: kotlin.Float? = null 
+    var `topRightRadius`: kotlin.Float?
     , 
-    var `bottomLeftRadius`: kotlin.Float? = null 
+    var `bottomRightRadius`: kotlin.Float?
+    , 
+    var `bottomLeftRadius`: kotlin.Float?
+    , 
+    /**
+     * Turn the shape with the corner of the code it is in, so that the
+     * same corner of every finder points outward. Only the finders and the
+     * alignment patterns that are not in the middle have it.
+     */
+    var `rotate`: kotlin.Boolean?
     
 ){
     
@@ -3623,23 +2465,29 @@ public object FfiConverterTypeShapeStyle: FfiConverterRustBuffer<ShapeStyle> {
             FfiConverterOptionalFloat.read(buf),
             FfiConverterOptionalFloat.read(buf),
             FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalFloat.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
         )
     }
 
     override fun allocationSize(value: ShapeStyle) = (
             FfiConverterOptionalString.allocationSize(value.`color`) +
+            FfiConverterOptionalFloat.allocationSize(value.`radius`) +
             FfiConverterOptionalFloat.allocationSize(value.`topLeftRadius`) +
             FfiConverterOptionalFloat.allocationSize(value.`topRightRadius`) +
             FfiConverterOptionalFloat.allocationSize(value.`bottomRightRadius`) +
-            FfiConverterOptionalFloat.allocationSize(value.`bottomLeftRadius`)
+            FfiConverterOptionalFloat.allocationSize(value.`bottomLeftRadius`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`rotate`)
     )
 
     override fun write(value: ShapeStyle, buf: ByteBuffer) {
             FfiConverterOptionalString.write(value.`color`, buf)
+            FfiConverterOptionalFloat.write(value.`radius`, buf)
             FfiConverterOptionalFloat.write(value.`topLeftRadius`, buf)
             FfiConverterOptionalFloat.write(value.`topRightRadius`, buf)
             FfiConverterOptionalFloat.write(value.`bottomRightRadius`, buf)
             FfiConverterOptionalFloat.write(value.`bottomLeftRadius`, buf)
+            FfiConverterOptionalBoolean.write(value.`rotate`, buf)
     }
 }
 
@@ -3660,8 +2508,7 @@ data class StructuredAppend (
     var `total`: kotlin.UByte
     , 
     /**
-     * Every byte of the whole message XORed together, the same in every
-     * code of the sequence.
+     * Every byte of the whole message XORed together.
      */
     var `parity`: kotlin.UByte
     
@@ -3706,57 +2553,54 @@ public object FfiConverterTypeStructuredAppend: FfiConverterRustBuffer<Structure
  * it.
  */
 data class Style (
-    /**
-     * Left out, it is `Rounded`.
-     */
-    var `base`: StyleBase? = null 
+    var `base`: StyleBase
     , 
     /**
      * The outer ring of the three finders.
      */
-    var `finderOuter`: RotatingShapeStyle? = null 
+    var `finderOuter`: ShapeStyle?
     , 
     /**
      * The dot in the middle of the three finders.
      */
-    var `finderInner`: RotatingShapeStyle? = null 
+    var `finderInner`: ShapeStyle?
     , 
     /**
      * The outer ring of the alignment patterns.
      */
-    var `alignmentOuter`: RotatingShapeStyle? = null 
+    var `alignmentOuter`: ShapeStyle?
     , 
     /**
      * The dot in the middle of the alignment patterns.
      */
-    var `alignmentInner`: RotatingShapeStyle? = null 
+    var `alignmentInner`: ShapeStyle?
     , 
     /**
      * The outer ring of the alignment pattern in the middle of the code.
      */
-    var `alignmentCenterOuter`: ShapeStyle? = null 
+    var `alignmentCenterOuter`: ShapeStyle?
     , 
     /**
      * The dot of the alignment pattern in the middle of the code.
      */
-    var `alignmentCenterInner`: ShapeStyle? = null 
+    var `alignmentCenterInner`: ShapeStyle?
     , 
-    var `modules`: ShapeStyle? = null 
+    var `modules`: ShapeStyle?
     , 
-    var `modulesNeighborStyle`: ModuleNeighborStyle? = null 
+    var `modulesNeighborStyle`: ModuleNeighborStyle?
     , 
-    var `background`: ShapeStyle? = null 
+    var `background`: ShapeStyle?
     , 
     /**
      * Modules of background around the code.
      */
-    var `backgroundPadding`: kotlin.Float? = null 
+    var `backgroundPadding`: kotlin.Float?
     , 
     /**
      * Leave out the modules of the bottom right corner that a rounded
      * finder would have left out had there been one.
      */
-    var `roundBottomRight`: kotlin.Boolean? = null 
+    var `roundBottomRight`: kotlin.Boolean?
     
 ){
     
@@ -3773,11 +2617,11 @@ data class Style (
 public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
     override fun read(buf: ByteBuffer): Style {
         return Style(
-            FfiConverterOptionalTypeStyleBase.read(buf),
-            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
-            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
-            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
-            FfiConverterOptionalTypeRotatingShapeStyle.read(buf),
+            FfiConverterTypeStyleBase.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
+            FfiConverterOptionalTypeShapeStyle.read(buf),
             FfiConverterOptionalTypeShapeStyle.read(buf),
             FfiConverterOptionalTypeShapeStyle.read(buf),
             FfiConverterOptionalTypeShapeStyle.read(buf),
@@ -3789,11 +2633,11 @@ public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
     }
 
     override fun allocationSize(value: Style) = (
-            FfiConverterOptionalTypeStyleBase.allocationSize(value.`base`) +
-            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`finderOuter`) +
-            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`finderInner`) +
-            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`alignmentOuter`) +
-            FfiConverterOptionalTypeRotatingShapeStyle.allocationSize(value.`alignmentInner`) +
+            FfiConverterTypeStyleBase.allocationSize(value.`base`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`finderOuter`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`finderInner`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentOuter`) +
+            FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentInner`) +
             FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentCenterOuter`) +
             FfiConverterOptionalTypeShapeStyle.allocationSize(value.`alignmentCenterInner`) +
             FfiConverterOptionalTypeShapeStyle.allocationSize(value.`modules`) +
@@ -3804,11 +2648,11 @@ public object FfiConverterTypeStyle: FfiConverterRustBuffer<Style> {
     )
 
     override fun write(value: Style, buf: ByteBuffer) {
-            FfiConverterOptionalTypeStyleBase.write(value.`base`, buf)
-            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`finderOuter`, buf)
-            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`finderInner`, buf)
-            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`alignmentOuter`, buf)
-            FfiConverterOptionalTypeRotatingShapeStyle.write(value.`alignmentInner`, buf)
+            FfiConverterTypeStyleBase.write(value.`base`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`finderOuter`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`finderInner`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`alignmentOuter`, buf)
+            FfiConverterOptionalTypeShapeStyle.write(value.`alignmentInner`, buf)
             FfiConverterOptionalTypeShapeStyle.write(value.`alignmentCenterOuter`, buf)
             FfiConverterOptionalTypeShapeStyle.write(value.`alignmentCenterInner`, buf)
             FfiConverterOptionalTypeShapeStyle.write(value.`modules`, buf)
@@ -3828,18 +2672,18 @@ data class SvgOptions (
     /**
      * Add a transparent overlay that names every part of the code.
      */
-    var `withOverlay`: kotlin.Boolean = false 
+    var `withOverlay`: kotlin.Boolean
     , 
     /**
      * Write the SVG without whitespace it does not need.
      */
-    var `minify`: kotlin.Boolean = false 
+    var `minify`: kotlin.Boolean
     , 
     /**
      * Leave out the fill and stroke of shapes drawn in the SVG defaults,
      * black fill and no stroke.
      */
-    var `assumeDefaultColors`: kotlin.Boolean = false 
+    var `assumeDefaultColors`: kotlin.Boolean
     
 ){
     
@@ -3893,7 +2737,7 @@ enum class Effort {
      */
     MEDIUM,
     /**
-     * Maximum recall with every recovery pass enabled. This is the default.
+     * Maximum recall with every recovery pass enabled.
      */
     HIGH;
 
@@ -3926,69 +2770,14 @@ public object FfiConverterTypeEffort: FfiConverterRustBuffer<Effort> {
 
 
 /**
- * What a segment of a generated code holds.
- */
-
-enum class EncodedSegmentMode {
-    
-    NUMERIC,
-    ALPHANUMERIC,
-    BYTE,
-    KANJI,
-    HANZI,
-    ECI,
-    FNC1,
-    STRUCTURED_APPEND;
-
-    
-
-
-    companion object
-}
-
-
-/**
- * @suppress
- */
-public object FfiConverterTypeEncodedSegmentMode: FfiConverterRustBuffer<EncodedSegmentMode> {
-    override fun read(buf: ByteBuffer) = try {
-        EncodedSegmentMode.values()[buf.getInt() - 1]
-    } catch (e: IndexOutOfBoundsException) {
-        throw RuntimeException("invalid enum value, something is very wrong!!", e)
-    }
-
-    override fun allocationSize(value: EncodedSegmentMode) = 4UL
-
-    override fun write(value: EncodedSegmentMode, buf: ByteBuffer) {
-        buf.putInt(value.ordinal + 1)
-    }
-}
-
-
-
-
-
-/**
  * How much damage a code survives.
  */
 
 enum class ErrorCorrectionLevel {
     
-    /**
-     * 7% of the codewords can be restored.
-     */
     LOW,
-    /**
-     * 15% of the codewords can be restored.
-     */
     MEDIUM,
-    /**
-     * 25% of the codewords can be restored.
-     */
     QUARTILE,
-    /**
-     * 30% of the codewords can be restored.
-     */
     HIGH;
 
     
@@ -4104,13 +2893,156 @@ public object FfiConverterTypeFnc1 : FfiConverterRustBuffer<Fnc1>{
 
 
 /**
+ * Where the image in the middle of a code comes from.
+ */
+sealed class ImageSource {
+    
+    /**
+     * SVG markup, which is copied into the code's SVG. Without `alpha` it
+     * is rendered to learn where it is opaque.
+     */
+    data class Svg(
+        val `svg`: kotlin.String, 
+        val `alpha`: sh.calvin.openqr.ffi.AlphaChannel?) : ImageSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Pixels of 4 bytes each: red, green, blue, then alpha, not
+     * premultiplied.
+     */
+    data class Rgba(
+        val `pixels`: kotlin.ByteArray, 
+        val `width`: kotlin.UShort, 
+        val `height`: kotlin.UShort) : ImageSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * An image the code's SVG links to. Without `alpha` the whole rectangle
+     * hides the modules under it.
+     */
+    data class Url(
+        val `url`: kotlin.String, 
+        val `width`: kotlin.UShort, 
+        val `height`: kotlin.UShort, 
+        val `alpha`: kotlin.ByteArray?) : ImageSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageSource : FfiConverterRustBuffer<ImageSource>{
+    override fun read(buf: ByteBuffer): ImageSource {
+        return when(buf.getInt()) {
+            1 -> ImageSource.Svg(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalTypeAlphaChannel.read(buf),
+                )
+            2 -> ImageSource.Rgba(
+                FfiConverterByteArray.read(buf),
+                FfiConverterUShort.read(buf),
+                FfiConverterUShort.read(buf),
+                )
+            3 -> ImageSource.Url(
+                FfiConverterString.read(buf),
+                FfiConverterUShort.read(buf),
+                FfiConverterUShort.read(buf),
+                FfiConverterOptionalByteArray.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ImageSource): ULong = when(value) {
+        is ImageSource.Svg -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`svg`)
+                + FfiConverterOptionalTypeAlphaChannel.allocationSize(value.`alpha`)
+            )
+        }
+        is ImageSource.Rgba -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`pixels`)
+                + FfiConverterUShort.allocationSize(value.`width`)
+                + FfiConverterUShort.allocationSize(value.`height`)
+            )
+        }
+        is ImageSource.Url -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`url`)
+                + FfiConverterUShort.allocationSize(value.`width`)
+                + FfiConverterUShort.allocationSize(value.`height`)
+                + FfiConverterOptionalByteArray.allocationSize(value.`alpha`)
+            )
+        }
+    }
+
+    override fun write(value: ImageSource, buf: ByteBuffer) {
+        when(value) {
+            is ImageSource.Svg -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`svg`, buf)
+                FfiConverterOptionalTypeAlphaChannel.write(value.`alpha`, buf)
+                Unit
+            }
+            is ImageSource.Rgba -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.`pixels`, buf)
+                FfiConverterUShort.write(value.`width`, buf)
+                FfiConverterUShort.write(value.`height`, buf)
+                Unit
+            }
+            is ImageSource.Url -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`url`, buf)
+                FfiConverterUShort.write(value.`width`, buf)
+                FfiConverterUShort.write(value.`height`, buf)
+                FfiConverterOptionalByteArray.write(value.`alpha`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * One hand-picked stretch of a message.
  */
 sealed class InputSegment {
     
-    /**
-     * Text, split over the modes that make it smallest.
-     */
     data class Auto(
         val `text`: kotlin.String) : InputSegment()
         
@@ -4120,9 +3052,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * The digits 0 to 9.
-     */
     data class Numeric(
         val `text`: kotlin.String) : InputSegment()
         
@@ -4132,9 +3061,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * Digits, upper case letters, space and `$%*+-./:`.
-     */
     data class Alphanumeric(
         val `text`: kotlin.String) : InputSegment()
         
@@ -4144,9 +3070,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * Characters of JIS X 0208, which is most Japanese text.
-     */
     data class Kanji(
         val `text`: kotlin.String) : InputSegment()
         
@@ -4156,11 +3079,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * Characters of GB2312, which is most simplified Chinese text. The
-     * mode is a Chinese national extension (GB/T 18284), not part of the
-     * QR standard, and most readers outside China cannot read it.
-     */
     data class Hanzi(
         val `text`: kotlin.String) : InputSegment()
         
@@ -4170,10 +3088,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * Bytes as they are. Readers take them as UTF-8 when they are valid
-     * UTF-8, unless an `Eci` segment before them says otherwise.
-     */
     data class Byte(
         val `bytes`: kotlin.ByteArray) : InputSegment()
         
@@ -4183,11 +3097,6 @@ sealed class InputSegment {
         companion object
     }
     
-    /**
-     * An Extended Channel Interpretation assignment number, 0 to 999999,
-     * naming the character set of the `Byte` segments after it, for
-     * example 26 for UTF-8, 3 for ISO-8859-1 and 20 for Shift JIS.
-     */
     data class Eci(
         val `assignmentNumber`: kotlin.UInt) : InputSegment()
         
@@ -4336,8 +3245,7 @@ public object FfiConverterTypeInputSegment : FfiConverterRustBuffer<InputSegment
 
 
 /**
- * Whether text may use Kanji mode, which holds a kanji or kana in 13 bits
- * where UTF-8 bytes take 24.
+ * Whether text may use Kanji mode.
  */
 
 enum class KanjiMode {
@@ -4347,8 +3255,7 @@ enum class KanjiMode {
      */
     AUTO,
     /**
-     * Japanese text as UTF-8 bytes. The code is larger, but some readers
-     * get Kanji mode wrong. A `Kanji` segment still works.
+     * Japanese text as UTF-8 bytes.
      */
     NEVER;
 
@@ -4506,7 +3413,117 @@ public object FfiConverterTypeOpenQrError : FfiConverterRustBuffer<OpenQrExcepti
 
 
 /**
- * What a stretch of a code's data bit stream holds.
+ * The message of a code.
+ */
+sealed class QrData {
+    
+    data class Text(
+        val `text`: kotlin.String) : QrData()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Bytes(
+        val `bytes`: kotlin.ByteArray) : QrData()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Segments(
+        val `segments`: List<sh.calvin.openqr.ffi.InputSegment>) : QrData()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeQrData : FfiConverterRustBuffer<QrData>{
+    override fun read(buf: ByteBuffer): QrData {
+        return when(buf.getInt()) {
+            1 -> QrData.Text(
+                FfiConverterString.read(buf),
+                )
+            2 -> QrData.Bytes(
+                FfiConverterByteArray.read(buf),
+                )
+            3 -> QrData.Segments(
+                FfiConverterSequenceTypeInputSegment.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: QrData): ULong = when(value) {
+        is QrData.Text -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`text`)
+            )
+        }
+        is QrData.Bytes -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.`bytes`)
+            )
+        }
+        is QrData.Segments -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceTypeInputSegment.allocationSize(value.`segments`)
+            )
+        }
+    }
+
+    override fun write(value: QrData, buf: ByteBuffer) {
+        when(value) {
+            is QrData.Text -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`text`, buf)
+                Unit
+            }
+            is QrData.Bytes -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.`bytes`, buf)
+                Unit
+            }
+            is QrData.Segments -> {
+                buf.putInt(3)
+                FfiConverterSequenceTypeInputSegment.write(value.`segments`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What a segment of a code's data holds.
  */
 
 enum class SegmentMode {
@@ -4517,8 +3534,7 @@ enum class SegmentMode {
     KANJI,
     HANZI,
     ECI,
-    FNC1_FIRST_POSITION,
-    FNC1_SECOND_POSITION,
+    FNC1,
     STRUCTURED_APPEND;
 
     
@@ -4833,6 +3849,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeAlphaChannel: FfiConverterRustBuffer<AlphaChannel?> {
+    override fun read(buf: ByteBuffer): AlphaChannel? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAlphaChannel.read(buf)
+    }
+
+    override fun allocationSize(value: AlphaChannel?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAlphaChannel.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AlphaChannel?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAlphaChannel.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeCenterImage: FfiConverterRustBuffer<CenterImage?> {
     override fun read(buf: ByteBuffer): CenterImage? {
         if (buf.get().toInt() == 0) {
@@ -4855,38 +3903,6 @@ public object FfiConverterOptionalTypeCenterImage: FfiConverterRustBuffer<Center
         } else {
             buf.put(1)
             FfiConverterTypeCenterImage.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeRotatingShapeStyle: FfiConverterRustBuffer<RotatingShapeStyle?> {
-    override fun read(buf: ByteBuffer): RotatingShapeStyle? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeRotatingShapeStyle.read(buf)
-    }
-
-    override fun allocationSize(value: RotatingShapeStyle?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeRotatingShapeStyle.allocationSize(value)
-        }
-    }
-
-    override fun write(value: RotatingShapeStyle?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeRotatingShapeStyle.write(value, buf)
         }
     }
 }
@@ -4993,134 +4009,6 @@ public object FfiConverterOptionalTypeStructuredAppend: FfiConverterRustBuffer<S
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeStyle: FfiConverterRustBuffer<Style?> {
-    override fun read(buf: ByteBuffer): Style? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeStyle.read(buf)
-    }
-
-    override fun allocationSize(value: Style?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeStyle.allocationSize(value)
-        }
-    }
-
-    override fun write(value: Style?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeStyle.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeSvgOptions: FfiConverterRustBuffer<SvgOptions?> {
-    override fun read(buf: ByteBuffer): SvgOptions? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeSvgOptions.read(buf)
-    }
-
-    override fun allocationSize(value: SvgOptions?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeSvgOptions.allocationSize(value)
-        }
-    }
-
-    override fun write(value: SvgOptions?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeSvgOptions.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeEffort: FfiConverterRustBuffer<Effort?> {
-    override fun read(buf: ByteBuffer): Effort? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeEffort.read(buf)
-    }
-
-    override fun allocationSize(value: Effort?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeEffort.allocationSize(value)
-        }
-    }
-
-    override fun write(value: Effort?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeEffort.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeErrorCorrectionLevel: FfiConverterRustBuffer<ErrorCorrectionLevel?> {
-    override fun read(buf: ByteBuffer): ErrorCorrectionLevel? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeErrorCorrectionLevel.read(buf)
-    }
-
-    override fun allocationSize(value: ErrorCorrectionLevel?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeErrorCorrectionLevel.allocationSize(value)
-        }
-    }
-
-    override fun write(value: ErrorCorrectionLevel?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeErrorCorrectionLevel.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalTypeFnc1: FfiConverterRustBuffer<Fnc1?> {
     override fun read(buf: ByteBuffer): Fnc1? {
         if (buf.get().toInt() == 0) {
@@ -5143,38 +4031,6 @@ public object FfiConverterOptionalTypeFnc1: FfiConverterRustBuffer<Fnc1?> {
         } else {
             buf.put(1)
             FfiConverterTypeFnc1.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeKanjiMode: FfiConverterRustBuffer<KanjiMode?> {
-    override fun read(buf: ByteBuffer): KanjiMode? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeKanjiMode.read(buf)
-    }
-
-    override fun allocationSize(value: KanjiMode?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeKanjiMode.allocationSize(value)
-        }
-    }
-
-    override fun write(value: KanjiMode?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeKanjiMode.write(value, buf)
         }
     }
 }
@@ -5217,70 +4073,6 @@ public object FfiConverterOptionalTypeModuleNeighborStyle: FfiConverterRustBuffe
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeSegmentation: FfiConverterRustBuffer<Segmentation?> {
-    override fun read(buf: ByteBuffer): Segmentation? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeSegmentation.read(buf)
-    }
-
-    override fun allocationSize(value: Segmentation?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeSegmentation.allocationSize(value)
-        }
-    }
-
-    override fun write(value: Segmentation?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeSegmentation.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeStyleBase: FfiConverterRustBuffer<StyleBase?> {
-    override fun read(buf: ByteBuffer): StyleBase? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeStyleBase.read(buf)
-    }
-
-    override fun allocationSize(value: StyleBase?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeStyleBase.allocationSize(value)
-        }
-    }
-
-    override fun write(value: StyleBase?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeStyleBase.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceUShort: FfiConverterRustBuffer<List<kotlin.UShort>> {
     override fun read(buf: ByteBuffer): List<kotlin.UShort> {
         val len = buf.getInt()
@@ -5299,34 +4091,6 @@ public object FfiConverterSequenceUShort: FfiConverterRustBuffer<List<kotlin.USh
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterUShort.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer<List<QrCode>> {
-    override fun read(buf: ByteBuffer): List<QrCode> {
-        val len = buf.getInt()
-        return List<QrCode>(len) {
-            FfiConverterTypeQrCode.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<QrCode>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeQrCode.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<QrCode>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeQrCode.write(it, buf)
         }
     }
 }
@@ -5365,24 +4129,24 @@ public object FfiConverterSequenceTypeEncodedSegment: FfiConverterRustBuffer<Lis
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypePoint: FfiConverterRustBuffer<List<Point>> {
-    override fun read(buf: ByteBuffer): List<Point> {
+public object FfiConverterSequenceTypeQrCode: FfiConverterRustBuffer<List<QrCode>> {
+    override fun read(buf: ByteBuffer): List<QrCode> {
         val len = buf.getInt()
-        return List<Point>(len) {
-            FfiConverterTypePoint.read(buf)
+        return List<QrCode>(len) {
+            FfiConverterTypeQrCode.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<Point>): ULong {
+    override fun allocationSize(value: List<QrCode>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypePoint.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeQrCode.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<Point>, buf: ByteBuffer) {
+    override fun write(value: List<QrCode>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypePoint.write(it, buf)
+            FfiConverterTypeQrCode.write(it, buf)
         }
     }
 }
@@ -5470,4 +4234,53 @@ public object FfiConverterSequenceTypeInputSegment: FfiConverterRustBuffer<List<
         }
     }
 }
+        /**
+         * Encodes `data` in the smallest code that holds it.
+         */
+    @Throws(OpenQrException::class) fun `generateQrCode`(`data`: QrData, `options`: QrOptions): QrCode {
+            return FfiConverterTypeQrCode.lift(
+    uniffiRustCallWithError(OpenQrException) { _status ->
+    UniffiLib.uniffi_open_qr_ffi_fn_func_generate_qr_code(
+    
+        
+        FfiConverterTypeQrData.lower(`data`),
+        FfiConverterTypeQrOptions.lower(`options`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Splits `data` over `count` codes, 1 to 16, of the same version.
+         */
+    @Throws(OpenQrException::class) fun `generateQrCodeSequence`(`data`: QrData, `count`: kotlin.UByte, `options`: QrOptions): QrCodeSequence {
+            return FfiConverterTypeQrCodeSequence.lift(
+    uniffiRustCallWithError(OpenQrException) { _status ->
+    UniffiLib.uniffi_open_qr_ffi_fn_func_generate_qr_code_sequence(
+    
+        
+        FfiConverterTypeQrData.lower(`data`),
+        FfiConverterUByte.lower(`count`),
+        FfiConverterTypeQrOptions.lower(`options`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The SVG of a code as a PNG of `size` by `size` pixels, 1 to 16384.
+         */
+    @Throws(OpenQrException::class) fun `svgToPng`(`svg`: kotlin.String, `size`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(OpenQrException) { _status ->
+    UniffiLib.uniffi_open_qr_ffi_fn_func_svg_to_png(
+    
+        
+        FfiConverterString.lower(`svg`),
+        FfiConverterUInt.lower(`size`),_status)
+}
+    )
+    }
+    
+
 

@@ -52,6 +52,8 @@ dependencies {
 
     testImplementation("net.java.dev.jna:jna:5.19.1")
     testImplementation("junit:junit:4.13.2")
+    // Real bitmaps in the unit tests
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
 
 mavenPublishing {
