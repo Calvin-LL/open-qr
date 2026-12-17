@@ -3,7 +3,8 @@
 Generate a code and take it as an SVG, a PNG or a matrix of modules::
 
     qr = oqr.QrCode("https://example.com/menu")
-    qr.svg, qr.png(512), qr.matrix
+    qr.save("menu.png")
+    qr.svg, qr.png(), qr.matrix
 
 Scan one from pixels, a NumPy array or a Pillow image::
 
@@ -14,28 +15,20 @@ Scan one from pixels, a NumPy array or a Pillow image::
 from __future__ import annotations
 
 import enum
+import os
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, fields
-from typing import Any, Callable, NamedTuple, TypeVar, overload
+from pathlib import Path
+from typing import Any, Callable, Literal, NamedTuple, TypeVar, Union, overload
 
 from . import _native
-from ._native import (
-    Effort,
-    EncodedSegmentMode,
-    ErrorCorrectionLevel,
-    KanjiMode,
-    ModuleNeighborStyle,
-    Segmentation,
-    SegmentMode,
-    StyleBase,
-)
 
 __all__ = [
     "BitMatrix",
     "CenterImage",
+    "Corners",
     "Effort",
     "EncodedSegment",
-    "EncodedSegmentMode",
     "ErrorCorrectionLevel",
     "Fnc1",
     "GenerateError",
@@ -48,7 +41,6 @@ __all__ = [
     "OqrError",
     "Point",
     "QrCode",
-    "QrCodeDetails",
     "QrCodeSequence",
     "RotatingShapeStyle",
     "ScanDetails",
@@ -67,6 +59,107 @@ __all__ = [
 ]
 
 T = TypeVar("T")
+E = TypeVar("E", bound="_Choice")
+
+
+class _Choice(str, enum.Enum):
+    """An enum whose members equal their strings, so that callers can pass
+    and compare either."""
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class ErrorCorrectionLevel(_Choice):
+    """How much damage a code survives."""
+
+    LOW = "low"
+    """7% of the codewords can be restored."""
+    MEDIUM = "medium"
+    """15% of the codewords can be restored."""
+    QUARTILE = "quartile"
+    """25% of the codewords can be restored."""
+    HIGH = "high"
+    """30% of the codewords can be restored."""
+
+
+class StyleBase(_Choice):
+    """A ready-made style to start from."""
+
+    ROUNDED = "rounded"
+    """Rounded finders and modules on a rounded white background with a 1.5
+    module quiet zone."""
+    SQUARE = "square"
+    """Black square modules on a white background with a 4 module quiet
+    zone."""
+
+
+class ModuleNeighborStyle(_Choice):
+    """How modules that touch are drawn."""
+
+    INDIVIDUAL = "individual"
+    """Every module by itself."""
+    COMBINED_CURVED = "combined-curved"
+    """Touching modules as one shape whose inside corners are rounded too."""
+    COMBINED_FLAT = "combined-flat"
+    """Touching modules as one shape, rounded only on its outside corners."""
+
+
+class Segmentation(_Choice):
+    """How text is split into segments."""
+
+    OPTIMAL = "optimal"
+    """Mix modes so the text takes as few bits as possible."""
+    UNIFORM = "uniform"
+    """One segment, in the densest mode that holds every character."""
+
+
+class KanjiMode(_Choice):
+    """Whether text may use Kanji mode, which holds a kanji or kana in 13
+    bits where UTF-8 bytes take 24."""
+
+    AUTO = "auto"
+    """Kanji mode wherever it makes the code smaller."""
+    NEVER = "never"
+    """Japanese text as UTF-8 bytes. The code is larger, but some readers get
+    Kanji mode wrong."""
+
+
+class SegmentMode(_Choice):
+    """What a segment of a code's data holds."""
+
+    NUMERIC = "numeric"
+    ALPHANUMERIC = "alphanumeric"
+    BYTE = "byte"
+    KANJI = "kanji"
+    HANZI = "hanzi"
+    ECI = "eci"
+    """The number of the character set of the byte segments after it."""
+    FNC1 = "fnc1"
+    """The marker of GS1 or AIM formatted data."""
+    STRUCTURED_APPEND = "structured-append"
+    """The position of the code in a message split over several codes."""
+
+
+class Effort(_Choice):
+    """How hard the scanner works on difficult, distorted or empty frames."""
+
+    LOW = "low"
+    """Fast mode for live camera feeds and high-throughput scanning."""
+    MEDIUM = "medium"
+    """Near-maximum accuracy, skipping the slowest passes on empty frames."""
+    HIGH = "high"
+    """Maximum recall with every recovery pass enabled."""
+
+
+_ErrorCorrectionLevel = Union[ErrorCorrectionLevel, Literal["low", "medium", "quartile", "high"]]
+_StyleBase = Union[StyleBase, Literal["rounded", "square"]]
+_ModuleNeighborStyle = Union[
+    ModuleNeighborStyle, Literal["individual", "combined-curved", "combined-flat"]
+]
+_Segmentation = Union[Segmentation, Literal["optimal", "uniform"]]
+_KanjiMode = Union[KanjiMode, Literal["auto", "never"]]
+_Effort = Union[Effort, Literal["low", "medium", "high"]]
 
 
 class OqrError(Exception):
@@ -105,7 +198,22 @@ def _call(function: Callable[..., T], *args: Any) -> T:
         for native, own in _ERRORS:
             if isinstance(error, native):
                 raise own(str(error)) from None
+        # A number that does not fit the native type it goes in
+        if isinstance(error, ValueError):
+            raise InvalidArgumentError(str(error)) from None
         raise
+
+
+def _native_choice(choices: type[E], value: E | str) -> Any:
+    """The native member for a member of ``choices`` or its string."""
+    try:
+        choice = choices(value)
+    except ValueError:
+        known = ", ".join(repr(choice.value) for choice in choices)
+        raise InvalidArgumentError(
+            f"{value!r} is not a valid {choices.__name__}: use one of {known}"
+        ) from None
+    return getattr(getattr(_native, choices.__name__), choice.name)
 
 
 @dataclass(frozen=True)
@@ -145,33 +253,114 @@ def _matrix(native: Any) -> BitMatrix:
     return BitMatrix(native.size, bytes(native.packed_bits))
 
 
+def _is_pillow_image(image: Any) -> bool:
+    return hasattr(image, "convert") and hasattr(image, "tobytes")
+
+
+class _Pixels(NamedTuple):
+    data: bytes
+    width: int
+    height: int
+    channels: Literal[1, 4]
+    """1 for grayscale, 4 for RGBA."""
+
+
+def _read_pixels(image: Any) -> _Pixels:
+    """The pixels of a Pillow image or a NumPy array."""
+    if _is_pillow_image(image):
+        if image.mode != "L":
+            image = image.convert("RGBA")
+        return _Pixels(image.tobytes(), *image.size, 1 if image.mode == "L" else 4)
+
+    shape = getattr(image, "shape", None)
+    if shape is None or not hasattr(image, "tobytes"):
+        raise TypeError(f"cannot read a {type(image).__name__}: pass an image or an array")
+    if str(image.dtype) != "uint8":
+        raise InvalidArgumentError(f"the array must hold uint8 values, not {image.dtype}")
+    if len(shape) == 3 and shape[2] == 3:
+        import numpy
+
+        opaque = numpy.full((shape[0], shape[1], 1), 255, dtype=numpy.uint8)
+        image = numpy.concatenate((image, opaque), axis=2)
+    elif not (len(shape) == 2 or (len(shape) == 3 and shape[2] == 4)):
+        raise InvalidArgumentError(f"cannot read an array shaped {tuple(shape)}")
+    return _Pixels(image.tobytes(), shape[1], shape[0], 1 if len(shape) == 2 else 4)
+
+
+@dataclass(frozen=True)
 class CenterImage:
-    """An image for the middle of a code, such as a logo.
+    """An image for the middle of a code, such as a logo. Make one with
+    ``from_image``, ``from_svg`` or ``from_url``.
 
     The modules it covers are left out, and it is drawn only as large as the
     code can take and still scan, so a higher error correction level leaves
-    it more room.
+    it more room. A small code at a low level may have no room at all: the
+    image is then left out.
+
+    ``max_size`` is the widest the image may be, 0 to 1, and ``margin`` the
+    clear space on every side of it, 0 to 0.5, both as a fraction of the
+    code's width without its padding.
     """
 
-    def __init__(self, native: Any) -> None:
-        self._native = native
+    _source: Any
+    max_size: float = 1.0
+    margin: float = 0.05
 
     @classmethod
-    def from_svg(cls, svg: str, alpha: bytes, width: int, height: int) -> CenterImage:
+    def from_image(
+        cls, image: Any, *, max_size: float = 1.0, margin: float = 0.05
+    ) -> CenterImage:
+        """A Pillow image, or a NumPy ``uint8`` array in the shapes
+        ``Scanner.scan`` takes. Its transparent pixels hide no modules."""
+        data, width, height, channels = _read_pixels(image)
+        if channels == 1:
+            rgba = bytearray(b"\xff" * (4 * len(data)))
+            rgba[0::4] = rgba[1::4] = rgba[2::4] = data
+            data = bytes(rgba)
+        return cls(_native.ImageSource.RGBA(data, width, height), max_size, margin)
+
+    @classmethod
+    def from_svg(
+        cls,
+        svg: str,
+        *,
+        alpha: bytes | None = None,
+        width: int | None = None,
+        height: int | None = None,
+        max_size: float = 1.0,
+        margin: float = 0.05,
+    ) -> CenterImage:
         """An image given as SVG markup, which is copied into the code.
 
-        ``alpha`` is the image's alpha channel at ``width`` by ``height``
-        pixels, one byte a pixel. The modules under its opaque pixels are
-        the ones the image hides.
+        It is rendered once to learn which modules its opaque parts hide.
+        That rendering has no fonts, so convert text to paths, or pass the
+        ``alpha`` channel of the image at ``width`` by ``height`` pixels
+        yourself, one byte a pixel.
         """
-        return cls(_call(_native.CenterImage.from_svg, svg, bytes(alpha), width, height))
+        channel = None
+        if alpha is not None:
+            if width is None or height is None:
+                raise InvalidArgumentError("an alpha channel needs its width and height")
+            channel = _native.AlphaChannel(alpha=bytes(alpha), width=width, height=height)
+        return cls(_native.ImageSource.SVG(svg, channel), max_size, margin)
 
     @classmethod
-    def from_url(cls, url: str, width: int, height: int, alpha: bytes | None = None) -> CenterImage:
-        """An image the code's SVG links to. Without ``alpha`` the whole
-        rectangle hides the modules under it."""
+    def from_url(
+        cls,
+        url: str,
+        width: int,
+        height: int,
+        *,
+        alpha: bytes | None = None,
+        max_size: float = 1.0,
+        margin: float = 0.05,
+    ) -> CenterImage:
+        """An image the code's SVG links to, ``width`` by ``height`` pixels.
+        Without ``alpha``, one byte a pixel, the whole rectangle hides the
+        modules under it. A PNG of the code leaves the image out unless it is
+        a data URL."""
         alpha = None if alpha is None else bytes(alpha)
-        return cls(_call(_native.CenterImage.from_url, url, width, height, alpha))
+        return cls(_native.ImageSource.URL(url, width, height, alpha), max_size, margin)
 
 
 class InputSegment:
@@ -229,8 +418,9 @@ class ShapeStyle:
 
     color: str | None = None
     """A hex color: ``#rgb``, ``#rrggbb`` or ``#rrggbbaa``."""
+    radius: float | None = None
+    """The radius of every corner without one of its own, in modules."""
     top_left_radius: float | None = None
-    """The corner radii, in modules."""
     top_right_radius: float | None = None
     bottom_right_radius: float | None = None
     bottom_left_radius: float | None = None
@@ -250,7 +440,7 @@ class Style:
     """How each part of a code is drawn: a base style and what to change in
     it."""
 
-    base: StyleBase = StyleBase.ROUNDED
+    base: _StyleBase = StyleBase.ROUNDED
     finder_outer: RotatingShapeStyle | None = None
     """The outer ring of the three finders."""
     finder_inner: RotatingShapeStyle | None = None
@@ -264,7 +454,7 @@ class Style:
     alignment_center_inner: ShapeStyle | None = None
     """The dot of the alignment pattern in the middle of the code."""
     modules: ShapeStyle | None = None
-    modules_neighbor_style: ModuleNeighborStyle | None = None
+    modules_neighbor_style: _ModuleNeighborStyle | None = None
     """How modules that touch are drawn."""
     background: ShapeStyle | None = None
     background_padding: float | None = None
@@ -286,68 +476,85 @@ class SvgOptions:
     black fill and no stroke."""
 
 
-def _native_record(record: Any) -> Any:
-    """The native record of the same name and fields as a dataclass here."""
+def _native_record(record: Any, **converted: Any) -> Any:
+    """The native record of the same name and fields as a dataclass here,
+    with the ``converted`` fields in place of its own."""
     values = {field.name: getattr(record, field.name) for field in fields(record)}
-    for name, value in values.items():
-        if isinstance(value, ShapeStyle):
-            values[name] = _native_record(value)
-    return getattr(_native, type(record).__name__)(**values)
+    return getattr(_native, type(record).__name__)(**{**values, **converted})
 
 
-def _options(
-    error_correction_level: ErrorCorrectionLevel,
-    auto_upgrade_error_correction_level: bool,
-    min_version: int,
-    mask_pattern: int | None,
-    auto_capitalize_domain: bool,
-    segmentation: Segmentation,
-    auto_eci: bool,
-    kanji_mode: KanjiMode,
+def _native_style(style: Style | _StyleBase) -> Any:
+    if not isinstance(style, Style):
+        style = Style(base=style)
+    converted: dict[str, Any] = {"base": _native_choice(StyleBase, style.base)}
+    if style.modules_neighbor_style is not None:
+        converted["modules_neighbor_style"] = _native_choice(
+            ModuleNeighborStyle, style.modules_neighbor_style
+        )
+    for field in fields(style):
+        part = getattr(style, field.name)
+        if isinstance(part, ShapeStyle):
+            converted[field.name] = _native.ShapeStyle(
+                color=part.color,
+                radius=part.radius,
+                top_left_radius=part.top_left_radius,
+                top_right_radius=part.top_right_radius,
+                bottom_right_radius=part.bottom_right_radius,
+                bottom_left_radius=part.bottom_left_radius,
+                rotate=part.rotate if isinstance(part, RotatingShapeStyle) else None,
+            )
+    return _native_record(style, **converted)
+
+
+def _native_options(
+    *,
+    min_error_correction_level: _ErrorCorrectionLevel,
+    segmentation: _Segmentation,
+    kanji_mode: _KanjiMode,
     fnc1: Fnc1 | None,
     structured_append: StructuredAppend | None,
-    style: Style,
+    style: Style | _StyleBase,
     svg: SvgOptions,
-    image: CenterImage | None,
-    max_image_size: float,
-    image_margin: float,
+    image: Any,
+    **unchanged: Any,
 ) -> Any:
     if fnc1 is not None:
         indicator = fnc1.application_indicator
         fnc1 = _native.Fnc1.GS1() if indicator is None else _native.Fnc1.AIM(indicator)
+    if image is not None:
+        if not isinstance(image, CenterImage):
+            image = CenterImage.from_image(image)
+        image = _native.CenterImage(
+            source=image._source, max_size=image.max_size, margin=image.margin
+        )
     return _native.QrOptions(
-        error_correction_level=error_correction_level,
-        auto_upgrade_error_correction_level=auto_upgrade_error_correction_level,
-        min_version=min_version,
-        mask_pattern=mask_pattern,
-        auto_capitalize_domain=auto_capitalize_domain,
-        segmentation=segmentation,
-        auto_eci=auto_eci,
-        kanji_mode=kanji_mode,
+        min_error_correction_level=_native_choice(
+            ErrorCorrectionLevel, min_error_correction_level
+        ),
+        segmentation=_native_choice(Segmentation, segmentation),
+        kanji_mode=_native_choice(KanjiMode, kanji_mode),
         fnc1=fnc1,
         structured_append=structured_append and _native_record(structured_append),
-        style=_native_record(style),
+        style=_native_style(style),
         svg=_native_record(svg),
-        image=None if image is None else image._native,
-        max_image_size=max_image_size,
-        image_margin=image_margin,
+        image=image,
+        **unchanged,
     )
 
 
-def _generate(native: Any, data: str | bytes | Iterable[InputSegment], *args: Any) -> Any:
-    """Calls the constructor of ``native`` that takes this kind of data."""
+def _native_data(data: str | bytes | Iterable[InputSegment]) -> Any:
     if isinstance(data, str):
-        return _call(native, data, *args)
+        return _native.QrData.TEXT(data)
     if isinstance(data, (bytes, bytearray, memoryview)):
-        return _call(native.from_bytes, bytes(data), *args)
-    return _call(native.from_segments, [segment._native for segment in data], *args)
+        return _native.QrData.BYTES(bytes(data))
+    return _native.QrData.SEGMENTS([segment._native for segment in data])
 
 
 @dataclass(frozen=True)
 class EncodedSegment:
     """One segment a message was encoded as."""
 
-    mode: EncodedSegmentMode
+    mode: SegmentMode
     text: str
     """The text of a data segment, the assignment number of an ECI, the
     application indicator of an AIM FNC1, or the position of a structured
@@ -357,61 +564,48 @@ class EncodedSegment:
     count."""
 
 
-@dataclass(frozen=True)
-class QrCodeDetails:
-    """How a generated code was encoded."""
-
-    segments: tuple[EncodedSegment, ...]
-    svg_size: float
-    """Width and height of the SVG in its own units, where a module is 1."""
-
-
 class QrCode:
     """One generated QR code.
 
     ``data`` is text, ``bytes`` to encode as they are, or a list of
-    ``InputSegment``. Take the result as ``svg``, ``png(size)`` or
-    ``matrix``.
+    ``InputSegment``. Take the result as ``svg``, ``png()`` or ``matrix``, or
+    write it to a file with ``save``. A notebook draws it by itself.
     """
 
     def __init__(
         self,
         data: str | bytes | Iterable[InputSegment],
         *,
-        error_correction_level: ErrorCorrectionLevel = ErrorCorrectionLevel.LOW,
+        min_error_correction_level: _ErrorCorrectionLevel = "low",
         auto_upgrade_error_correction_level: bool = True,
         min_version: int = 1,
         mask_pattern: int | None = None,
         auto_capitalize_domain: bool = True,
-        segmentation: Segmentation = Segmentation.OPTIMAL,
+        segmentation: _Segmentation = "optimal",
         auto_eci: bool = False,
-        kanji_mode: KanjiMode = KanjiMode.AUTO,
+        kanji_mode: _KanjiMode = "auto",
         fnc1: Fnc1 | None = None,
         structured_append: StructuredAppend | None = None,
-        style: Style = Style(),
+        style: Style | _StyleBase = "rounded",
         svg: SvgOptions = SvgOptions(),
-        image: CenterImage | None = None,
-        max_image_size: float = 1.0,
-        image_margin: float = 0.05,
+        image: CenterImage | Any | None = None,
     ) -> None:
-        options = _options(
-            error_correction_level,
-            auto_upgrade_error_correction_level,
-            min_version,
-            mask_pattern,
-            auto_capitalize_domain,
-            segmentation,
-            auto_eci,
-            kanji_mode,
-            fnc1,
-            structured_append,
-            style,
-            svg,
-            image,
-            max_image_size,
-            image_margin,
+        options = _native_options(
+            min_error_correction_level=min_error_correction_level,
+            auto_upgrade_error_correction_level=auto_upgrade_error_correction_level,
+            min_version=min_version,
+            mask_pattern=mask_pattern,
+            auto_capitalize_domain=auto_capitalize_domain,
+            segmentation=segmentation,
+            auto_eci=auto_eci,
+            kanji_mode=kanji_mode,
+            fnc1=fnc1,
+            structured_append=structured_append,
+            style=style,
+            svg=svg,
+            image=image,
         )
-        self._native = _generate(_native.QrCode, data, options)
+        self._native = _call(_native.generate_qr_code, _native_data(data), options)
 
     @classmethod
     def _wrap(cls, native: Any) -> QrCode:
@@ -422,47 +616,66 @@ class QrCode:
     @property
     def svg(self) -> str:
         """The code as an SVG document in which one module is one unit."""
-        return self._native.svg()
+        return self._native.svg
 
-    def png(self, size: int) -> bytes:
-        """The code as a PNG of ``size`` by ``size`` pixels."""
-        return _call(self._native.png, size)
+    @property
+    def svg_size(self) -> float:
+        """Width and height of the SVG in its own units, where a module is
+        1."""
+        return self._native.svg_size
+
+    def png(self, size: int = 512) -> bytes:
+        """The code as a PNG of ``size`` by ``size`` pixels, 1 to 16384."""
+        return _call(_native.svg_to_png, self.svg, size)
+
+    def save(self, path: str | os.PathLike[str], *, size: int = 512) -> None:
+        """Writes the code to a ``.png`` file of ``size`` by ``size`` pixels,
+        or to an ``.svg`` file."""
+        path = Path(path)
+        suffix = path.suffix.lower()
+        if suffix == ".svg":
+            path.write_text(self.svg, encoding="utf-8")
+        elif suffix == ".png":
+            path.write_bytes(self.png(size))
+        else:
+            raise InvalidArgumentError(f"cannot save a code as {path.name!r}: use .png or .svg")
+
+    def _repr_svg_(self) -> str:
+        return self.svg
 
     @property
     def matrix(self) -> BitMatrix:
         """The code as plain modules, without the styling, the padding or
         the image."""
-        return _matrix(self._native.modules())
+        return _matrix(self._native.matrix)
 
     @property
     def version(self) -> int:
         """The symbol version, 1 to 40."""
-        return self._native.version()
+        return self._native.version
 
     @property
     def error_correction_level(self) -> ErrorCorrectionLevel:
         """The level the code ended up with, which is higher than the one
         asked for when the version had room to spare."""
-        return self._native.error_correction_level()
+        return ErrorCorrectionLevel[self._native.error_correction_level.name]
 
     @property
     def mask_pattern(self) -> int:
         """The mask pattern, 0 to 7."""
-        return self._native.mask_pattern()
+        return self._native.mask_pattern
 
     @property
-    def details(self) -> QrCodeDetails:
-        """How the message was encoded, for showing or checking it."""
-        native = self._native.details()
-        segments = tuple(
-            EncodedSegment(segment.mode, segment.text, segment.bit_count)
-            for segment in native.segments
+    def segments(self) -> tuple[EncodedSegment, ...]:
+        """The segments the message was encoded as, in order."""
+        return tuple(
+            EncodedSegment(SegmentMode[segment.mode.name], segment.text, segment.bit_count)
+            for segment in self._native.segments
         )
-        return QrCodeDetails(segments, native.svg_size)
 
     def __repr__(self) -> str:
-        level = self.error_correction_level.name
-        return f"QrCode(version={self.version}, error_correction_level={level})"
+        level = self.error_correction_level.value
+        return f"QrCode(version={self.version}, error_correction_level={level!r})"
 
 
 class QrCodeSequence(Sequence[QrCode]):
@@ -478,41 +691,37 @@ class QrCodeSequence(Sequence[QrCode]):
         data: str | bytes | Iterable[InputSegment],
         count: int,
         *,
-        error_correction_level: ErrorCorrectionLevel = ErrorCorrectionLevel.LOW,
+        min_error_correction_level: _ErrorCorrectionLevel = "low",
         auto_upgrade_error_correction_level: bool = True,
         min_version: int = 1,
         mask_pattern: int | None = None,
         auto_capitalize_domain: bool = True,
-        segmentation: Segmentation = Segmentation.OPTIMAL,
+        segmentation: _Segmentation = "optimal",
         auto_eci: bool = False,
-        kanji_mode: KanjiMode = KanjiMode.AUTO,
+        kanji_mode: _KanjiMode = "auto",
         fnc1: Fnc1 | None = None,
-        style: Style = Style(),
+        style: Style | _StyleBase = "rounded",
         svg: SvgOptions = SvgOptions(),
-        image: CenterImage | None = None,
-        max_image_size: float = 1.0,
-        image_margin: float = 0.05,
+        image: CenterImage | Any | None = None,
     ) -> None:
-        options = _options(
-            error_correction_level,
-            auto_upgrade_error_correction_level,
-            min_version,
-            mask_pattern,
-            auto_capitalize_domain,
-            segmentation,
-            auto_eci,
-            kanji_mode,
-            fnc1,
-            None,
-            style,
-            svg,
-            image,
-            max_image_size,
-            image_margin,
+        options = _native_options(
+            min_error_correction_level=min_error_correction_level,
+            auto_upgrade_error_correction_level=auto_upgrade_error_correction_level,
+            min_version=min_version,
+            mask_pattern=mask_pattern,
+            auto_capitalize_domain=auto_capitalize_domain,
+            segmentation=segmentation,
+            auto_eci=auto_eci,
+            kanji_mode=kanji_mode,
+            fnc1=fnc1,
+            structured_append=None,
+            style=style,
+            svg=svg,
+            image=image,
         )
-        native = _generate(_native.QrCodeSequence, data, count, options)
-        self._codes = tuple(QrCode._wrap(symbol) for symbol in native.symbols())
-        self._parity: int = native.parity()
+        native = _call(_native.generate_qr_code_sequence, _native_data(data), count, options)
+        self._codes = tuple(QrCode._wrap(code) for code in native.codes)
+        self._parity: int = native.parity
 
     @property
     def parity(self) -> int:
@@ -536,6 +745,16 @@ class Point(NamedTuple):
 
     x: float
     y: float
+
+
+class Corners(NamedTuple):
+    """The corners of a code in the scanned image, as the code itself is
+    oriented."""
+
+    top_left: Point
+    top_right: Point
+    bottom_right: Point
+    bottom_left: Point
 
 
 @dataclass(frozen=True)
@@ -582,7 +801,6 @@ class ScannedSegment:
 class ModuleRole(enum.Enum):
     """What a module of a code is for."""
 
-    UNSET = 0
     FINDER = 1
     TIMING = 2
     ALIGNMENT = 3
@@ -632,9 +850,7 @@ class ScannedCode:
     converted."""
     bytes: bytes
     """The message as the bytes the code holds, before any conversion."""
-    corners: tuple[Point, Point, Point, Point]
-    """Top left, top right, bottom right and bottom left, as the code itself
-    is oriented."""
+    corners: Corners
     version: int
     mask_pattern: int
     error_correction_level: ErrorCorrectionLevel
@@ -648,20 +864,31 @@ class ScannedCode:
 
 def _scanned(native: Any) -> ScannedCode:
     part, fnc1, details = native.structured_append, native.fnc1, native.details
+    corners = native.corners
     return ScannedCode(
         text=native.text,
         bytes=native.bytes,
-        corners=tuple(Point(corner.x, corner.y) for corner in native.corners),  # type: ignore[arg-type]
+        corners=Corners(
+            *(
+                Point(corner.x, corner.y)
+                for corner in (
+                    corners.top_left,
+                    corners.top_right,
+                    corners.bottom_right,
+                    corners.bottom_left,
+                )
+            )
+        ),
         version=native.version,
-        mask_pattern=native.mask,
-        error_correction_level=native.error_correction_level,
+        mask_pattern=native.mask_pattern,
+        error_correction_level=ErrorCorrectionLevel[native.error_correction_level.name],
         structured_append=part and StructuredAppend(part.index, part.total, part.parity),
         fnc1=fnc1 and Fnc1(fnc1.application_indicator if fnc1.is_aim() else None),
         details=details
         and ScanDetails(
             segments=tuple(
                 ScannedSegment(
-                    segment.mode,
+                    SegmentMode[segment.mode.name],
                     segment.text,
                     segment.start_bit,
                     segment.end_bit,
@@ -670,8 +897,8 @@ def _scanned(native: Any) -> ScannedCode:
                 )
                 for segment in details.segments
             ),
-            matrix=_matrix(details.modules),
-            _roles=tuple(details.module_roles),
+            matrix=_matrix(details.matrix),
+            _roles=tuple(details.roles),
         ),
     )
 
@@ -774,62 +1001,47 @@ class Scanner:
         self._native = _call(_native.Scanner)
 
     def scan(
-        self, image: Any, *, effort: Effort = Effort.HIGH, details: bool = False
+        self, image: Any, *, effort: _Effort = "high", details: bool = False
     ) -> list[ScannedCode]:
         """Scans a Pillow image or a NumPy ``uint8`` array shaped
         ``(height, width)`` for grayscale, ``(height, width, 3)`` for RGB or
-        ``(height, width, 4)`` for RGBA."""
-        if hasattr(image, "convert") and hasattr(image, "tobytes"):
-            if image.mode != "L":
-                image = image.convert("RGBA")
-            width, height = image.size
-            scan = self.scan_gray if image.mode == "L" else self.scan_rgba
-            return scan(image.tobytes(), width, height, effort=effort, details=details)
+        ``(height, width, 4)`` for RGBA.
 
-        shape = getattr(image, "shape", None)
-        if shape is None or not hasattr(image, "tobytes"):
-            raise TypeError(f"cannot scan a {type(image).__name__}: pass an image or an array")
-        if str(image.dtype) != "uint8":
-            raise InvalidArgumentError(f"the array must hold uint8 values, not {image.dtype}")
-        if len(shape) == 3 and shape[2] == 3:
-            import numpy
-
-            opaque = numpy.full((shape[0], shape[1], 1), 255, dtype=numpy.uint8)
-            image, shape = numpy.concatenate((image, opaque), axis=2), (shape[0], shape[1], 4)
-        if len(shape) == 2:
-            return self.scan_gray(image.tobytes(), shape[1], shape[0], effort=effort, details=details)
-        if len(shape) == 3 and shape[2] == 4:
-            return self.scan_rgba(image.tobytes(), shape[1], shape[0], effort=effort, details=details)
-        raise InvalidArgumentError(f"cannot scan an array shaped {tuple(shape)}")
+        OpenCV gives its arrays in BGR order, so convert them first with
+        ``cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)``.
+        """
+        data, width, height, channels = _read_pixels(image)
+        scan = self.scan_gray if channels == 1 else self.scan_rgba
+        return scan(data, width, height, effort=effort, details=details)
 
     def scan_rgba(
         self,
-        pixels: bytes,
+        pixels: bytes | bytearray | memoryview,
         width: int,
         height: int,
         *,
-        effort: Effort = Effort.HIGH,
+        effort: _Effort = "high",
         details: bool = False,
     ) -> list[ScannedCode]:
         """Scans pixels of 4 bytes each: red, green, blue, then alpha, which
         is ignored. Rows are packed one after another."""
-        options = _native.ScanOptions(effort=effort, details=details)
+        options = _native.ScanOptions(effort=_native_choice(Effort, effort), details=details)
         codes = _call(self._native.scan_rgba, bytes(pixels), width, height, options)
         return [_scanned(code) for code in codes]
 
     def scan_gray(
         self,
-        pixels: bytes,
+        pixels: bytes | bytearray | memoryview,
         width: int,
         height: int,
         *,
         row_stride: int | None = None,
-        effort: Effort = Effort.HIGH,
+        effort: _Effort = "high",
         details: bool = False,
     ) -> list[ScannedCode]:
         """Scans pixels of 1 byte each. Each row starts ``row_stride`` bytes
         after the one before it, which is ``width`` unless rows are padded."""
-        options = _native.ScanOptions(effort=effort, details=details)
+        options = _native.ScanOptions(effort=_native_choice(Effort, effort), details=details)
         stride = width if row_stride is None else row_stride
         codes = _call(self._native.scan_gray, bytes(pixels), width, height, stride, options)
         return [_scanned(code) for code in codes]

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-
 import struct
 import zlib
+from pathlib import Path
 
 import pytest
 
@@ -107,9 +107,10 @@ def test_text_round_trips_through_rgba(scanner: oqr.Scanner) -> None:
     code = codes[0]
     assert code.text == "hello from python"
     assert code.bytes == b"hello from python"
-    assert len(code.corners) == 4
-    x, y = code.corners[0]
-    assert 0 < x < width and 0 < y < height
+    corners = code.corners
+    assert 0 < corners.top_left.x < corners.top_right.x < width
+    assert 0 < corners.top_right.y < corners.bottom_right.y < height
+    assert corners == (corners.top_left, corners.top_right, corners.bottom_right, corners.bottom_left)
     assert code.version == qr_code.version
     assert code.mask_pattern == qr_code.mask_pattern
     assert code.error_correction_level == qr_code.error_correction_level
@@ -121,7 +122,7 @@ def test_text_round_trips_through_rgba(scanner: oqr.Scanner) -> None:
 def test_options(scanner: oqr.Scanner) -> None:
     qr_code = oqr.QrCode(
         "https://example.com/menu",
-        error_correction_level=oqr.ErrorCorrectionLevel.HIGH,
+        min_error_correction_level="high",
         auto_upgrade_error_correction_level=False,
         min_version=5,
         mask_pattern=3,
@@ -129,12 +130,13 @@ def test_options(scanner: oqr.Scanner) -> None:
         style=oqr.Style(background_padding=4),
     )
     assert qr_code.version == 5
-    assert qr_code.error_correction_level == oqr.ErrorCorrectionLevel.HIGH
+    assert qr_code.error_correction_level is oqr.ErrorCorrectionLevel.HIGH
+    assert qr_code.error_correction_level == "high"
     assert qr_code.mask_pattern == 3
 
     pixels, width, height = decode_rgba_png(qr_code.png(600))
     assert scanner.scan_rgba(pixels, width, height)[0].text == "https://example.com/menu"
-    for effort in oqr.Effort:
+    for effort in (*oqr.Effort, "low"):
         codes = scanner.scan_rgba(pixels, width, height, effort=effort)
         assert codes[0].text == "https://example.com/menu"
 
@@ -179,36 +181,66 @@ def test_every_option() -> None:
     )
     qr_code = oqr.QrCode(
         [oqr.InputSegment.numeric("0123456789"), oqr.InputSegment.byte(b"hi")],
-        error_correction_level=oqr.ErrorCorrectionLevel.QUARTILE,
+        min_error_correction_level=oqr.ErrorCorrectionLevel.QUARTILE,
         auto_upgrade_error_correction_level=False,
         style=blue,
     )
     assert qr_code.error_correction_level == oqr.ErrorCorrectionLevel.QUARTILE
-    assert [segment.mode for segment in qr_code.details.segments] == [
-        oqr.EncodedSegmentMode.NUMERIC,
-        oqr.EncodedSegmentMode.BYTE,
+    assert [segment.mode for segment in qr_code.segments] == [
+        oqr.SegmentMode.NUMERIC,
+        oqr.SegmentMode.BYTE,
     ]
-    assert qr_code.details.svg_size == 21 + 2 * 2
+    assert qr_code.svg_size == 21 + 2 * 2
     assert "1d4ed8" in qr_code.svg
 
     part = oqr.QrCode("hello", structured_append=oqr.StructuredAppend(1, 3, 9))
-    assert part.details.segments[0].mode == oqr.EncodedSegmentMode.STRUCTURED_APPEND
+    assert part.segments[0].mode == oqr.SegmentMode.STRUCTURED_APPEND
     uniform = oqr.QrCode("0123456789 hello", segmentation=oqr.Segmentation.UNIFORM)
-    assert len(uniform.details.segments) == 1
+    assert len(uniform.segments) == 1
     korean = "안녕하세요세계서울부산대구인천광주대전울산"
     eci = oqr.QrCode(korean, auto_eci=True)
-    assert eci.details.segments[0].mode == oqr.EncodedSegmentMode.ECI
+    assert eci.segments[0].mode == oqr.SegmentMode.ECI
     assert eci.version < oqr.QrCode(korean).version
     kana = "\u30b3\u30f3\u30cb\u30c1\u30cf"
-    modes = [segment.mode for segment in oqr.QrCode(kana).details.segments]
-    assert modes == [oqr.EncodedSegmentMode.KANJI]
+    modes = [segment.mode for segment in oqr.QrCode(kana).segments]
+    assert modes == [oqr.SegmentMode.KANJI]
     never = oqr.QrCode(kana, kanji_mode=oqr.KanjiMode.NEVER)
-    assert never.details.segments[0].mode == oqr.EncodedSegmentMode.BYTE
+    assert never.segments[0].mode == oqr.SegmentMode.BYTE
     overlaid = oqr.QrCode("hello", svg=oqr.SvgOptions(with_overlay=True))
     assert len(overlaid.svg) > len(oqr.QrCode("hello").svg)
 
+    square = oqr.QrCode("hello", style="square").svg
+    assert square == oqr.QrCode("hello", style=oqr.Style(base="square")).svg
+    assert square != oqr.QrCode("hello").svg
+    joined = oqr.QrCode("hello", style=oqr.Style(modules_neighbor_style="combined-flat"))
+    assert joined.svg != oqr.QrCode("hello").svg
+
+    def rounded(**radii: float) -> str:
+        return oqr.QrCode("hello", style=oqr.Style(modules=oqr.ShapeStyle(**radii))).svg
+
+    corners = ("top_left", "top_right", "bottom_right", "bottom_left")
+    assert rounded(radius=0.3) == rounded(**{f"{corner}_radius": 0.3 for corner in corners})
+    assert rounded(radius=0.3, top_left_radius=0) != rounded(radius=0.3)
+
     with pytest.raises(oqr.InvalidArgumentError):
         oqr.QrCode("hello", style=oqr.Style(modules=oqr.ShapeStyle(color="blue")))
+    with pytest.raises(ValueError, match="'wavy' is not a valid StyleBase: use one of 'rounded'"):
+        oqr.QrCode("hello", style="wavy")  # type: ignore[arg-type]
+
+
+def test_files(tmp_path: Path) -> None:
+    qr_code = oqr.QrCode("hello")
+    qr_code.save(tmp_path / "code.png")
+    assert (tmp_path / "code.png").read_bytes() == qr_code.png() == qr_code.png(512)
+    qr_code.save(str(tmp_path / "small.PNG"), size=64)
+    assert decode_rgba_png((tmp_path / "small.PNG").read_bytes())[1:] == (64, 64)
+    qr_code.save(tmp_path / "code.svg")
+    assert (tmp_path / "code.svg").read_text("utf-8") == qr_code.svg == qr_code._repr_svg_()
+    with pytest.raises(ValueError):
+        qr_code.save(tmp_path / "code.jpg")
+    for size in (-1, 0, 16385, 2**40):
+        with pytest.raises(oqr.InvalidArgumentError):
+            qr_code.png(size)
 
 
 def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
@@ -256,17 +288,16 @@ def test_sequence_round_trips(scanner: oqr.Scanner) -> None:
         oqr.QrCodeSequence("hello", 6)
 
 
-def test_generated_details() -> None:
+def test_segments() -> None:
     qr_code = oqr.QrCode("0123456789012345 hello")
-    details = qr_code.details
-    assert [segment.mode for segment in details.segments] == [
-        oqr.EncodedSegmentMode.NUMERIC,
-        oqr.EncodedSegmentMode.BYTE,
+    assert [segment.mode for segment in qr_code.segments] == [
+        oqr.SegmentMode.NUMERIC,
+        oqr.SegmentMode.BYTE,
     ]
-    assert details.segments[0] == oqr.EncodedSegment(
-        oqr.EncodedSegmentMode.NUMERIC, "0123456789012345", 68
+    assert qr_code.segments[0] == oqr.EncodedSegment(
+        oqr.SegmentMode.NUMERIC, "0123456789012345", 68
     )
-    assert details.svg_size == qr_code.matrix.size + 3
+    assert qr_code.svg_size == qr_code.matrix.size + 3
 
 
 def test_scan_details(scanner: oqr.Scanner) -> None:
@@ -281,7 +312,7 @@ def test_scan_details(scanner: oqr.Scanner) -> None:
     details = code.details
     assert details is not None
     assert [segment.mode for segment in details.segments] == [
-        oqr.SegmentMode.FNC1_FIRST_POSITION,
+        oqr.SegmentMode.FNC1,
         oqr.SegmentMode.NUMERIC,
         oqr.SegmentMode.BYTE,
     ]
@@ -310,24 +341,49 @@ LOGO_SVG = (
 
 
 def test_center_image(scanner: oqr.Scanner) -> None:
-    logo = oqr.CenterImage.from_svg(LOGO_SVG, bytes([255]) * 1600, 40, 40)
     text = "https://example.com/a-menu-with-a-logo-in-the-middle"
-    high = oqr.ErrorCorrectionLevel.HIGH
-    qr_code = oqr.QrCode(text, error_correction_level=high, auto_capitalize_domain=False, image=logo)
-    assert "1d4ed8" in qr_code.svg
-    pixels, width, height = decode_rgba_png(qr_code.png(600))
-    assert scanner.scan_rgba(pixels, width, height)[0].text == text
 
-    linked = oqr.CenterImage.from_url("https://example.com/logo.png", 40, 40)
-    with_link = oqr.QrCode(text, error_correction_level=high, image=linked)
-    assert "https://example.com/logo.png" in with_link.svg
+    def svg_with(image: object) -> str:
+        qr_code = oqr.QrCode(
+            text, min_error_correction_level="high", auto_capitalize_domain=False, image=image
+        )
+        pixels, width, height = decode_rgba_png(qr_code.png(600))
+        assert scanner.scan_rgba(pixels, width, height)[0].text == text
+        return qr_code.svg
+
+    assert "1d4ed8" in svg_with(oqr.CenterImage.from_svg(LOGO_SVG))
+    opaque = bytes([255]) * 1600
+    assert "1d4ed8" in svg_with(
+        oqr.CenterImage.from_svg(LOGO_SVG, alpha=opaque, width=40, height=40)
+    )
+    small = svg_with(oqr.CenterImage.from_svg(LOGO_SVG, max_size=0.1, margin=0))
+    assert small != svg_with(oqr.CenterImage.from_svg(LOGO_SVG))
+    link = "https://example.com/logo.png"
+    assert link in svg_with(oqr.CenterImage.from_url(link, 40, 40))
+
+    for image in (
+        oqr.CenterImage.from_svg(LOGO_SVG, alpha=bytes(10), width=40, height=40),
+        oqr.CenterImage.from_svg("not an svg"),
+        oqr.CenterImage.from_svg(LOGO_SVG, margin=2),
+        oqr.CenterImage.from_url(link, 40, 70_000),
+    ):
+        with pytest.raises(oqr.InvalidArgumentError):
+            svg_with(image)
     with pytest.raises(oqr.InvalidArgumentError):
-        oqr.CenterImage.from_svg(LOGO_SVG, bytes(10), 40, 40)
+        oqr.CenterImage.from_svg(LOGO_SVG, alpha=opaque)
+
+    pillow = pytest.importorskip("PIL.Image")
+    for mode in ("RGBA", "RGB", "L", "P"):
+        logo = pillow.new("RGB", (40, 40), "navy").convert(mode)
+        assert "data:image/png;base64," in svg_with(logo)
+        assert svg_with(oqr.CenterImage.from_image(logo)) == svg_with(logo)
 
 
 def test_errors(scanner: oqr.Scanner) -> None:
     with pytest.raises(oqr.InvalidArgumentError):
         oqr.QrCode("hi", min_version=41)
+    with pytest.raises(oqr.InvalidArgumentError):
+        oqr.QrCode("hi", mask_pattern=-1)
     with pytest.raises(oqr.GenerateError):
         oqr.QrCode(bytes(3000))
     with pytest.raises(oqr.InvalidArgumentError):
