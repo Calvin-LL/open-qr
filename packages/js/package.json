@@ -1,6 +1,6 @@
 {
   "name": "open-qr",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "QR code generator and scanner in WebAssembly: the smallest code for your data, styled SVG and PNG output, and a camera-grade reader",
   "keywords": [
     "qr",

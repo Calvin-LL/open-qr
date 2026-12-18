@@ -85,7 +85,6 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           npm ci
-          cp ../../README.md README.md
           npm publish --provenance --access public
 
   wheels:

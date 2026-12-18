@@ -1547,7 +1547,7 @@ checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
 name = "open-qr"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "base64",
  "bitmask-enum",
@@ -1604,7 +1604,7 @@ dependencies = [
 
 [[package]]
 name = "open-qr-uniffi"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "open-qr",
  "thiserror 2.0.21",
@@ -1613,7 +1613,7 @@ dependencies = [
 
 [[package]]
 name = "open-qr-wasm"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "js-sys",
  "open-qr",

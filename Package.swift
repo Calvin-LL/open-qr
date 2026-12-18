@@ -9,7 +9,7 @@ let ffi: Target =
     ? .binaryTarget(name: "OpenQRFFI", path: "packages/swift/OpenQRFFI.xcframework")
     : .binaryTarget(
         name: "OpenQRFFI",
-        url: "https://github.com/Calvin-LL/open-qr/releases/download/v0.1.0/OpenQRFFI.xcframework.zip",
+        url: "https://github.com/Calvin-LL/open-qr/releases/download/v0.0.1/OpenQRFFI.xcframework.zip",
         // The release workflow writes the checksum of the uploaded zip here.
         checksum: "0000000000000000000000000000000000000000000000000000000000000000"
     )

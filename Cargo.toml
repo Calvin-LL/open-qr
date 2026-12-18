@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/open-qr", "bindings/wasm", "bindings/uniffi", "benchmarks/generator/rust", "benchmarks/scanner/native/rust"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.0.1"
 authors = ["Calvin Liang <me@calvin.sh>"]
 edition = "2024"
 rust-version = "1.87"
@@ -12,7 +12,7 @@ repository = "https://github.com/Calvin-LL/open-qr"
 homepage = "https://github.com/Calvin-LL/open-qr"
 
 [workspace.dependencies]
-open-qr = { path = "crates/open-qr", version = "0.1.0", default-features = false }
+open-qr = { path = "crates/open-qr", version = "0.0.1", default-features = false }
 
 [profile.release]
 lto = "fat"

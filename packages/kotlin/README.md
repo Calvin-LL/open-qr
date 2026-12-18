@@ -2,11 +2,11 @@
 
 The Kotlin bindings for [Open QR](https://github.com/Calvin-LL/open-qr) generate QR codes as SVG, PNG or a bit matrix and scan camera frames on Android.
 
-Before the first release, [build from source](#development). For released versions, add the Maven Central dependency.
+Add the Open QR dependency from Maven Central.
 
 ```kotlin
 dependencies {
-    implementation("sh.calvin.openqr:open-qr:0.1.0")
+    implementation("sh.calvin.openqr:open-qr:0.0.1")
 }
 ```
 

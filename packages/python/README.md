@@ -2,7 +2,7 @@
 
 The Python 3.9+ bindings for [Open QR](https://github.com/Calvin-LL/open-qr) generate QR codes as SVG, PNG or a bit matrix and scan raw RGBA or grayscale pixels.
 
-Before the first release, [build from source](#development). For released versions, install the package from PyPI with pip.
+Install Open QR from PyPI as `oqr`.
 
 ```sh
 pip install oqr

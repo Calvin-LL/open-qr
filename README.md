@@ -2,7 +2,7 @@
 
 The best QR code library for Rust, JavaScript, Python, Kotlin and Swift.
 
-See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
+See it in action in [Control Freak’s QR Code Generator](https://calvin.sh/tools/qr/).
 
 <p align="center">
   <img src="docs/images/star.svg" width="23%" alt="Purple QR code with a star">
@@ -29,8 +29,8 @@ See in it action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 | Rust                       | [`open-qr`](crates/open-qr/)                            | `cargo add open-qr`                                                    |
 | JavaScript and TypeScript  | [`open-qr`](packages/js/)                               | `npm install open-qr`                                                  |
 | Python 3.9+                | [`oqr`](packages/python/README.md)                      | `pip install oqr`                                                      |
-| Kotlin (Android 7.0+)      | [`sh.calvin.openqr:open-qr`](packages/kotlin/README.md) | `implementation("sh.calvin.openqr:open-qr:0.1.0")`                     |
-| Swift (iOS 13+, macOS 11+) | [`OpenQR`](Package.swift)                               | `.package(url: "https://github.com/Calvin-LL/open-qr", from: "0.1.0")` |
+| Kotlin (Android 7.0+)      | [`sh.calvin.openqr:open-qr`](packages/kotlin/README.md) | `implementation("sh.calvin.openqr:open-qr:0.0.1")`                     |
+| Swift (iOS 13+, macOS 11+) | [`OpenQR`](Package.swift)                               | Local build only. See [Building from source](#building-from-source).    |
 
 ## Scanning QR codes
 
@@ -348,7 +348,7 @@ All four features below are enabled by default. Remove `generate` for a scanner-
 
 ```toml
 [dependencies.open-qr]
-version = "0.1"
+version = "0.0.1"
 default-features = false
 features = [
     "generate",    # Generate QR codes as SVG, PNG or a BitMatrix
