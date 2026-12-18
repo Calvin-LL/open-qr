@@ -10,6 +10,10 @@ on:
         description: Version to release, without the v (for example 0.2.0)
         required: true
         type: string
+      python_only:
+        description: Publish Python wheels from the selected commit without making a Swift release or tag
+        type: boolean
+        default: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -18,6 +22,7 @@ jobs:
   # The Swift package pins the XCFramework by checksum, so the framework is
   # built first and its checksum committed before the tag is made.
   tag:
+    if: ${{ !inputs.python_only }}
     runs-on: macos-15
     permissions:
       contents: write
@@ -89,7 +94,9 @@ jobs:
 
   wheels:
     needs: tag
+    if: ${{ !cancelled() && (inputs.python_only || needs.tag.result == 'success') }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-24.04, target: x86_64, manylinux: auto }
@@ -101,23 +108,29 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: v${{ inputs.version }}
-      - name: Include the license and attribution in the wheel
+          ref: ${{ inputs.python_only && github.sha || format('v{0}', inputs.version) }}
+      - name: Check the release version and include the license and attribution
         shell: bash
-        run: cp LICENSE NOTICE packages/python/
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          grep -Fx "version = \"$VERSION\"" Cargo.toml
+          cp LICENSE NOTICE packages/python/
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: packages/python
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux }}
-          args: --release --out dist
+          args: --release --locked --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.os }}-${{ matrix.target }}
-          path: packages/python/dist
+          path: packages/python/dist/*.whl
+          if-no-files-found: error
 
   pypi:
     needs: wheels
+    if: ${{ !cancelled() && needs.wheels.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
