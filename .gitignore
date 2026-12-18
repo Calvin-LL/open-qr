@@ -7,6 +7,9 @@ dist/
 pkg/
 packages/js/LICENSE
 packages/js/NOTICE
+/packages/python/LICENSE
+/packages/python/NOTICE
+/packages/kotlin/src/main/resources/META-INF/open-qr/
 
 # Bindings: built native libraries and build output
 /packages/swift/*.xcframework

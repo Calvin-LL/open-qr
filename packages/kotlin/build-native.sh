@@ -46,6 +46,10 @@ RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384" \
     cargo ndk "${ndk_targets[@]}" --platform "$platform" --output-dir "$here/src/main/jniLibs" \
     build -p open-qr-uniffi --lib --release
 
+notices="$here/src/main/resources/META-INF/open-qr"
+mkdir -p "$notices"
+cp LICENSE NOTICE "$notices/"
+
 # The bindings are the same for every ABI, so any one library will do.
 generated="$(mktemp -d)"
 trap 'rm -rf "$generated"' EXIT

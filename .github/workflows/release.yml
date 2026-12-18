@@ -102,6 +102,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: v${{ inputs.version }}
+      - name: Include the license and attribution in the wheel
+        shell: bash
+        run: cp LICENSE NOTICE packages/python/
       - uses: PyO3/maturin-action@v1
         with:
           working-directory: packages/python
