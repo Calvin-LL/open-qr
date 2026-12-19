@@ -1,8 +1,8 @@
 # Open QR for Rust
 
-Generate QR codes as SVG, PNG or a matrix of modules. Scan codes from grayscale
-or RGBA pixels. The scanner includes its detection and super-resolution models
-and runs offline.
+[Open QR](https://github.com/Calvin-LL/open-qr) generates QR codes as SVG, PNG
+or a matrix of modules and scans codes from grayscale or RGBA pixels.
+The scanner includes its detection and super-resolution models and runs offline.
 
 ```sh
 cargo add open-qr

@@ -1,10 +1,13 @@
 # Open QR for JavaScript and TypeScript
 
-Generate and scan QR codes in browsers and Node.js 20 or later. The generator
-and scanner have separate WebAssembly binaries. Import the one you need.
+[Open QR](https://github.com/Calvin-LL/open-qr) generates and scans QR codes in
+browsers and Node.js 20 or later. The generator and scanner have separate
+WebAssembly binaries. Import the one you need.
+
+## Installation
 
 ```sh
-npm install oqr
+npm install https://github.com/Calvin-LL/open-qr/releases/download/v0.0.1/oqr-0.0.1.tgz
 ```
 
 ## Generate an SVG or PNG
