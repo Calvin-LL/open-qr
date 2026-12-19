@@ -7,8 +7,11 @@ WebAssembly binaries. Import the one you need.
 ## Installation
 
 ```sh
-npm install https://github.com/Calvin-LL/open-qr/releases/download/v0.0.1/oqr-0.0.1.tgz
+curl -fLsSO https://github.com/Calvin-LL/open-qr/releases/download/v0.0.1/oqr-0.0.1.tgz
+npm install ./oqr-0.0.1.tgz
 ```
+
+Keep the archive in your project. npm records its local path in `package.json`.
 
 ## Generate an SVG or PNG
 
