@@ -36,7 +36,7 @@ See it in action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 
 ## Scanner benchmark
 
-We tested 21 scanners on 3,059 labeled images. At High effort, Open QR recovered **2,485 of 3,059 labeled images (81.2%)**.
+We tested 21 scanners on 3,059 labeled images. At High effort, Open QR scanned **2,485 of 3,059 labeled images (81.2%)**.
 ![Accuracy versus mean scan time. The Pareto frontier connects rxing, ZXing-C++, qr and the Low, Medium and High effort settings of Open QR.](benchmarks/scanner/frontier.svg)
 | Decoder | Total (3,059) | Accuracy | Mean ms | Distortions (240) | Large codes (40) | Camera artifacts (78) | Styled (144) | Photos (4) | ZXing set (55) | EU COVID certificates (488) | OpenCV (70) | Barcelona (1,872) | Web QR (68) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -75,234 +75,62 @@ We tested 21 scanners on 3,059 labeled images. At High effort, Open QR recovered
 
 You can change the effort on each call without reloading the scanner.
 
-| Effort           | When to use it                                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `High` (default) | Maximum recall across all recovery passes, including empty-frame full-frame sweeps and per-channel RGB re-scans.                                                                                      |
-| `Medium`         | Near-maximum recall at roughly half the mean latency, skipping empty-frame full-frame sweeps and per-channel RGB re-scans.                                                                            |
-| `Low`            | Fast mode for live camera streams and bulk scanning: runs the neural detector with a single fast binarizer and subpixel grayscale resampling, skipping super-resolution and heavy geometric recovery. |
+| Effort           | Neural detection | Subpixel grayscale sampling | Binarizers | Super-resolution | Curved or tilted code recovery | Two-finder recovery | Mask decoded codes | Full-frame retry | Single-channel RGB retry |
+| ---------------- | :--------------: | :-------------------------: | :--------: | :--------------: | :----------------------------: | :-----------------: | :----------------: | :--------------: | :----------------------: |
+| `High` (default) |        ✅        |             ✅              |     4      |        ✅        |               ✅               |         ✅          |         ✅         |        ✅        |            ✅            |
+| `Medium`         |        ✅        |             ✅              |     4      |        ✅        |               ✅               |         ✅          |         ✅         |        ❌        |            ❌            |
+| `Low`            |        ✅        |             ✅              |     1      |        ❌        |               ❌               |         ❌          |         ❌         |        ❌        |            ❌            |
 
 ## How the scanner works
 
-A neural detector locates candidate regions, and a super-resolution network can enlarge small codes. If the detector misses a code, the decoder can retry on the full frame. It handles perspective, curved surfaces and mirrored codes. The scanner removes duplicate detections.
+A neural detector locates candidate regions, and a super-resolution network can enlarge small codes. If the detector misses a code, the decoder can retry on the full frame. It handles perspective, curved surfaces and mirrored codes.
 
-The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM. It needs no separate model download or machine learning runtime.
+The scanner ships with both models (about 1 MB combined). Inference runs in Rust with SIMD on WebAssembly and 64-bit ARM.
 
 ## Generating QR codes
 
-By default, Open QR may [uppercase a URL host](#why-the-codes-are-smaller) to reduce the symbol size or improve error correction. Try to [make your path uppercase](https://shkspr.mobi/blog/2025/02/why-are-qr-codes-with-capital-letters-smaller-than-qr-codes-with-lower-case-letters/) as well if the server handles uppercase paths correctly. Keep the URL scheme (`https://`) lowercase because [Android matches URI schemes case-sensitively](https://developer.android.com/guide/topics/manifest/data-element#scheme).
-
-### Rust
-
-```rust
-use open_qr::generate::QrCode;
-
-let qr = QrCode::new("https://calvin.sh/tools/qr/")?;
-```
-
-### JavaScript and TypeScript
-
-```js
-import { Generator } from "oqr/generate";
-
-const generator = await Generator.load();
-const qr = generator.generate("https://calvin.sh/tools/qr/");
-```
-
-The message is a string, a `Uint8Array` or an array of segments. `matrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "oqr"`.
-
-The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `oqr/generate.wasm` yourself, pass its URL or bytes to `Generator.load`.
-
-### Python
-
-```python
-import oqr
-
-qr = oqr.QrCode("https://calvin.sh/tools/qr/")
-```
-
-### Kotlin
-
-```kotlin
-import sh.calvin.openqr.QrCode
-
-val qr = QrCode("https://calvin.sh/tools/qr/")
-```
-
-### Swift
-
-```swift
-import OpenQR
-
-let qr = try QRCode("https://calvin.sh/tools/qr/")
-```
-
-### Outputs
-
-| Language   | SVG        | PNG               | Matrix        |
-| ---------- | ---------- | ----------------- | ------------- |
-| Rust       | `qr.svg()` | `qr.to_png(512)?` | `qr.matrix()` |
-| JavaScript | `qr.svg`   | `qr.toPng()`      | `qr.matrix`   |
-| Python     | `qr.svg`   | `qr.png()`        | `qr.matrix`   |
-| Kotlin     | `qr.svg`   | `qr.png()`        | `qr.matrix`   |
-| Swift      | `qr.svg`   | `try qr.png()`    | `qr.matrix`   |
-
-| Language | Output   | Call                |
-| -------- | -------- | ------------------- |
-| Rust     | RGBA     | `qr.to_rgba(512)?`  |
-| Python   | SVG file | `qr.save("qr.svg")` |
-| Python   | PNG file | `qr.save("qr.png")` |
-
-### Other inputs
-
-| Language   | Bytes                                                | Segments                                              |
-| ---------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| Rust       | `QrCode::new(text.as_bytes())?`                      | `QrCode::new(vec![InputSegment::Auto(text.into())])?` |
-| JavaScript | `generator.generate(new TextEncoder().encode(text))` | `generator.generate([{ mode: "auto", text }])`        |
-| Python     | `oqr.QrCode(text.encode())`                          | `oqr.QrCode([oqr.InputSegment.auto(text)])`           |
-| Kotlin     | `QrCode(text.encodeToByteArray())`                   | `QrCode(listOf(InputSegment.Auto(text)))`             |
-| Swift      | `try QRCode(Data(text.utf8))`                        | `try QRCode([.auto(text)])`                           |
-
-```rust
-use open_qr::generate::QrCode;
-
-let parts = QrCode::builder("https://calvin.sh/tools/qr/").build_sequence(3)?;
-```
+By default, Open QR may [uppercase a URL host](#why-the-codes-are-smaller) to reduce the symbol size or improve error correction. Try to [make your path uppercase](https://shkspr.mobi/blog/2025/02/why-are-qr-codes-with-capital-letters-smaller-than-qr-codes-with-lower-case-letters/) as well if the server handles uppercase paths correctly. Keep the URL scheme (e.g. `https://`) lowercase because [Android matches URI schemes case-sensitively](https://developer.android.com/guide/topics/manifest/data-element#scheme).
 
 ### Outputs and details
 
-Every generated code comes as an SVG, a PNG or a bit matrix: the plain modules, dark or light, for drawing the code your own way. It also reports its version, error correction level and mask pattern.
-
-In Rust, Python, Kotlin and Swift, a code also has the `segments` its message was encoded as and the size of its SVG. In JavaScript, pass `details: true` in the options, and each code has `details` with its `segments`, `svgSize`, `statistics` and `rects` (where every finder, module and image sits in the SVG).
-
-### Splitting a message over several codes
-
-Structured Append spreads one message over up to 16 codes of the same version. Each scanned code reports its `index`, the `total` and a shared `parity` byte, so a reader can put the parts back in order.
-
-| Language   | Three codes for one message                             |
-| ---------- | ------------------------------------------------------- |
-| Rust       | `QrCodeSequence::new(text, 3)?.codes()`                 |
-| JavaScript | `generator.generateSequence(text, 3)`                   |
-| Python     | `oqr.QrCodeSequence(text, 3)`                           |
-| Kotlin     | `QrCodeSequence(text, 3)`                               |
-| Swift      | `try QRCodeSequence(text, count: 3)`                    |
-
-Text is only cut between characters. In JavaScript, Python, Kotlin and Swift the sequence is itself the collection of its codes, and it also takes bytes or segments in place of text.
-
-To read the message back, add every scanned code to a `ScannedSequence`. The parts can come in any order and from any number of scans, and codes that are not part of the message are refused. Once every part has arrived it has the whole message as text and as bytes.
-
-```js
-import { ScannedSequence, Scanner } from "oqr/scan";
-
-const scanner = await Scanner.load();
-const sequence = new ScannedSequence();
-
-function onFrame(videoElement) {
-  for (const code of scanner.scan(videoElement)) {
-    sequence.add(code);
-  }
-  if (sequence.isComplete) {
-    console.log(sequence.text);
-  } else {
-    console.log("Still to scan:", sequence.missing);
-  }
-}
-```
-
-| Language   | Collect and join                                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------- |
-| Rust       | `sequence.add(&code)`, then `sequence.text()` or `sequence.bytes()`, which are `None` until complete |
-| JavaScript | `sequence.add(code)`, then `sequence.text` or `sequence.bytes`                                       |
-| Python     | `sequence.add(code)`, then `sequence.text` or `sequence.bytes`                                       |
-| Kotlin     | `sequence.add(code)`, then `sequence.text` or `sequence.bytes`                                       |
-| Swift      | `sequence.add(code)` on a `var`, then `sequence.text` or `sequence.bytes`                            |
+The output formats are SVG, a PNG or a bit matrix. It also reports its version, error correction level, mask pattern and other details.
 
 ### Putting an image in the middle
 
 A center image hides the modules under its opaque pixels. Open QR draws it only as large as the code can take and still scan, so raise the error correction level to leave it more room. A small code at a low level may have no room, and then the image is left out.
 
-| Language   | Image from SVG markup                                                             | Image from pixels                                                  |
-| ---------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Rust       | `QrCode::builder(text).image(CenterImage::from_svg(svg)?).build()`                | `CenterImage::from_rgba(&rgba, width, height)?`                    |
-| JavaScript | `generator.generate(text, { image: { svg } })`                                    | `{ pixels: imageData }`                                            |
-| Python     | `oqr.QrCode(text, image=oqr.CenterImage.from_svg(svg))`                           | `oqr.QrCode(text, image=image)` with a Pillow image or NumPy array |
-| Kotlin     | `QrCode(text) { image = CenterImage.fromSvg(svg) }`                               | `CenterImage.fromBitmap(bitmap)`                                   |
-| Swift      | `try QRCode(text, options: QRCode.Options(image: CenterImage(svg: svg)))`         | `try CenterImage(cgImage)`                                         |
+|                                             Level L                                              |                                               Level M                                                |                                                           Level Q                                                            |                                                Level H                                                |
+| :----------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/heart-low.svg" width="180" alt="Version 4 QR code with a small red heart"> | <img src="docs/images/heart-medium.svg" width="180" alt="Version 4 QR code with a larger red heart"> | <img src="docs/images/heart-quartile.svg" width="180" alt="Version 4 QR code with a red heart spanning a third of the code"> | <img src="docs/images/heart-high.svg" width="180" alt="Version 4 QR code with the largest red heart"> |
 
-The SVG is rendered once to find its opaque parts. That rendering has no fonts, so convert text to paths, or pass the alpha channel yourself. Every language can also link the image by URL instead of inlining it. A maximum size and a margin, both fractions of the code's width, belong to the image: `maxSize` and `margin`, or `max_size` in Rust and Python.
+The SVG is rendered once to find its opaque parts. That rendering has no fonts, so convert text to paths, or pass the alpha channel yourself.
 
 ### Styling
 
-The default style uses rounded finders and modules on a white background with 1.5 modules of padding. The square style uses black square modules and a four-module quiet zone.
+|                                                      Rounded                                                       |                                                 Square                                                  |                                                Dotted                                                |                                                        Joined                                                        |
+| :----------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/images/style-rounded.svg" width="180" alt="Default black QR code with rounded modules and corners"> | <img src="docs/images/style-square.svg" width="180" alt="Square QR code with a four-module quiet zone"> | <img src="docs/images/style-dots.svg" width="180" alt="Blue QR code with dots and circular finders"> | <img src="docs/images/style-joined.svg" width="180" alt="Green QR code with joined modules and leaf-shaped finders"> |
 
-| Language   | Square style                                                    |
-| ---------- | --------------------------------------------------------------- |
-| Rust       | `QrCode::builder(text).style(Style::square()).build()`          |
-| JavaScript | `generator.generate(text, { style: { base: "square" } })`       |
-| Python     | `oqr.QrCode(text, style="square")`                              |
-| Kotlin     | `QrCode(text) { style(StyleBase.SQUARE) }`                      |
-| Swift      | `try QRCode(text, options: QRCode.Options(style: .square))`     |
+### Generating a sequence
 
-A style names a base and only what it changes: omitted colors and corner radii inherit from the base style. `radius` rounds every corner, and `topLeftRadius` and its siblings set one.
+Structured Append splits one message across up to 16 QR codes. Scan the three parts below in any order and pass the results to `ScannedSequence` to scan `https://calvin.sh/tools/qr/`.
 
-```js
-// the default rounded style, with blue modules
-generator.generate("hello", { style: { modules: { color: "#1d4ed8" } } });
-// a plain square code with rounded finders
-generator.generate("hello", { style: { base: "square", finderOuter: { radius: 2.8 } } });
-```
-
-The other languages take the same shape.
-
-| Language | Default style with blue modules                              |
-| -------- | ------------------------------------------------------------ |
-| Python   | `oqr.Style(modules=oqr.ShapeStyle(color="#1d4ed8"))`         |
-| Kotlin   | `Style { modules { color = "#1d4ed8" } }`                    |
-| Swift    | `QRCode.Style(modules: QRCode.ShapeStyle(color: "#1d4ed8"))` |
-
-In Rust, change a `Style` directly, or use `StyleOverrides` to name only the differences.
-
-```rust
-use open_qr::generate::{Color, QrCode, ShapeStyleOverrides, StyleOverrides};
-
-let blue = StyleOverrides {
-    modules: Some(ShapeStyleOverrides {
-        color: Some(Color::from_hex("#1d4ed8")?),
-        ..Default::default()
-    }),
-    ..Default::default()
-};
-let qr_code = QrCode::builder("hello").style(blue).build()?;
-```
+|                                         Part 1                                         |                                         Part 2                                          |                                         Part 3                                         |
+| :------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------: |
+| <img src="docs/images/sequence-1.svg" width="249" alt="First QR code in the sequence"> | <img src="docs/images/sequence-2.svg" width="249" alt="Second QR code in the sequence"> | <img src="docs/images/sequence-3.svg" width="249" alt="Third QR code in the sequence"> |
+|                                      `https://c`                                       |                                       `alvin.sh/`                                       |                                      `tools/qr/`                                       |
 
 ## Why the codes are smaller
 
-A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. Open QR gets to a lower version in two ways.
+A QR code grows in steps called versions, from 21 modules a side (version 1) to 177 (version 40). At a fixed print size, a lower version means larger modules, which a camera reads from further away and through more blur. Open QR gets to a lower version in two ways:
 
 **Mixed encoding.** Numeric mode uses about 3.3 bits per digit, Alphanumeric about 5.5 per character, Kanji 13 per character and Byte 8 per byte. Open QR uses a shortest-path search to choose segment boundaries, including the cost of switching modes.
 
 **Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries an uppercase host, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://calvin.sh/tools/qr/` goes from level L to M at 25 modules a side this way. See [how to preserve the original case](#generating-qr-codes).
 
-By default, Open QR starts at error correction level L and raises it as far as the selected version allows. Set `autoUpgradeErrorCorrectionLevel` (`autoUpgradesErrorCorrectionLevel` in Swift, `auto_upgrade_error_correction_level` in Rust and Python) to `false` to keep the requested level.
-
 ## Generator benchmark
 
-At the same minimum error correction level, Open QR (revision `89bfd18`) tied for the smallest symbol in **6,214 of 6,252 cases (99.4%)**. The benchmark compares 21 configurations of 18 other generators on 1,563 distinct texts at levels L, M, Q and H. Size is the number of modules along one side.
-
-| Payload source              | Distinct texts | Cases | Open QR smallest or tied |
-| --------------------------- | -------------: | ----: | -----------------------: |
-| Original examples           |             33 |   132 |                      122 |
-| EU certificate test vectors |            488 | 1,952 |                    1,952 |
-| OpenCV fixtures             |             42 |   168 |                      140 |
-| Barcelona messages          |          1,000 | 4,000 |                    4,000 |
-
-Another generator produced a smaller code in **38 cases**. Each case pairs a text with an error correction level.
-
-- **23 cases with non-ASCII text.** Open QR uses UTF-8 for Byte segments by default. With `autoEci: true`, it matched the smallest code in all 23 cases by choosing a more compact character set. For the Cyrillic sentence below, the width fell from 41 to 33 modules at level M.
-- **15 cases with URLs.** `qr-image` with `parse_url` uppercases both the scheme and the host, so the scheme and host of `https://calvin.sh/tools/qr/` fit in Alphanumeric mode. Open QR preserves the scheme as written. Passing an uppercase scheme to Open QR matched the smallest code in all 15 cases.
-
-The 1,000 Barcelona messages differ only in the three digits after `color-sensing.com/#`.
-
-**Symbol width in modules at level M**
+### Symbol width in modules at level M (smaller is better)
 
 | Payload                                                | **Open QR** | qrcode (npm) | qr (npm) | qrcode-generator | fast_qr | qrcode (Rust) | qrcode (Python) | segno | rxing compact |
 | ------------------------------------------------------ | ----------: | -----------: | -------: | ---------------: | ------: | ------------: | --------------: | ----: | ------------: |
@@ -312,21 +140,10 @@ The 1,000 Barcelona messages differ only in the three digits after `color-sensin
 | `otpauth://totp/Example:demo@example.com?s...`         |      **41** |           41 |       45 |               45 |      45 |            45 |              41 |    45 |            41 |
 | `東京都千代田区丸の内一丁目九番一号`                   |      **29** |           33 |       33 |               33 |      33 |            33 |              33 |    29 |            29 |
 | `本日のおすすめ:抹茶ラテ 550円 (税込) 注文番号 A-1024` |      **33** |           37 |       37 |               37 |      37 |            37 |              37 |    33 |            33 |
-| EU certificate (1,017 characters)                      |     **101** |          101 |      101 |              121 |     101 |           101 |             101 |   101 |           101 |
-| OpenCV Cyrillic sentence (55 characters)               |      **41** |           41 |       41 |               41 |      41 |            41 |              41 |    41 |            33 |
-| `color-sensing.com/#000` (Barcelona)                   |      **25** |           25 |       25 |               25 |      25 |            25 |              25 |    25 |            25 |
-
-Keeping URL hosts exactly as written increased the symbol width in 13 cases. Keeping the text as written and requiring a single encoding mode increased it in 41. Enabling ECIs let Open QR produce a smaller symbol in 23 cases.
-
-The expanded run measured size and readback. In the earlier 33-payload timing run on an Apple M2 Pro, encoding a 48-character URL to SVG took a median of 39.2 microseconds for Open QR, 104 for fast_qr and 503 for the Rust qrcode crate.
-
-For each case, the benchmark rendered both the default and the text-as-given encodings with square modules and a four-module quiet zone. The Open QR scanner and the independent rxing decoder each recovered the expected text from all **12,504** symbols. The independent rqrr decoder recovered it from 12,432. [Benchmark method and commands](benchmarks/generator/README.md)
 
 ## Code examples
 
 ### Scanning
-
-Reuse the scanner across frames to avoid reloading the models.
 
 #### Rust
 
@@ -337,7 +154,7 @@ let scanner = Scanner::load()?;
 let codes = scanner.scan(RgbaImage::new(&rgba, width, height)?)?;
 ```
 
-All four features below are enabled by default. Remove `generate` for a scanner-only build, or keep only `generate` for a generator-only build.
+All four features below are enabled by default.
 
 ```toml
 [dependencies.open-qr]
@@ -362,7 +179,7 @@ const scanner = await Scanner.load();
 const codes = scanner.scan(image);
 ```
 
-In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
+To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
 
 #### Python
 
@@ -391,43 +208,48 @@ let scanner = try QRScanner()
 let codes = try scanner.scan(cgImage)
 ```
 
-#### Other scan inputs
+### Generating
 
-| Language   | Input               | Call                                                                           |
-| ---------- | ------------------- | ------------------------------------------------------------------------------ |
-| Rust       | Low effort          | `scanner.scan_with(image, &ScanOptions { effort: Effort::Low })?`              |
-| Rust       | Grayscale           | `scanner.scan(GrayImage::new(&gray, width, height)?)?`                         |
-| Rust       | Padded rows         | `scanner.scan(GrayImage::with_stride(&y, width, height, stride)?)?`            |
-| JavaScript | Canvas              | `scanner.scan(canvas)`                                                         |
-| JavaScript | Video               | `scanner.scan(video)`                                                          |
-| JavaScript | `VideoFrame`        | `scanner.scan(frame)`                                                          |
-| JavaScript | `ImageData`         | `scanner.scan(imageData)`                                                      |
-| JavaScript | RGBA                | `scanner.scan({ data: rgba, width, height })`                                  |
-| JavaScript | Grayscale           | `scanner.scanGray({ data: gray, width, height })`                              |
-| JavaScript | Padded rows         | `scanner.scanGray({ data: y, width, height, rowStride })`                      |
-| Python     | NumPy `uint8` array | `scanner.scan(array)`                                                          |
-| Python     | RGBA                | `scanner.scan_rgba(rgba, width, height)`                                       |
-| Python     | Grayscale           | `scanner.scan_gray(gray, width, height)`                                       |
-| Python     | Padded rows         | `scanner.scan_gray(y, width, height, row_stride=stride)`                       |
-| Kotlin     | RGBA                | `scanner.scanRgba(rgba, width, height)`                                        |
-| Kotlin     | Grayscale           | `scanner.scanGray(gray, width, height)`                                        |
-| Kotlin     | Camera Y plane      | `scanner.scanGray(plane.buffer, width, height, plane.rowStride)`               |
-| Swift      | `CVPixelBuffer`     | `try scanner.scan(pixelBuffer)`                                                |
-| Swift      | RGBA                | `try scanner.scan(rgba: rgba, width: width, height: height)`                   |
-| Swift      | Grayscale           | `try scanner.scan(gray: gray, width: width, height: height)`                   |
-| Swift      | Padded rows         | `try scanner.scan(gray: y, width: width, height: height, bytesPerRow: stride)` |
+#### Rust
 
-Stride includes row padding. Convert OpenCV color arrays from BGR to RGB before scanning.
+```rust
+use open_qr::generate::QrCode;
 
-#### Scan results
+let qr = QrCode::new("https://calvin.sh/tools/qr/")?;
+```
 
-| Language   | Text                            | Bytes                            |
-| ---------- | ------------------------------- | -------------------------------- |
-| Rust       | `codes.iter().map(Code::text)`  | `codes.iter().map(Code::bytes)`  |
-| JavaScript | `codes.map(code => code.text)`  | `codes.map(code => code.bytes)`  |
-| Python     | `[code.text for code in codes]` | `[code.bytes for code in codes]` |
-| Kotlin     | `codes.map { it.text }`         | `codes.map { it.bytes }`         |
-| Swift      | `codes.map(\.text)`             | `codes.map(\.bytes)`             |
+#### JavaScript and TypeScript
+
+```js
+import { Generator } from "oqr/generate";
+
+const generator = await Generator.load();
+const qr = generator.generate("https://calvin.sh/tools/qr/");
+```
+
+#### Python
+
+```python
+import oqr
+
+qr = oqr.QrCode("https://calvin.sh/tools/qr/")
+```
+
+#### Kotlin
+
+```kotlin
+import sh.calvin.openqr.QrCode
+
+val qr = QrCode("https://calvin.sh/tools/qr/")
+```
+
+#### Swift
+
+```swift
+import OpenQR
+
+let qr = try QRCode("https://calvin.sh/tools/qr/")
+```
 
 ## Building from source
 
