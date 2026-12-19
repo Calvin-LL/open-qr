@@ -94,30 +94,18 @@ By default, Open QR may [uppercase a URL host](#why-the-codes-are-smaller) to re
 ### Rust
 
 ```rust
-use open_qr::generate::{ErrorCorrectionLevel, QrCode};
+use open_qr::generate::QrCode;
 
-let qr_code = QrCode::new("https://example.com/menu")?;
-std::fs::write("menu.svg", qr_code.svg())?;
-std::fs::write("menu.png", qr_code.to_png(512)?)?;
-let dark = qr_code.matrix().get(0, 0);
-
-let sturdy = QrCode::builder("https://example.com/menu")
-    .min_error_correction_level(ErrorCorrectionLevel::High)
-    .build()?;
+let qr = QrCode::new("https://calvin.sh/tools/qr/")?;
 ```
 
-### JavaScript
+### JavaScript and TypeScript
 
 ```js
 import { Generator } from "oqr/generate";
 
 const generator = await Generator.load();
-const qrCode = generator.generate("https://example.com/menu");
-const { svg, matrix, version } = qrCode;
-const png = qrCode.toPng(512); // a Uint8Array
-const dark = matrix.data[0] === 1;
-
-const sturdy = generator.generate("https://example.com/menu", { minErrorCorrectionLevel: "high" });
+const qr = generator.generate("https://calvin.sh/tools/qr/");
 ```
 
 The message is a string, a `Uint8Array` or an array of segments. `matrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "oqr"`.
@@ -129,27 +117,15 @@ The default loader resolves each binary relative to its JavaScript module in Nod
 ```python
 import oqr
 
-qr = oqr.QrCode("https://example.com/menu")
-qr.save("menu.svg")
-qr.save("menu.png", size=512)
-dark = qr.matrix.is_dark(0, 0)
-
-sturdy = oqr.QrCode("https://example.com/menu", min_error_correction_level="high")
+qr = oqr.QrCode("https://calvin.sh/tools/qr/")
 ```
 
 ### Kotlin
 
 ```kotlin
-import sh.calvin.openqr.*
+import sh.calvin.openqr.QrCode
 
-val qr = QrCode("https://example.com/menu")
-val svg = qr.svg
-val png = qr.png(512)
-val dark = qr.matrix[0, 0]
-
-val sturdy = QrCode("https://example.com/menu") {
-    minErrorCorrectionLevel = ErrorCorrectionLevel.HIGH
-}
+val qr = QrCode("https://calvin.sh/tools/qr/")
 ```
 
 ### Swift
@@ -157,13 +133,39 @@ val sturdy = QrCode("https://example.com/menu") {
 ```swift
 import OpenQR
 
-let qr = try QRCode("https://example.com/menu")
-let svg = qr.svg
-let png = try qr.png(size: 512)
-let dark = qr.matrix[0, 0]
+let qr = try QRCode("https://calvin.sh/tools/qr/")
+```
 
-let sturdy = try QRCode(
-    "https://example.com/menu", options: QRCode.Options(minErrorCorrectionLevel: .high))
+### Outputs
+
+| Language   | SVG        | PNG               | Matrix        |
+| ---------- | ---------- | ----------------- | ------------- |
+| Rust       | `qr.svg()` | `qr.to_png(512)?` | `qr.matrix()` |
+| JavaScript | `qr.svg`   | `qr.toPng()`      | `qr.matrix`   |
+| Python     | `qr.svg`   | `qr.png()`        | `qr.matrix`   |
+| Kotlin     | `qr.svg`   | `qr.png()`        | `qr.matrix`   |
+| Swift      | `qr.svg`   | `try qr.png()`    | `qr.matrix`   |
+
+| Language | Output   | Call                |
+| -------- | -------- | ------------------- |
+| Rust     | RGBA     | `qr.to_rgba(512)?`  |
+| Python   | SVG file | `qr.save("qr.svg")` |
+| Python   | PNG file | `qr.save("qr.png")` |
+
+### Other inputs
+
+| Language   | Bytes                                                | Segments                                              |
+| ---------- | ---------------------------------------------------- | ----------------------------------------------------- |
+| Rust       | `QrCode::new(text.as_bytes())?`                      | `QrCode::new(vec![InputSegment::Auto(text.into())])?` |
+| JavaScript | `generator.generate(new TextEncoder().encode(text))` | `generator.generate([{ mode: "auto", text }])`        |
+| Python     | `oqr.QrCode(text.encode())`                          | `oqr.QrCode([oqr.InputSegment.auto(text)])`           |
+| Kotlin     | `QrCode(text.encodeToByteArray())`                   | `QrCode(listOf(InputSegment.Auto(text)))`             |
+| Swift      | `try QRCode(Data(text.utf8))`                        | `try QRCode([.auto(text)])`                           |
+
+```rust
+use open_qr::generate::QrCode;
+
+let parts = QrCode::builder("https://calvin.sh/tools/qr/").build_sequence(3)?;
 ```
 
 ### Outputs and details
@@ -278,7 +280,7 @@ A QR code grows in steps called versions, from 21 modules a side (version 1) to 
 
 **Mixed encoding.** Numeric mode uses about 3.3 bits per digit, Alphanumeric about 5.5 per character, Kanji 13 per character and Byte 8 per byte. Open QR uses a shortest-path search to choose segment boundaries, including the cost of switching modes.
 
-**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries `https://EXAMPLE.COM/your/Path`, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://example.com` goes from 25 modules a side to 21 this way. See [how to preserve the original case](#generating-qr-codes).
+**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries an uppercase host, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://calvin.sh/tools/qr/` goes from level L to M at 25 modules a side this way. See [how to preserve the original case](#generating-qr-codes).
 
 By default, Open QR starts at error correction level L and raises it as far as the selected version allows. Set `autoUpgradeErrorCorrectionLevel` (`autoUpgradesErrorCorrectionLevel` in Swift, `auto_upgrade_error_correction_level` in Rust and Python) to `false` to keep the requested level.
 
@@ -296,7 +298,7 @@ At the same minimum error correction level, Open QR (revision `89bfd18`) tied fo
 Another generator produced a smaller code in **38 cases**. Each case pairs a text with an error correction level.
 
 - **23 cases with non-ASCII text.** Open QR uses UTF-8 for Byte segments by default. With `autoEci: true`, it matched the smallest code in all 23 cases by choosing a more compact character set. For the Cyrillic sentence below, the width fell from 41 to 33 modules at level M.
-- **15 cases with URLs.** `qr-image` with `parse_url` uppercases both the scheme and the host, so `HTTPS://EXAMPLE.COM` fits in Alphanumeric mode. Open QR preserves the scheme as written. Passing an uppercase scheme to Open QR matched the smallest code in all 15 cases.
+- **15 cases with URLs.** `qr-image` with `parse_url` uppercases both the scheme and the host, so the scheme and host of `https://calvin.sh/tools/qr/` fit in Alphanumeric mode. Open QR preserves the scheme as written. Passing an uppercase scheme to Open QR matched the smallest code in all 15 cases.
 
 The 1,000 Barcelona messages differ only in the three digits after `color-sensing.com/#`.
 
@@ -324,24 +326,15 @@ For each case, the benchmark rendered both the default and the text-as-given enc
 
 ### Scanning
 
+Reuse the scanner across frames to avoid reloading the models.
+
 #### Rust
 
 ```rust
-use open_qr::scan::{Effort, GrayImage, RgbaImage, ScanOptions, Scanner};
+use open_qr::scan::*;
 
 let scanner = Scanner::load()?;
-
 let codes = scanner.scan(RgbaImage::new(&rgba, width, height)?)?;
-// let codes = scanner.scan(GrayImage::new(&gray, width, height)?)?;
-// Rows with padding, such as a camera's Y plane, need the row stride.
-// let codes = scanner.scan(GrayImage::with_stride(&y_plane, width, height, row_stride)?)?;
-
-let fast = ScanOptions { effort: Effort::Low };
-// let codes = scanner.scan_with(RgbaImage::new(&rgba, width, height)?, &fast)?;
-
-for code in codes {
-    println!("{} at {:?}", code.text(), code.corners().top_left);
-}
 ```
 
 All four features below are enabled by default. Remove `generate` for a scanner-only build, or keep only `generate` for a generator-only build.
@@ -358,7 +351,7 @@ features = [
 ]
 ```
 
-#### JavaScript
+#### JavaScript and TypeScript
 
 The scanner and generator have separate WebAssembly binaries. `Scanner.load()` loads only the scanner.
 
@@ -366,17 +359,7 @@ The scanner and generator have separate WebAssembly binaries. `Scanner.load()` l
 import { Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
-
-const codes = scanner.scan({ data: rgba, width, height });
-// const codes = scanner.scanGray({ data: gray, width, height });
-// const codes = scanner.scanGray({ data: yPlane, width, height, rowStride });
-
-// In a browser, pass a video, image, canvas or ImageData.
-// const codes = scanner.scan(videoElement);
-
-for (const code of codes) {
-  console.log(code.text, code.corners.topLeft);
-}
+const codes = scanner.scan(image);
 ```
 
 In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
@@ -387,35 +370,16 @@ In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8
 import oqr
 
 scanner = oqr.Scanner()
-
-# Pass a Pillow image or a NumPy uint8 array, in RGB order.
-codes = scanner.scan(image)
-
-# codes = scanner.scan_rgba(rgba, width, height)
-# codes = scanner.scan_gray(gray, width, height)
-# codes = scanner.scan_gray(y_plane, width, height, row_stride=row_stride)
-
-for code in codes:
-    print(code.text, code.corners.top_left)
+codes = scanner.scan(pil_image)
 ```
 
 #### Kotlin
 
 ```kotlin
-import sh.calvin.openqr.*
+import sh.calvin.openqr.Scanner
 
 val scanner = Scanner()
-
 val codes = scanner.scan(bitmap)
-
-// Pass raw pixels as a ByteArray, or a camera's Y plane as a ByteBuffer.
-// val codes = scanner.scanRgba(rgba, width, height)
-// val codes = scanner.scanGray(gray, width, height)
-// val codes = scanner.scanGray(plane.buffer, width, height, plane.rowStride)
-
-for (code in codes) {
-    println("${code.text} at ${code.corners.topLeft}")
-}
 ```
 
 #### Swift
@@ -424,19 +388,46 @@ for (code in codes) {
 import OpenQR
 
 let scanner = try QRScanner()
-
 let codes = try scanner.scan(cgImage)
-
-// Pass a camera frame, and how to turn it to see it upright.
-// let codes = try scanner.scan(pixelBuffer, orientation: .right)
-// Pass raw pixels as Data.
-// let codes = try scanner.scan(rgba: rgba, width: width, height: height)
-// let codes = try scanner.scan(gray: yPlane, width: width, height: height, bytesPerRow: rowStride)
-
-for code in codes {
-    print(code.text, code.corners.topLeft)
-}
 ```
+
+#### Other scan inputs
+
+| Language   | Input               | Call                                                                           |
+| ---------- | ------------------- | ------------------------------------------------------------------------------ |
+| Rust       | Low effort          | `scanner.scan_with(image, &ScanOptions { effort: Effort::Low })?`              |
+| Rust       | Grayscale           | `scanner.scan(GrayImage::new(&gray, width, height)?)?`                         |
+| Rust       | Padded rows         | `scanner.scan(GrayImage::with_stride(&y, width, height, stride)?)?`            |
+| JavaScript | Canvas              | `scanner.scan(canvas)`                                                         |
+| JavaScript | Video               | `scanner.scan(video)`                                                          |
+| JavaScript | `VideoFrame`        | `scanner.scan(frame)`                                                          |
+| JavaScript | `ImageData`         | `scanner.scan(imageData)`                                                      |
+| JavaScript | RGBA                | `scanner.scan({ data: rgba, width, height })`                                  |
+| JavaScript | Grayscale           | `scanner.scanGray({ data: gray, width, height })`                              |
+| JavaScript | Padded rows         | `scanner.scanGray({ data: y, width, height, rowStride })`                      |
+| Python     | NumPy `uint8` array | `scanner.scan(array)`                                                          |
+| Python     | RGBA                | `scanner.scan_rgba(rgba, width, height)`                                       |
+| Python     | Grayscale           | `scanner.scan_gray(gray, width, height)`                                       |
+| Python     | Padded rows         | `scanner.scan_gray(y, width, height, row_stride=stride)`                       |
+| Kotlin     | RGBA                | `scanner.scanRgba(rgba, width, height)`                                        |
+| Kotlin     | Grayscale           | `scanner.scanGray(gray, width, height)`                                        |
+| Kotlin     | Camera Y plane      | `scanner.scanGray(plane.buffer, width, height, plane.rowStride)`               |
+| Swift      | `CVPixelBuffer`     | `try scanner.scan(pixelBuffer)`                                                |
+| Swift      | RGBA                | `try scanner.scan(rgba: rgba, width: width, height: height)`                   |
+| Swift      | Grayscale           | `try scanner.scan(gray: gray, width: width, height: height)`                   |
+| Swift      | Padded rows         | `try scanner.scan(gray: y, width: width, height: height, bytesPerRow: stride)` |
+
+Stride includes row padding. Convert OpenCV color arrays from BGR to RGB before scanning.
+
+#### Scan results
+
+| Language   | Text                            | Bytes                            |
+| ---------- | ------------------------------- | -------------------------------- |
+| Rust       | `codes.iter().map(Code::text)`  | `codes.iter().map(Code::bytes)`  |
+| JavaScript | `codes.map(code => code.text)`  | `codes.map(code => code.bytes)`  |
+| Python     | `[code.text for code in codes]` | `[code.bytes for code in codes]` |
+| Kotlin     | `codes.map { it.text }`         | `codes.map { it.bytes }`         |
+| Swift      | `codes.map(\.text)`             | `codes.map(\.bytes)`             |
 
 ## Building from source
 
