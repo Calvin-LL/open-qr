@@ -126,7 +126,11 @@ A QR code grows in steps called versions, from 21 modules a side (version 1) to 
 
 **Mixed encoding.** Numeric mode uses about 3.3 bits per digit, Alphanumeric about 5.5 per character, Kanji 13 per character and Byte 8 per byte. Open QR uses a shortest-path search to choose segment boundaries, including the cost of switching modes.
 
-**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries an uppercase host, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://calvin.sh/tools/qr/` goes from level L to M at 25 modules a side this way. See [how to preserve the original case](#generating-qr-codes).
+![Mixing Byte, Kanji, Alphanumeric and Numeric modes cuts a ticket from 284 to 223 bits, shrinking the QR code from 29 × 29 to 25 × 25 modules with about 15% error correction.](docs/images/mixed-encoding.svg)
+
+**Upper case domains, only when it helps.** The host of a web address means the same in either case, and in upper case it fits the 5.5 bit mode. So for an `http` or `https` URL Open QR tries an uppercase host, with the scheme, path, query and fragment untouched, and keeps it only if the code drops a version or gains an error correction level at the same size. Otherwise your text is encoded exactly as given. `https://calvin.sh/tools/qr/` goes from about 7% to 15% error correction at 25 modules a side this way. See [how to preserve the original case](#generating-qr-codes).
+
+![Uppercasing calvin.sh cuts the URL from 228 to 221 bits, raising error correction from about 7% to 15% within the same 25 × 25 modules.](docs/images/uppercase-domain.svg)
 
 ## Generator benchmark
 
