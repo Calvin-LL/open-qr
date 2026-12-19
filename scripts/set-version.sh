@@ -9,5 +9,6 @@ perl -pi -e 's/^version = "[^"]+"$/version = "'"$version"'"/; s/^(open-qr = \{ p
 perl -pi -e 's/^version = "[^"]+"$/version = "'"$version"'"/' README.md
 perl -pi -e 's#(releases/download/v)[^/]+(/OpenQRFFI)#${1}'"$version"'${2}#' Package.swift
 perl -pi -e 's/(sh\.calvin\.openqr:open-qr:)[0-9][^"]*/${1}'"$version"'/' packages/kotlin/README.md README.md
+perl -pi -e 's/(open-qr", from: ")[0-9][^"]*/${1}'"$version"'/' README.md
 (cd packages/js && npm version "$version" --no-git-tag-version --allow-same-version >/dev/null)
 cargo update --workspace --offline >/dev/null 2>&1 || cargo update --workspace >/dev/null

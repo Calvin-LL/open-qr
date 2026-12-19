@@ -11,7 +11,7 @@ let ffi: Target =
         name: "OpenQRFFI",
         url: "https://github.com/Calvin-LL/open-qr/releases/download/v0.0.1/OpenQRFFI.xcframework.zip",
         // The release workflow writes the checksum of the uploaded zip here.
-        checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+        checksum: "1f138c5c1b22caa7d77c6690e4fb3fd1dc7bb56bee1778abc3e93f655d234292"
     )
 
 let package = Package(

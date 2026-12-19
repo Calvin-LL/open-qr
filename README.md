@@ -30,7 +30,7 @@ See it in action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 | JavaScript and TypeScript  | [`oqr`](packages/js/)                                   | [Install from GitHub Releases](packages/js/README.md#installation)     |
 | Python 3.9+                | [`oqr`](packages/python/README.md)                      | `pip install oqr`                                                      |
 | Kotlin (Android 7.0+)      | [`sh.calvin.openqr:open-qr`](packages/kotlin/README.md) | `implementation("sh.calvin.openqr:open-qr:0.0.1")`                     |
-| Swift (iOS 13+, macOS 11+) | [`OpenQR`](Package.swift)                               | Local build only. See [Building from source](#building-from-source).    |
+| Swift (iOS 13+, macOS 11+) | [`OpenQR`](Package.swift)                               | `.package(url: "https://github.com/Calvin-LL/open-qr", from: "0.0.1")` |
 
 ## Scanning QR codes
 
