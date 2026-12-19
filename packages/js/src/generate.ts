@@ -264,7 +264,7 @@ export class Generator {
    * Without an argument the binary is loaded from next to this file, which
    * works in Node and with bundlers that understand
    * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
-   * exports it as `open-qr/generate.wasm`), its bytes, or a compiled module.
+   * exports it as `oqr/generate.wasm`), its bytes, or a compiled module.
    */
   static async load(source?: WasmSource | Promise<WasmSource>): Promise<Generator> {
     binary ??= initWasm({
@@ -297,7 +297,7 @@ export class Generator {
   /**
    * Splits `data` over `count` QR codes (at most 16) of the same version.
    * Each code says where it sits in the message with `structuredAppend`, and
-   * a `ScannedSequence` from `open-qr/scan` puts the scanned codes back
+   * a `ScannedSequence` from `oqr/scan` puts the scanned codes back
    * together.
    */
   generateSequence(data: QrData, count: number, options: SequenceOptions & WithDetails): DetailedQrCode[];

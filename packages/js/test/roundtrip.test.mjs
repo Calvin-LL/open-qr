@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
-import { Generator } from "open-qr/generate";
-import { ScannedSequence, Scanner } from "open-qr/scan";
+import { Generator } from "oqr/generate";
+import { ScannedSequence, Scanner } from "oqr/scan";
 
 // A load that fails can be tried again
 await assert.rejects(Generator.load(Uint8Array.of(1, 2, 3)));
@@ -285,7 +285,7 @@ test("failures are errors with a message", () => {
 });
 
 test("both halves are also on the package root", async () => {
-  const { generate, scan } = await import("open-qr");
+  const { generate, scan } = await import("oqr");
   assert.equal(generate.Generator, Generator);
   assert.equal(scan.Scanner, Scanner);
 });

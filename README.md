@@ -27,7 +27,7 @@ See it in action in [Control Freak’s QR Code Generator](https://calvin.sh/tool
 | Language                   | Package                                                 | Install                                                                |
 | -------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------- |
 | Rust                       | [`open-qr`](crates/open-qr/)                            | `cargo add open-qr`                                                    |
-| JavaScript and TypeScript  | [`open-qr`](packages/js/)                               | `npm install open-qr`                                                  |
+| JavaScript and TypeScript  | [`oqr`](packages/js/)                                   | `npm install oqr`                                                      |
 | Python 3.9+                | [`oqr`](packages/python/README.md)                      | `pip install oqr`                                                      |
 | Kotlin (Android 7.0+)      | [`sh.calvin.openqr:open-qr`](packages/kotlin/README.md) | `implementation("sh.calvin.openqr:open-qr:0.0.1")`                     |
 | Swift (iOS 13+, macOS 11+) | [`OpenQR`](Package.swift)                               | Local build only. See [Building from source](#building-from-source).    |
@@ -109,7 +109,7 @@ let sturdy = QrCode::builder("https://example.com/menu")
 ### JavaScript
 
 ```js
-import { Generator } from "open-qr/generate";
+import { Generator } from "oqr/generate";
 
 const generator = await Generator.load();
 const qrCode = generator.generate("https://example.com/menu");
@@ -120,9 +120,9 @@ const dark = matrix.data[0] === 1;
 const sturdy = generator.generate("https://example.com/menu", { minErrorCorrectionLevel: "high" });
 ```
 
-The message is a string, a `Uint8Array` or an array of segments. `matrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "open-qr"`.
+The message is a string, a `Uint8Array` or an array of segments. `matrix.data` has one byte per module, row by row, 1 for dark. You can also import both namespaces with `import { scan, generate } from "oqr"`.
 
-The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `open-qr/generate.wasm` yourself, pass its URL or bytes to `Generator.load`.
+The default loader resolves each binary relative to its JavaScript module in Node and in bundlers that handle `new URL(..., import.meta.url)`. To host `oqr/generate.wasm` yourself, pass its URL or bytes to `Generator.load`.
 
 ### Python
 
@@ -189,7 +189,7 @@ Text is only cut between characters. In JavaScript, Python, Kotlin and Swift the
 To read the message back, add every scanned code to a `ScannedSequence`. The parts can come in any order and from any number of scans, and codes that are not part of the message are refused. Once every part has arrived it has the whole message as text and as bytes.
 
 ```js
-import { ScannedSequence, Scanner } from "open-qr/scan";
+import { ScannedSequence, Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
 const sequence = new ScannedSequence();
@@ -363,7 +363,7 @@ features = [
 The scanner and generator have separate WebAssembly binaries. `Scanner.load()` loads only the scanner.
 
 ```js
-import { Scanner } from "open-qr/scan";
+import { Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
 
@@ -379,7 +379,7 @@ for (const code of codes) {
 }
 ```
 
-In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8ClampedArray`. To host `open-qr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
+In browsers and Node.js 20 or later, pass raw pixels as a `Uint8Array` or `Uint8ClampedArray`. To host `oqr/scan.wasm` yourself, pass its URL or bytes to `Scanner.load`.
 
 #### Python
 

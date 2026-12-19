@@ -4,13 +4,13 @@ Generate and scan QR codes in browsers and Node.js 20 or later. The generator
 and scanner have separate WebAssembly binaries. Import the one you need.
 
 ```sh
-npm install open-qr
+npm install oqr
 ```
 
 ## Generate an SVG or PNG
 
 ```js
-import { Generator } from "open-qr/generate";
+import { Generator } from "oqr/generate";
 
 const generator = await Generator.load();
 const qr = generator.generate("Hello from Open QR");
@@ -24,7 +24,7 @@ includes `qr.matrix.data`, with one byte per module in row order.
 ## Scan an image
 
 ```js
-import { Scanner } from "open-qr/scan";
+import { Scanner } from "oqr/scan";
 
 const scanner = await Scanner.load();
 const codes = scanner.scan(document.querySelector("canvas"));
@@ -41,7 +41,7 @@ Use a `Uint8Array` or `Uint8ClampedArray` for the data.
 
 The default loaders resolve binaries relative to their JavaScript modules.
 To host the binaries yourself, pass a URL or bytes to `Generator.load` or
-`Scanner.load`. The package exports `open-qr/generate.wasm` and
-`open-qr/scan.wasm`.
+`Scanner.load`. The package exports `oqr/generate.wasm` and
+`oqr/scan.wasm`.
 
 Licensed under Apache-2.0.

@@ -310,7 +310,7 @@ export class Scanner {
    * Without an argument the binary is loaded from next to this file, which
    * works in Node and with bundlers that understand
    * `new URL(..., import.meta.url)`. Otherwise pass its URL (the package
-   * exports it as `open-qr/scan.wasm`), its bytes, or a compiled module.
+   * exports it as `oqr/scan.wasm`), its bytes, or a compiled module.
    */
   static async load(source?: WasmSource | Promise<WasmSource>): Promise<Scanner> {
     const wasm = await createScanner(
