@@ -1,11 +1,9 @@
 //! The image in the middle of a code.
 
+#[cfg(feature = "raster")]
+use crate::generate::raster;
 use crate::generate::{GenerateError, image_data::ImageData};
 use base64::{Engine, prelude::BASE64_STANDARD};
-
-/// Pixels along the longer side of the rendering that says which parts of an
-/// SVG image are opaque.
-const SVG_ALPHA_SIZE: f32 = 256.0;
 
 /// An image for the middle of a code, such as a logo. The modules under its
 /// opaque pixels are left out, and it is drawn only as large as the code can
@@ -34,26 +32,9 @@ impl CenterImage {
     /// The SVG is rendered once to learn where it is opaque. That rendering
     /// has no fonts, so convert text to paths, or give the alpha channel
     /// yourself with [`CenterImage::from_svg_with_alpha`].
+    #[cfg(feature = "raster")]
     pub fn from_svg(svg: &str) -> Result<Self, GenerateError> {
-        let tree = resvg::usvg::Tree::from_str(svg, &Default::default())
-            .map_err(|error| GenerateError::InvalidImage(format!("Invalid SVG image: {error}")))?;
-        let (width, height) = (tree.size().width(), tree.size().height());
-        let scale = SVG_ALPHA_SIZE / width.max(height);
-        let pixels = |length: f32| ((length * scale).round() as u16).max(1);
-        let (width, height) = (pixels(width), pixels(height));
-        let mut pixmap = tiny_skia::Pixmap::new(width.into(), height.into())
-            .expect("both sides are 1 to 256 pixels");
-        resvg::render(
-            &tree,
-            tiny_skia::Transform::from_scale(scale, scale),
-            &mut pixmap.as_mut(),
-        );
-        let alpha: Vec<u8> = pixmap.pixels().iter().map(|pixel| pixel.alpha()).collect();
-        if alpha.iter().all(|&alpha| alpha == 0) {
-            return Err(GenerateError::InvalidImage(
-                "The SVG image draws nothing. Text in it needs to be converted to paths".into(),
-            ));
-        }
+        let (alpha, width, height) = raster::svg_alpha(svg)?;
         Ok(Self::new(ImageData::new_svg(svg, &alpha, width, height)))
     }
 
@@ -166,7 +147,7 @@ fn check_alpha(alpha: &[u8], width: u16, height: u16) -> Result<(), GenerateErro
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "raster"))]
 mod tests {
     use super::*;
     use crate::generate::{ErrorCorrectionLevel, QrCode};

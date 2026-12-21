@@ -1,3 +1,5 @@
+#[cfg(feature = "raster")]
+use crate::generate::raster;
 use crate::generate::{
     CenterImage, GenerateError, QrCodeBuilder,
     bit_buffer::{BitBufferLike, FixedSizeBitBuffer},
@@ -1119,59 +1121,20 @@ impl QrCode {
 
     /// The code as a PNG file, `size` pixels wide and high, 1 to
     /// [`QrCode::MAX_IMAGE_SIZE`].
+    #[cfg(feature = "raster")]
     pub fn to_png(&self, size: u32) -> Result<Vec<u8>, GenerateError> {
-        svg_to_png(&self.svg, size)
+        raster::svg_to_png(&self.svg, size)
     }
 
     /// The code as `size` by `size` pixels of 4 bytes each: red, green, blue,
     /// then alpha. `size` is 1 to [`QrCode::MAX_IMAGE_SIZE`].
+    #[cfg(feature = "raster")]
     pub fn to_rgba(&self, size: u32) -> Result<Vec<u8>, GenerateError> {
-        let pixmap = render_svg(&self.svg, size)?;
-        Ok(pixmap
-            .pixels()
-            .iter()
-            .flat_map(|pixel| {
-                let color = pixel.demultiply();
-                [color.red(), color.green(), color.blue(), color.alpha()]
-            })
-            .collect())
+        raster::svg_to_rgba(&self.svg, size)
     }
 
     /// The widest image [`QrCode::to_png`] and [`QrCode::to_rgba`] make.
     pub const MAX_IMAGE_SIZE: u32 = 16_384;
-}
-
-fn render_svg(svg: &str, size: u32) -> Result<tiny_skia::Pixmap, GenerateError> {
-    let max = QrCode::MAX_IMAGE_SIZE;
-    if !(1..=max).contains(&size) {
-        return Err(GenerateError::InvalidOption(format!(
-            "The image size must be 1 to {max} pixels, not {size}"
-        )));
-    }
-    let tree =
-        usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).map_err(|error| {
-            GenerateError::InvalidImage(format!("The SVG cannot be drawn: {error}"))
-        })?;
-    let mut pixmap = tiny_skia::Pixmap::new(size, size).ok_or_else(|| {
-        GenerateError::InvalidOption(format!("{size} pixels do not fit in memory"))
-    })?;
-    let scale = size as f32 / tree.size().width();
-    resvg::render(
-        &tree,
-        tiny_skia::Transform::from_scale(scale, scale),
-        &mut pixmap.as_mut(),
-    );
-    Ok(pixmap)
-}
-
-/// A PNG of the SVG of a code (`QrCode::svg`), `size` pixels wide. Not part
-/// of the API: it is public only for the bindings, whose codes are plain
-/// values and so cannot call `QrCode::to_png`.
-#[doc(hidden)]
-pub fn svg_to_png(svg: &str, size: u32) -> Result<Vec<u8>, GenerateError> {
-    render_svg(svg, size)?.encode_png().map_err(|error| {
-        GenerateError::InvalidOption(format!("The PNG cannot be written: {error}"))
-    })
 }
 
 impl QrCode {

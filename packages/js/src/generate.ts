@@ -1,9 +1,9 @@
 import { loadWasm, type WasmSource } from "#load";
 import type { ImageDataLike } from "./image.js";
+import { svgToPng, type AlphaChannel } from "./raster.js";
 import initWasm, {
   generateQrCode,
   generateQrCodeSequence,
-  svgToPng,
   type EncodingOptions,
   type Fnc1,
   type InputSegment,
@@ -18,6 +18,7 @@ import initWasm, {
 
 export type { WasmSource } from "#load";
 export type { ImageDataLike } from "./image.js";
+export { loadRasterizer, svgAlpha, type AlphaChannel } from "./raster.js";
 export type {
   BitMatrix,
   Color,
@@ -87,22 +88,14 @@ interface CenterImageBase {
   margin?: number;
 }
 
-/** The alpha channel of an image, one byte a pixel, row by row. */
-export interface AlphaChannel {
-  data: Uint8ClampedArray | Uint8Array;
-  width: number;
-  height: number;
-}
-
 /** An image given as SVG markup, which is inlined into the code. */
 export interface SvgCenterImage extends CenterImageBase {
   svg: string;
   /**
-   * Where the image is opaque, which decides the modules it hides. Left out,
-   * the SVG is rendered to find out. That rendering has no fonts, so convert
-   * text to paths.
+   * Where the image is opaque, which decides the modules it hides.
+   * `await svgAlpha(svg)` renders the SVG to find out.
    */
-  alpha?: AlphaChannel;
+  alpha: AlphaChannel;
 }
 
 /** An image given as pixels, such as the `ImageData` of a canvas. It goes in the code as a PNG. */
@@ -171,8 +164,12 @@ class QrCode {
     Object.assign(this, code);
   }
 
-  /** The code as a PNG of `size` by `size` pixels, 1 to 16384. Defaults to 512. */
-  toPng(size: number = DEFAULT_PNG_SIZE): Uint8Array {
+  /**
+   * The code as a PNG of `size` by `size` pixels, 1 to 16384. Defaults to
+   * 512. Browsers draw it on a canvas. Where there is none, the first call
+   * loads a WebAssembly renderer (see `loadRasterizer`).
+   */
+  toPng(size: number = DEFAULT_PNG_SIZE): Promise<Uint8Array> {
     return svgToPng(this.svg, size);
   }
 }
@@ -233,7 +230,10 @@ function toWasmImage(image: CenterImage | undefined): [WasmImage?, Uint8Array?] 
   const { maxSize, margin } = image;
   if ("svg" in image) {
     const { svg, alpha } = image;
-    return [{ svg, width: alpha?.width, height: alpha?.height, maxSize, margin }, alpha && toUint8Array(alpha.data)];
+    if (!alpha) {
+      throw new Error("An SVG image needs its alpha channel: pass `alpha: await svgAlpha(svg)`");
+    }
+    return [{ svg, width: alpha.width, height: alpha.height, maxSize, margin }, toUint8Array(alpha.data)];
   }
   if ("url" in image) {
     const { url, width, height, alpha } = image;

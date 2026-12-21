@@ -15,6 +15,8 @@ mod image_data;
 mod input;
 mod mask;
 mod qr_code;
+#[cfg(feature = "raster")]
+mod raster;
 mod segment;
 mod sequence;
 mod sjis;
@@ -32,10 +34,11 @@ pub use center_image::CenterImage;
 pub use error::GenerateError;
 pub use input::{EncodingOptions, InputSegment, KanjiMode, QrData, Segmentation, SvgOptions};
 pub use mask::MaskPattern;
-/// For the bindings only.
-#[doc(hidden)]
-pub use qr_code::svg_to_png;
 pub use qr_code::{Fillet, FilletCorner, ImageRect, QrCode, Rects, Square};
+/// For the bindings only.
+#[cfg(feature = "raster")]
+#[doc(hidden)]
+pub use raster::{svg_alpha, svg_to_png};
 pub use segment::EncodedSegment;
 pub use sequence::QrCodeSequence;
 pub use style::{

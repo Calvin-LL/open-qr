@@ -1741,13 +1741,13 @@ mod tests {
     }
 
     /// The code as one red byte a pixel.
-    #[cfg(feature = "generate")]
+    #[cfg(feature = "raster")]
     fn gray(qr: &crate::generate::QrCode, size: usize) -> Vec<u8> {
         let rgba = qr.to_rgba(size as u32).unwrap();
         rgba.chunks_exact(4).map(|pixel| pixel[0]).collect()
     }
 
-    #[cfg(feature = "generate")]
+    #[cfg(feature = "raster")]
     #[test]
     fn recovers_qr_code_with_destroyed_top_right_finder() {
         use crate::generate::QrCode;
@@ -1775,7 +1775,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "generate")]
+    #[cfg(feature = "raster")]
     #[test]
     fn effort_levels_decode_clean_and_small_codes() {
         use crate::generate::QrCode;
@@ -1803,7 +1803,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "generate")]
+    #[cfg(feature = "raster")]
     #[test]
     fn rows_with_padding_scan_like_packed_ones() {
         use crate::generate::QrCode;

@@ -38,6 +38,7 @@
       "default": "./dist/scan.js"
     },
     "./generate.wasm": "./dist/wasm/open_qr_generate_bg.wasm",
+    "./raster.wasm": "./dist/wasm/open_qr_raster_bg.wasm",
     "./scan.wasm": "./dist/wasm/open_qr_scan_bg.wasm",
     "./package.json": "./package.json"
   },

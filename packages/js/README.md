@@ -21,11 +21,28 @@ import { Generator } from "oqr/generate";
 const generator = await Generator.load();
 const qr = generator.generate("Hello from Open QR");
 const svg = qr.svg;
-const png = qr.toPng(512); // Uint8Array
+const png = await qr.toPng(512); // Uint8Array
 ```
 
 Pass a string, a `Uint8Array` or an array of segments. The result also
 includes `qr.matrix.data`, with one byte per module in row order.
+
+The generator's binary has no SVG renderer, which keeps it small. In a
+browser `toPng` draws on an `OffscreenCanvas`. In Node.js, in workers that
+cannot decode SVG, and for PNGs wider than 4096 pixels, the first call loads
+a third binary that renders the SVG instead.
+
+An SVG image in the middle of a code needs its alpha channel, which
+`svgAlpha` renders the same way:
+
+```js
+import { svgAlpha } from "oqr/generate";
+
+const qr = generator.generate("Hello from Open QR", {
+  minErrorCorrectionLevel: "high",
+  image: { svg: logo, alpha: await svgAlpha(logo) },
+});
+```
 
 ## Scan an image
 
@@ -46,8 +63,8 @@ or `ImageData`. In both Node.js and browsers, use
 Use a `Uint8Array` or `Uint8ClampedArray` for the data.
 
 The default loaders resolve binaries relative to their JavaScript modules.
-To host the binaries yourself, pass a URL or bytes to `Generator.load` or
-`Scanner.load`. The package exports `oqr/generate.wasm` and
-`oqr/scan.wasm`.
+To host the binaries yourself, pass a URL or bytes to `Generator.load`,
+`Scanner.load` or `loadRasterizer`. The package exports `oqr/generate.wasm`,
+`oqr/scan.wasm` and `oqr/raster.wasm`.
 
 Licensed under Apache-2.0.

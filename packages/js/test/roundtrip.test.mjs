@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PNG } from "pngjs";
-import { Generator } from "oqr/generate";
+import { Generator, svgAlpha } from "oqr/generate";
 import { ScannedSequence, Scanner } from "oqr/scan";
 
 // A load that fails can be tried again
@@ -9,18 +9,18 @@ await assert.rejects(Generator.load(Uint8Array.of(1, 2, 3)));
 const generator = await Generator.load();
 const scanner = await Scanner.load();
 
-function read(data, options, size = 600) {
-  const png = generator.generate(data, options).toPng(size);
+async function read(data, options, size = 600) {
+  const png = await generator.generate(data, options).toPng(size);
   const image = PNG.sync.read(Buffer.from(png));
   return scanner.scan({ data: image.data, width: image.width, height: image.height });
 }
 
-test("a generated code scans back to its text", () => {
+test("a generated code scans back to its text", async () => {
   const text = "The quick brown fox, 0123456789, 漢字";
-  const [code] = read(text);
+  const [code] = await read(text);
   assert.equal(code.text, text);
   // The kanji are stored as Shift JIS, so only plain text has the bytes of its UTF-8
-  assert.deepEqual([...read("lower case")[0].bytes], [...Buffer.from("lower case")]);
+  assert.deepEqual([...(await read("lower case"))[0].bytes], [...Buffer.from("lower case")]);
   const { topLeft, topRight, bottomRight, bottomLeft } = code.corners;
   assert.ok(0 < topLeft.x && topLeft.x < topRight.x && topRight.x < 600);
   assert.ok(0 < topRight.y && topRight.y < bottomRight.y && bottomRight.y < 600);
@@ -33,9 +33,9 @@ test("a generated code scans back to its text", () => {
   assert.equal(code.details, undefined);
 });
 
-test("a code is an SVG, a PNG or a matrix", () => {
+test("a code is an SVG, a PNG or a matrix", async () => {
   const qrCode = generator.generate("three outputs");
-  const png = qrCode.toPng(256);
+  const png = await qrCode.toPng(256);
   assert.deepEqual(Object.keys(qrCode).sort(), [
     "errorCorrectionLevel",
     "maskPattern",
@@ -47,9 +47,9 @@ test("a code is an SVG, a PNG or a matrix", () => {
   assert.ok(png instanceof Uint8Array);
   assert.deepEqual([...png.subarray(1, 4)], [0x50, 0x4e, 0x47]);
 
-  assert.equal(PNG.sync.read(Buffer.from(qrCode.toPng())).width, 512);
+  assert.equal(PNG.sync.read(Buffer.from(await qrCode.toPng())).width, 512);
   for (const size of [0, 16385]) {
-    assert.throws(() => qrCode.toPng(size), /image size must be 1 to 16384/);
+    await assert.rejects(qrCode.toPng(size), /image size must be 1 to 16384/);
   }
 
   const { size, data } = qrCode.matrix;
@@ -75,7 +75,7 @@ test("a code is an SVG, a PNG or a matrix", () => {
   assert.equal(scanner.scanGray({ data: gray, width: side, height: side })[0].text, "three outputs");
 });
 
-test("details come only on request", () => {
+test("details come only on request", async () => {
   const text = "0123456789012345 hello";
   const style = { base: "square" };
   const { details } = generator.generate(text, { style, details: true });
@@ -90,7 +90,7 @@ test("details come only on request", () => {
   assert.ok(generator.generateSequence(text, 2, { details: true }).every((code) => code.details));
 
   const qrCode = generator.generate(text, { style });
-  const png = qrCode.toPng(300);
+  const png = await qrCode.toPng(300);
   const image = PNG.sync.read(Buffer.from(png));
   const frame = { data: image.data, width: image.width, height: image.height };
   const [code] = scanner.scan(frame, { details: true });
@@ -112,15 +112,15 @@ test("details come only on request", () => {
   assert.equal(fromGray.details.imageData, undefined);
 });
 
-test("a web address goes in upper case when the code gets smaller", () => {
+test("a web address goes in upper case when the code gets smaller", async () => {
   const smallest = generator.generate("https://example.com");
   const asGiven = generator.generate("https://example.com", { autoCapitalizeDomain: false });
   assert.equal(smallest.version, 1);
   assert.equal(asGiven.version, 2);
-  assert.equal(read("https://example.com")[0].text, "https://EXAMPLE.COM");
+  assert.equal((await read("https://example.com"))[0].text, "https://EXAMPLE.COM");
 });
 
-test("a message splits over a sequence of codes", () => {
+test("a message splits over a sequence of codes", async () => {
   const text = "A message long enough to be worth splitting over several QR codes. ".repeat(4);
   const generated = generator.generateSequence(text, 3);
   const parity = Buffer.from(text).reduce((parity, byte) => parity ^ byte, 0);
@@ -134,15 +134,12 @@ test("a message splits over a sequence of codes", () => {
   assert.throws(() => generator.generateSequence(text, 17));
   assert.throws(() => generator.generateSequence("hello", 6));
 
-  function scan(qrCode, size = 500) {
-    const image = PNG.sync.read(Buffer.from(qrCode.toPng(size)));
+  async function scan(qrCode, size = 500) {
+    const image = PNG.sync.read(Buffer.from(await qrCode.toPng(size)));
     return scanner.scan({ data: image.data, width: image.width, height: image.height })[0];
   }
-  const codes = generated.map((qrCode, index) => {
-    const code = scan(qrCode);
-    assert.deepEqual(code.structuredAppend, { index, total: 3, parity });
-    return code;
-  });
+  const codes = await Promise.all(generated.map((qrCode) => scan(qrCode)));
+  codes.forEach((code, index) => assert.deepEqual(code.structuredAppend, { index, total: 3, parity }));
 
   // The parts join whatever order they are scanned in
   const scanned = new ScannedSequence();
@@ -161,16 +158,16 @@ test("a message splits over a sequence of codes", () => {
 
   // Codes that are not parts of this message are refused
   const other = generator.generateSequence("another message, also split in three", 3);
-  assert.equal(scanned.add(scan(other[0])), false);
-  assert.equal(scanned.add(scan(generator.generate("on its own"), 300)), false);
+  assert.equal(scanned.add(await scan(other[0])), false);
+  assert.equal(scanned.add(await scan(generator.generate("on its own"), 300)), false);
   assert.equal(scanned.text, text);
   scanned.clear();
   assert.deepEqual([scanned.total, scanned.parity], [undefined, undefined]);
 });
 
-test("raw bytes round trip through a padded grayscale frame", () => {
+test("raw bytes round trip through a padded grayscale frame", async () => {
   const message = Uint8Array.from([0x00, 0xff, 0x80, 0x7f]);
-  const png = generator.generate(message).toPng(300);
+  const png = await generator.generate(message).toPng(300);
   const { data: rgba, width, height } = PNG.sync.read(Buffer.from(png));
   const rowStride = width + 20;
   const gray = new Uint8Array(rowStride * height);
@@ -188,7 +185,7 @@ test("raw bytes round trip through a padded grayscale frame", () => {
   assert.throws(() => scanner.scanGray({ data: gray.subarray(0, 99), width: 10, height: 10 }));
 });
 
-test("segments are encoded as they are given", () => {
+test("segments are encoded as they are given", async () => {
   const segments = [
     { mode: "numeric", text: "0123456789" },
     { mode: "alphanumeric", text: "HELLO" },
@@ -200,11 +197,11 @@ test("segments are encoded as they are given", () => {
     details.segments.map((segment) => segment.mode),
     ["numeric", "alphanumeric", "byte", "numeric"],
   );
-  assert.equal(read(segments)[0].text, "0123456789HELLO world12345678");
+  assert.equal((await read(segments))[0].text, "0123456789HELLO world12345678");
   assert.throws(() => generator.generate([{ mode: "numeric", text: "abc" }]));
 });
 
-test("an image goes in the middle of the code", () => {
+test("an image goes in the middle of the code", async () => {
   const text = "https://example.com/a-code-with-a-logo-in-the-middle";
   const side = 64;
   const alpha = { data: new Uint8Array(side * side).fill(255), width: side, height: side };
@@ -212,11 +209,15 @@ test("an image goes in the middle of the code", () => {
   function withImage(image) {
     return { minErrorCorrectionLevel: "high", image: { maxSize: 0.3, ...image } };
   }
-  const svg = withImage({ svg: markup });
+  const rendered = await svgAlpha(markup);
+  assert.deepEqual([rendered.width, rendered.height, rendered.data.length], [256, 256, 256 * 256]);
+  assert.ok(rendered.data.every((value) => value === 255));
+  await assert.rejects(svgAlpha("not an svg"), /Invalid SVG image/);
+  const svg = withImage({ svg: markup, alpha: rendered });
   const { details } = generator.generate(text, { ...svg, details: true });
   assert.ok(details.rects.image.width > 0);
   assert.ok(generator.generate(text, svg).svg.includes("1d4ed8"));
-  assert.equal(read(text, svg)[0].text, text);
+  assert.equal((await read(text, svg))[0].text, text);
   // Nothing is kept from one call to the next
   assert.ok(!generator.generate(text).svg.includes("1d4ed8"));
   const withAlpha = generator.generate(text, withImage({ svg: markup, alpha }));
@@ -224,14 +225,14 @@ test("an image goes in the middle of the code", () => {
 
   const pixels = { data: new Uint8ClampedArray(side * side * 4).fill(255), width: side, height: side };
   assert.ok(generator.generate(text, withImage({ pixels })).svg.includes("data:image/png;base64,"));
-  assert.equal(read(text, withImage({ pixels }))[0].text, text);
+  assert.equal((await read(text, withImage({ pixels })))[0].text, text);
 
   const link = { url: "https://example.com/logo.png", width: side, height: side };
   assert.ok(generator.generate(text, withImage(link)).svg.includes(link.url));
 
   for (const image of [
     { svg: markup, alpha: { ...alpha, data: new Uint8Array(3) } },
-    { svg: "not an svg" },
+    { svg: markup },
     { pixels: { ...pixels, width: 1 } },
     { ...link, alpha: new Uint8Array(3) },
     { svg: markup, margin: 2 },
@@ -240,8 +241,8 @@ test("an image goes in the middle of the code", () => {
   }
 });
 
-test("a canvas, an image or a video frame is read at its own size", () => {
-  const { data } = PNG.sync.read(Buffer.from(generator.generate("drawn").toPng(300)));
+test("a canvas, an image or a video frame is read at its own size", async () => {
+  const { data } = PNG.sync.read(Buffer.from(await generator.generate("drawn").toPng(300)));
   const sizes = [];
   // Node has no canvas, so this one only notes its size and returns the pixels
   globalThis.OffscreenCanvas = class {
@@ -275,7 +276,7 @@ test("a canvas, an image or a video frame is read at its own size", () => {
   }
 });
 
-test("failures are errors with a message", () => {
+test("failures are errors with a message", async () => {
   assert.throws(() => generator.generate(new Uint8Array(3000)), {
     name: "Error",
     message: "Data too large to fit in a QR code",
@@ -290,7 +291,7 @@ test("both halves are also on the package root", async () => {
   assert.equal(scan.Scanner, Scanner);
 });
 
-test("a style names a base and only what it changes", () => {
+test("a style names a base and only what it changes", async () => {
   function svg(style) {
     return generator.generate("Open QR", { style }).svg;
   }
@@ -307,8 +308,8 @@ test("a style names a base and only what it changes", () => {
   assert.throws(() => svg({ base: "wavy" }), Error);
 });
 
-test("scanner accepts low, medium, and high effort and rejects invalid values", () => {
-  const png = generator.generate("effort test").toPng(400);
+test("scanner accepts low, medium, and high effort and rejects invalid values", async () => {
+  const png = await generator.generate("effort test").toPng(400);
   const image = PNG.sync.read(Buffer.from(png));
   const frame = { data: image.data, width: image.width, height: image.height };
 

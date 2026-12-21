@@ -28,7 +28,8 @@ pub struct Image {
 
 impl Image {
     /// `bytes` is the alpha channel of an SVG or a linked image, one byte a
-    /// pixel, or the RGBA pixels of an image that is neither.
+    /// pixel, or the RGBA pixels of an image that is neither. An SVG always
+    /// comes with its alpha channel: this binary has no SVG renderer.
     fn into_center_image(self, bytes: Option<Vec<u8>>) -> Result<CenterImage, GenerateError> {
         let size = || {
             self.width.zip(self.height).ok_or_else(|| {
@@ -36,7 +37,6 @@ impl Image {
             })
         };
         let mut image = match (&self.svg, &self.url, bytes) {
-            (Some(svg), None, None) => CenterImage::from_svg(svg),
             (Some(svg), None, Some(alpha)) => {
                 let (width, height) = size()?;
                 CenterImage::from_svg_with_alpha(svg, &alpha, width, height)
@@ -193,10 +193,4 @@ pub fn generate_qr_code_sequence(
     Ok(QrCodes(
         codes.map(|code| QrCode::new(code, details)).collect(),
     ))
-}
-
-/// The SVG of a code as a PNG of `size` by `size` pixels.
-#[wasm_bindgen(js_name = svgToPng)]
-pub fn svg_to_png(svg: &str, size: u32) -> Result<Vec<u8>, JsError> {
-    Ok(generate::svg_to_png(svg, size)?)
 }

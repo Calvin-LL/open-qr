@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the two WebAssembly binaries of the npm package, one per entry
-# point, then compiles the TypeScript wrappers into dist/.
+# Builds the WebAssembly binaries of the npm package, one per entry point
+# and one that draws SVG where there is no canvas, then compiles the
+# TypeScript wrappers into dist/.
 set -euo pipefail
 cd "$(dirname "$0")"
 root="$(cd ../.. && pwd)"
@@ -37,6 +38,10 @@ optimize() {
 build generate
 "$cli" --target web --out-dir dist/wasm --out-name open_qr_generate "$target_dir/open_qr_generate.wasm"
 optimize dist/wasm/open_qr_generate_bg.wasm
+
+build raster
+"$cli" --target web --out-dir dist/wasm --out-name open_qr_raster "$target_dir/open_qr_raster.wasm"
+optimize dist/wasm/open_qr_raster_bg.wasm
 
 build scan
 bindings="$target_dir/open-qr-scan-bindings"

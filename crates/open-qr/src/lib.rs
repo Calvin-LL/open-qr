@@ -1,9 +1,9 @@
 //! QR codes in both directions: [`generate`] writes them and [`scan`] reads
-//! them. Each half sits behind a Cargo feature of the same name, and both
-//! are on by default.
+//! them. Each half sits behind a Cargo feature of the same name, and drawing
+//! codes as PNG or pixels sits behind `raster`. All three are on by default.
 //!
 //! ```
-//! # #[cfg(all(feature = "generate", feature = "scan"))] {
+//! # #[cfg(all(feature = "raster", feature = "scan"))] {
 //! use open_qr::{generate::QrCode, scan::{RgbaImage, Scanner}};
 //!
 //! let qr_code = QrCode::new("https://example.com")?;

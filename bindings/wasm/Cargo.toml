@@ -11,8 +11,10 @@ crate-type = ["cdylib"]
 
 [features]
 # The npm package ships one binary per feature so that an app which only
-# generates codes does not download the scanner's networks.
+# generates codes does not download the scanner's networks, and one that only
+# shows their SVG does not download the SVG renderer.
 generate = ["open-qr/wasm", "dep:serde", "dep:tsify"]
+raster = ["open-qr/raster"]
 scan = ["open-qr/scan", "open-qr/metadata", "dep:js-sys"]
 
 [dependencies]

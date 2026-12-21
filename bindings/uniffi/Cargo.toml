@@ -25,6 +25,6 @@ required-features = ["cli"]
 cli = ["uniffi/cli"]
 
 [dependencies]
-open-qr = { workspace = true, features = ["generate", "scan", "metadata", "charsets"] }
+open-qr = { workspace = true, features = ["generate", "raster", "scan", "metadata", "charsets"] }
 thiserror = "2.0.21"
 uniffi = "0.33.0"

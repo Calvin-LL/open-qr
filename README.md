@@ -158,14 +158,15 @@ let scanner = Scanner::load()?;
 let codes = scanner.scan(RgbaImage::new(&rgba, width, height)?)?;
 ```
 
-All four features below are enabled by default.
+All five features below are enabled by default.
 
 ```toml
 [dependencies.open-qr]
 version = "0.0.1"
 default-features = false
 features = [
-    "generate",    # Generate QR codes as SVG, PNG or a BitMatrix
+    "generate",    # Generate QR codes as SVG or a BitMatrix
+    "raster",      # Draw generated codes as PNG or RGBA pixels
     "scan",        # Detect and decode QR codes
     "metadata",    # Include segments and module grids in scan results
     "charsets",    # Decode text in Shift JIS, GB18030 and other encodings
