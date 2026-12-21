@@ -333,7 +333,8 @@ class CenterImage:
         """An image given as SVG markup, which is copied into the code.
 
         It is rendered once to learn which modules its opaque parts hide.
-        That rendering has no fonts, so convert text to paths, or pass the
+        Text is drawn in the system's fonts. A viewer may show the code in
+        other fonts, so convert text to paths, or pass the
         ``alpha`` channel of the image at ``width`` by ``height`` pixels
         yourself, one byte a pixel.
         """

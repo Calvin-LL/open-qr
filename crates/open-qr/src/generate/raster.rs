@@ -3,10 +3,99 @@
 //! are plain values without methods.
 
 use crate::generate::{GenerateError, QrCode};
+#[cfg(feature = "text")]
+use std::sync::{Arc, OnceLock};
+#[cfg(feature = "text")]
+use usvg::fontdb::Database;
 
 /// Pixels along the longer side of the rendering that says which parts of an
 /// SVG image are opaque.
 const SVG_ALPHA_SIZE: f32 = 256.0;
+
+/// The first of `candidates` that is installed, or else any installed font.
+#[cfg(feature = "text")]
+fn installed(fonts: &Database, candidates: &[&str]) -> Option<String> {
+    let families: Vec<&String> = fonts
+        .faces()
+        .flat_map(|face| face.families.iter().map(|(family, _)| family))
+        .collect();
+    candidates
+        .iter()
+        .find(|name| families.iter().any(|family| family == *name))
+        .map(|name| (*name).to_owned())
+        .or_else(|| families.first().map(|family| (*family).clone()))
+}
+
+/// The fonts of the system, read once. Every generic family, and so every
+/// font that is not installed, falls back to one that is.
+#[cfg(feature = "text")]
+fn system_fonts() -> Arc<Database> {
+    static FONTS: OnceLock<Arc<Database>> = OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut fonts = Database::new();
+            fonts.load_system_fonts();
+            // fontdb does not know where these two keep their fonts
+            #[cfg(target_os = "android")]
+            fonts.load_fonts_dir("/system/fonts");
+            // a simulator keeps the fonts of its iOS under its own root
+            #[cfg(target_os = "ios")]
+            fonts.load_fonts_dir(format!(
+                "{}/System/Library/Fonts",
+                std::env::var("IPHONE_SIMULATOR_ROOT").unwrap_or_default()
+            ));
+
+            let sans = [
+                "Helvetica",
+                "Arial",
+                "Roboto",
+                "Segoe UI",
+                "Noto Sans",
+                "DejaVu Sans",
+                "Liberation Sans",
+            ];
+            let serif = [
+                "Times New Roman",
+                "Times",
+                "Noto Serif",
+                "DejaVu Serif",
+                "Liberation Serif",
+            ];
+            let monospace = [
+                "Menlo",
+                "Courier New",
+                "Consolas",
+                "Droid Sans Mono",
+                "DejaVu Sans Mono",
+                "Liberation Mono",
+            ];
+            if let Some(family) = installed(&fonts, &sans) {
+                fonts.set_sans_serif_family(family.clone());
+                fonts.set_cursive_family(family.clone());
+                fonts.set_fantasy_family(family);
+            }
+            if let Some(family) = installed(&fonts, &serif) {
+                fonts.set_serif_family(family);
+            }
+            if let Some(family) = installed(&fonts, &monospace) {
+                fonts.set_monospace_family(family);
+            }
+            Arc::new(fonts)
+        })
+        .clone()
+}
+
+/// How SVG is read: with the system's fonts when the `text` feature is on,
+/// and with none otherwise, which leaves text out.
+fn options() -> usvg::Options<'static> {
+    #[cfg(feature = "text")]
+    return usvg::Options {
+        fontdb: system_fonts(),
+        ..Default::default()
+    };
+    #[cfg(not(feature = "text"))]
+    usvg::Options::default()
+}
 
 fn render_svg(svg: &str, size: u32) -> Result<tiny_skia::Pixmap, GenerateError> {
     let max = QrCode::MAX_IMAGE_SIZE;
@@ -15,10 +104,9 @@ fn render_svg(svg: &str, size: u32) -> Result<tiny_skia::Pixmap, GenerateError> 
             "The image size must be 1 to {max} pixels, not {size}"
         )));
     }
-    let tree =
-        usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).map_err(|error| {
-            GenerateError::InvalidImage(format!("The SVG cannot be drawn: {error}"))
-        })?;
+    let tree = usvg::Tree::from_data(svg.as_bytes(), &options()).map_err(|error| {
+        GenerateError::InvalidImage(format!("The SVG cannot be drawn: {error}"))
+    })?;
     let mut pixmap = tiny_skia::Pixmap::new(size, size).ok_or_else(|| {
         GenerateError::InvalidOption(format!("{size} pixels do not fit in memory"))
     })?;
@@ -55,7 +143,7 @@ pub(crate) fn svg_to_rgba(svg: &str, size: u32) -> Result<Vec<u8>, GenerateError
 /// The alpha channel of an SVG image, one byte a pixel, row by row, with its
 /// width and height. The longer side is 256 pixels.
 pub fn svg_alpha(svg: &str) -> Result<(Vec<u8>, u16, u16), GenerateError> {
-    let tree = usvg::Tree::from_str(svg, &Default::default())
+    let tree = usvg::Tree::from_str(svg, &options())
         .map_err(|error| GenerateError::InvalidImage(format!("Invalid SVG image: {error}")))?;
     let (width, height) = (tree.size().width(), tree.size().height());
     let scale = SVG_ALPHA_SIZE / width.max(height);
@@ -71,8 +159,21 @@ pub fn svg_alpha(svg: &str) -> Result<(Vec<u8>, u16, u16), GenerateError> {
     let alpha: Vec<u8> = pixmap.pixels().iter().map(|pixel| pixel.alpha()).collect();
     if alpha.iter().all(|&alpha| alpha == 0) {
         return Err(GenerateError::InvalidImage(
-            "The SVG image draws nothing. Text in it needs to be converted to paths".into(),
+            "The SVG image draws nothing. Text in it may need to be converted to paths".into(),
         ));
     }
     Ok((alpha, width, height))
+}
+
+#[cfg(all(test, feature = "text"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_is_drawn_even_in_a_font_that_is_not_installed() {
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><text y="15" font-family="No Such Font">QR</text></svg>"#;
+        let (alpha, width, height) = svg_alpha(svg).unwrap();
+        assert_eq!((width, height), (256, 128));
+        assert!(alpha.contains(&255));
+    }
 }

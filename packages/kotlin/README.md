@@ -111,7 +111,7 @@ val qrCode = QrCode("https://example.com/menu") {
 }
 ```
 
-`CenterImage.fromSvg(svg)` stays sharp at every size. The SVG is rendered once to find its opaque parts. That rendering has no fonts, so convert text to paths, or pass the alpha channel yourself. `CenterImage.fromUrl` links an image instead of inlining it. All of them take a `maxSize` (default `1f`) and a `margin` (default `0.05f`), both fractions of the code's width.
+`CenterImage.fromSvg(svg)` stays sharp at every size. The SVG is rendered once to find its opaque parts. Text is drawn in the system's fonts. A viewer may show the code in other fonts, so convert text to paths, or pass the alpha channel yourself. `CenterImage.fromUrl` links an image instead of inlining it. All of them take a `maxSize` (default `1f`) and a `margin` (default `0.05f`), both fractions of the code's width.
 
 ## Scan an image
 

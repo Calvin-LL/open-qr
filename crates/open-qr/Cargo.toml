@@ -14,7 +14,7 @@ homepage.workspace = true
 include = ["/Cargo.toml", "/src/**/*.rs", "/src/generate/fixtures/*", "/src/scan/wxing/NOTICE", "/models/*", "/NOTICE"]
 
 [features]
-default = ["generate", "raster", "scan", "metadata", "charsets"]
+default = ["generate", "raster", "text", "scan", "metadata", "charsets"]
 # QR code generation: encoding, styling and SVG output.
 generate = [
     "dep:base64",
@@ -33,6 +33,16 @@ generate = [
 # Drawing SVG as pixels: codes as PNG or RGBA, and SVG center images without
 # an alpha channel of their own.
 raster = ["generate", "dep:resvg", "dep:tiny-skia", "dep:usvg"]
+# Text in SVG is drawn, in the system's fonts. Without it text is left out.
+text = [
+    "raster",
+    "resvg/text",
+    "resvg/system-fonts",
+    "resvg/memmap-fonts",
+    "usvg/text",
+    "usvg/system-fonts",
+    "usvg/memmap-fonts",
+]
 # QR code scanning: the detector and super-resolution networks and the decoder.
 scan = ["dep:cvlite"]
 # Scan results carry segments, raw bytes and the sampled module grid.

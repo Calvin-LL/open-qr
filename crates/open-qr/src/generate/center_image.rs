@@ -29,9 +29,11 @@ impl CenterImage {
 
     /// An image given as SVG markup, which is copied into the code's SVG.
     ///
-    /// The SVG is rendered once to learn where it is opaque. That rendering
-    /// has no fonts, so convert text to paths, or give the alpha channel
-    /// yourself with [`CenterImage::from_svg_with_alpha`].
+    /// The SVG is rendered once to learn where it is opaque. Text is drawn
+    /// in the system's fonts, and not at all without the `text` feature. A
+    /// viewer may show the code in other fonts, so convert text to paths, or
+    /// give the alpha channel yourself with
+    /// [`CenterImage::from_svg_with_alpha`].
     #[cfg(feature = "raster")]
     pub fn from_svg(svg: &str) -> Result<Self, GenerateError> {
         let (alpha, width, height) = raster::svg_alpha(svg)?;

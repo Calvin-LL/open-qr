@@ -44,9 +44,9 @@ public struct CenterImage: Equatable, Sendable {
     }
 
     /// An image given as SVG markup, which is copied into the code. It is
-    /// rendered once to learn which modules its opaque parts hide. That
-    /// rendering has no fonts, so convert text to paths, or pass the alpha
-    /// channel yourself.
+    /// rendered once to learn which modules its opaque parts hide. Text is
+    /// drawn in the system's fonts. A viewer may show the code in other
+    /// fonts, so convert text to paths, or pass the alpha channel yourself.
     public init(svg: String, maxSize: Double = 1, margin: Double = 0.05) {
         self.init(
             source: .svg(svg, alpha: nil), width: 0, height: 0, maxSize: maxSize, margin: margin)

@@ -110,7 +110,7 @@ from pathlib import Path
 logo = oqr.CenterImage.from_svg(Path("logo.svg").read_text(), max_size=0.3, margin=0.02)
 ```
 
-The SVG is rendered once to find its opaque parts. That rendering has no fonts, so convert text to paths, or pass the alpha channel yourself as `alpha`, `width` and `height`. `CenterImage.from_image` does the same for pixels, and `CenterImage.from_url` links an image instead of inlining it.
+The SVG is rendered once to find its opaque parts. Text is drawn in the system's fonts. A viewer may show the code in other fonts, so convert text to paths, or pass the alpha channel yourself as `alpha`, `width` and `height`. `CenterImage.from_image` does the same for pixels, and `CenterImage.from_url` links an image instead of inlining it.
 
 ### A message over several codes
 

@@ -317,6 +317,10 @@ final class RoundTripTests: XCTestCase {
         let opaque = Data(repeating: 255, count: 1600)
         let withAlpha = CenterImage(svg: logoSvg, alpha: opaque, width: 40, height: 40)
         XCTAssertTrue(try svg(withAlpha).contains("1d4ed8"))
+        // Text is drawn in the system's fonts. With none, this image would be empty, which is an error
+        let label =
+            ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><text y="15" font-family="No Such Font">QR</text></svg>"##
+        XCTAssertTrue(try svg(CenterImage(svg: label)).contains("No Such Font"))
         let url = try XCTUnwrap(URL(string: "https://example.com/logo.png"))
         let linked = CenterImage(url: url, width: 40, height: 40)
         XCTAssertTrue(try svg(linked).contains(url.absoluteString))

@@ -32,11 +32,13 @@ Reuse the scanner across camera frames. For a grayscale frame, pass a
 
 ## Features
 
-The default features are `generate`, `raster`, `scan`, `metadata` and
+The default features are `generate`, `raster`, `text`, `scan`, `metadata` and
 `charsets`. For generation alone, use
-`cargo add open-qr --no-default-features --features generate,raster`. Leave
-out `raster` when SVG is all you need: it draws codes as PNG or pixels and
-is most of the generator's size.
+`cargo add open-qr --no-default-features --features generate,raster,text`.
+
+- `raster` draws codes as PNG or RGBA pixels. Leave it out when SVG is all you need.
+- `text` draws the text of SVG center images in the system's fonts.
+
 For scanning alone, use `cargo add open-qr --no-default-features --features scan,metadata,charsets`.
 
 See the [API documentation](https://docs.rs/open-qr) for styling, center

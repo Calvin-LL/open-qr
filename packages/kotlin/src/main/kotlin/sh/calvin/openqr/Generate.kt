@@ -97,9 +97,9 @@ class CenterImage private constructor(internal val ffi: FfiCenterImage) {
 
         /**
          * An image given as SVG markup, which is copied into the code. It is
-         * rendered once to learn which modules its opaque parts hide. That
-         * rendering has no fonts, so convert text to paths, or pass the alpha
-         * channel yourself.
+         * rendered once to learn which modules its opaque parts hide. Text is
+         * drawn in the system's fonts. A viewer may show the code in other
+         * fonts, so convert text to paths, or pass the alpha channel yourself.
          */
         fun fromSvg(svg: String, maxSize: Float = 1f, margin: Float = 0.05f): CenterImage =
             CenterImage(FfiCenterImage(FfiImageSource.Svg(svg, null), maxSize, margin))
